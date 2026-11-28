@@ -37,6 +37,36 @@ export interface Globe { map: maplibregl.Map; aim: (c: Cam) => void; ready: Prom
  */
 export const NEAR_ZOOM = 7
 const WORLD_URL = '/world/world.json'
+// Natural Earth II shaded relief (scripts/build-relief.py, 4.5 MB for the whole world, zoom 0-4): colour and texture
+// for the zoomed-out globe (developer, 2026-11-28: "very plain")
+const RELIEF_URL = '/relief/{z}/{x}/{y}.webp'
+
+/** Names on the zoomed-out globe: countries, US/Canada/Mexico states and provinces, cities. Each name point carries
+ *  the zoom it appears from ("z", from Natural Earth's own label zooms); one layer per whole zoom step, since a layer
+ *  filter can't compare a feature's value with the current zoom. Countries come last so they win when names collide. */
+function nameLayers(font: string[]): maplibregl.LayerSpecification[] {
+  const kinds = [
+    { k: 'city', size: [2, 11, 6, 13], color: '#2b2024', transform: 'none', spacing: 0 },
+    { k: 'state-name', size: [2, 9, 6, 12], color: '#5a4652', transform: 'uppercase', spacing: 0.12 },
+    { k: 'country-name', size: [1, 10, 5, 15], color: '#2a1d22', transform: 'uppercase', spacing: 0.18 },
+  ] as const
+  const out: maplibregl.LayerSpecification[] = []
+  for (const kind of kinds) {
+    for (let b = 0; b < NEAR_ZOOM; b++) {
+      out.push({
+        id: `world-${kind.k}-${b}`, type: 'symbol', source: 'world', minzoom: b, maxzoom: NEAR_ZOOM,
+        filter: ['all', ['==', ['get', 'k'], kind.k], ['>=', ['get', 'z'], b], ['<', ['get', 'z'], b + 1]],
+        layout: {
+          'text-field': ['get', 'n'], 'text-font': font, 'text-transform': kind.transform, 'text-letter-spacing': kind.spacing,
+          'text-size': ['interpolate', ['linear'], ['zoom'], kind.size[0], kind.size[1], kind.size[2], kind.size[3]],
+          'text-max-width': 8, 'text-padding': 4,
+        },
+        paint: { 'text-color': kind.color, 'text-halo-color': 'rgba(255,250,240,0.85)', 'text-halo-width': 1.4, 'text-halo-blur': 0.4 },
+      })
+    }
+  }
+  return out
+}
 
 type Paint = Record<string, unknown>
 function paintColor(style: maplibregl.StyleSpecification, id: string, prop: string, fallback: string): string {
@@ -56,6 +86,10 @@ function hybrid(style: maplibregl.StyleSpecification): maplibregl.StyleSpecifica
     sources[id] = src.type === 'vector' ? { ...src, minzoom: NEAR_ZOOM } : src
   }
   sources.world = { type: 'geojson', data: WORLD_URL, maxzoom: NEAR_ZOOM + 1, tolerance: 0.6 }
+  sources.relief = { type: 'raster', tiles: [RELIEF_URL], tileSize: 512, maxzoom: 4, attribution: 'Natural Earth' }
+  // The style's own label font (OpenFreeMap serves the glyphs), for our names
+  const font = (style.layers.find((l) => l.type === 'symbol' && (l.layout as Paint | undefined)?.['text-font']) as { layout?: { 'text-font'?: string[] } } | undefined)
+    ?.layout?.['text-font'] ?? ['Noto Sans Regular']
   const layers: maplibregl.LayerSpecification[] = []
   for (const l of style.layers) {
     if ('source' in l && raster.has(l.source as string)) continue
@@ -66,6 +100,8 @@ function hybrid(style: maplibregl.StyleSpecification): maplibregl.StyleSpecifica
       layers.push(
         { id: 'world-land', type: 'fill', ...far, filter: ['==', ['get', 'k'], 'land'], paint: { 'fill-color': land } },
         { id: 'world-lake', type: 'fill', ...far, filter: ['==', ['get', 'k'], 'lake'], paint: { 'fill-color': water } },
+        // The shaded relief covers the plain land and lakes (which stay underneath in case its tiles fail to load)
+        { id: 'world-relief', type: 'raster', source: 'relief', maxzoom: NEAR_ZOOM, paint: { 'raster-fade-duration': 0 } },
         { id: 'world-state', type: 'line', ...far, filter: ['==', ['get', 'k'], 'state'], paint: { 'line-color': border, 'line-width': 0.7, 'line-opacity': 0.7 } },
         { id: 'world-country', type: 'line', ...far, filter: ['==', ['get', 'k'], 'country'], paint: { 'line-color': border, 'line-width': 1.2 } },
       )
@@ -73,7 +109,7 @@ function hybrid(style: maplibregl.StyleSpecification): maplibregl.StyleSpecifica
     }
     layers.push('source' in l ? { ...l, minzoom: Math.max(l.minzoom ?? 0, NEAR_ZOOM) } as maplibregl.LayerSpecification : l)
   }
-  return { ...style, sources, layers }
+  return { ...style, sources, layers: [...layers, ...nameLayers(font)] }
 }
 
 /** Builds the globe in `el` looking at `start`. Null when the browser has no WebGL: the walkout then plays without it. */

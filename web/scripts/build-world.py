@@ -4,8 +4,12 @@ OpenFreeMap's zoomed-out tiles are heavy (about 125 KB each at zoom 5-6, plus a 
 globe tour downloaded 21 MB of them (measured 2026-11-28). Below zoom 7 the globe now draws this file instead, which
 the browser downloads once and caches; OpenFreeMap's tiles load only from zoom 7 in, where they are small and few.
 
-Layers (property "k"): land, lake, country (outlines), state (US, Canada and Mexico state and province lines).
-Source: Natural Earth 1:10m, public domain, already downloaded for the pipeline's mini-maps.
+Layers (property "k"): land, lake, country (outlines), state (US, Canada and Mexico state and province lines), and
+name points (2026-11-28, developer: the zoomed-out globe looked plain): country-name, state-name, city. Name points
+carry "n" (the name) and "z" (the MapLibre zoom from which to show it, from Natural Earth's own label zooms), so big
+cities appear far out and small ones only close in.
+Source: Natural Earth 1:10m, public domain; ne_10m_admin_0_countries and ne_10m_populated_places_simple are extra
+downloads into pipeline/data/raw/naturalearth/ (https://naciscdn.org/naturalearth/10m/cultural/<name>.zip).
 
     pipeline/.venv/Scripts/python web/scripts/build-world.py
 """
@@ -84,6 +88,26 @@ def main() -> None:
     add(gpd.GeoDataFrame(geometry=shared_borders(countries)), "country", 0.03)
     na = adm1[adm1["adm0_a3"].isin(["USA", "CAN", "MEX"])].reset_index(drop=True)
     add(gpd.GeoDataFrame(geometry=shared_borders(na)), "state", 0.02)
+
+    # Names. Natural Earth's label zooms are for 256 px tiles; MapLibre's zoom is one lower (512 px tiles).
+    def name_point(kind: str, name, lon, lat, zoom) -> None:
+        if not isinstance(name, str) or not name or lon is None or lat is None:
+            return
+        z = max(0, round(float(zoom) - 1, 1))
+        if z >= 7:  # the detailed map takes over at zoom 7 with its own names
+            return
+        feats.append({"type": "Feature", "properties": {"k": kind, "n": name, "z": z},
+                      "geometry": {"type": "Point", "coordinates": [round(float(lon), 3), round(float(lat), 3)]}})
+
+    countries0 = read("ne_10m_admin_0_countries")
+    for _, r in countries0.iterrows():
+        name_point("country-name", r.get("NAME_EN") or r["NAME"], r["LABEL_X"], r["LABEL_Y"], r["MIN_LABEL"])
+    for _, r in adm1[adm1["adm0_a3"].isin(["USA", "CAN", "MEX"])].iterrows():
+        name_point("state-name", r.get("name_en") or r["name"], r["longitude"], r["latitude"], r["min_label"])
+    places = read("ne_10m_populated_places_simple")
+    for _, r in places.iterrows():
+        name_point("city", r["name"], r["longitude"], r["latitude"], r["min_zoom"])
+    print(f"names: {sum(1 for f in feats if f['geometry']['type'] == 'Point')}")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")), encoding="utf-8")

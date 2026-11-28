@@ -70,7 +70,7 @@ try {
   page.on('pageerror', (e) => errors.push(`page: ${e.message}`))
   page.on('requestfailed', (r) => {
     // A map tile cancelled because the camera moved on is normal (MapLibre aborts tiles it no longer needs)
-    if (r.failure()?.errorText === 'net::ERR_ABORTED' && /tiles\.openfreemap\.org/.test(r.url())) return
+    if (r.failure()?.errorText === 'net::ERR_ABORTED' && /tiles\.openfreemap\.org|\/relief\//.test(r.url())) return
     errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`)
   })
   await page.setViewport({ width: 1280, height: 860 })
