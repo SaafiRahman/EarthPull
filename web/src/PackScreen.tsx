@@ -207,6 +207,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     setFlipped(p.map(() => false))
     setCurrent(0)
     setFakeFrom(fakeOut(bestTier(p)))
+    hurried.current = false
     setPackArt(Math.floor(Math.random() * PACK_ARTS.length)) // a different famous place on each pack
     setPhase('pack')
   }
@@ -260,14 +261,24 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     else tl.to(el, { x: 0, rotation: 0, duration: 0.05 })
   }
 
+  // Every card waits for the player (developer, 2026-11-28: no auto-reveals; click each, or Reveal all)
+  const turning = useRef(new Set<number>()) // Commons and Rares waiting for the camera to land
   const flip = (i: number) => {
-    if (!pulls || flipped[i] || charging >= 0) return
+    if (!pulls || flipped[i] || charging >= 0 || turning.current.has(i)) return
     const tier = pulls[i].card.tier
     if (tier === 'Legendary' || tier === 'Mythic') { charge(i, tier, () => setFeatured(i)); return } // then the walkout
     if (tier === 'Epic') { tour.current?.hop(pulls[i].card, CHARGE_SECONDS.Epic); charge(i, tier, () => burstEpic(i)); return }
-    sfx.flip()
-    window.setTimeout(() => sfx.reveal(tier), 380)
-    setOneFlipped(i)
+    const turn = () => {
+      turning.current.delete(i)
+      sfx.flip()
+      window.setTimeout(() => sfx.reveal(tier), 380)
+      setOneFlipped(i)
+    }
+    if (!tour.current) { turn(); return }
+    // With the globe tour the camera flies to the place first and the card turns as it lands
+    turning.current.add(i)
+    tour.current.hop(pulls[i].card)
+    window.setTimeout(turn, HOP_SECONDS[tier] * 1000 - 120)
   }
   const burstEpic = (i: number) => {
     const tier = 'Epic'
@@ -282,9 +293,12 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   }
   const revealAll = () => {
     if (!pulls) return
+    hurried.current = true
     sfx.flip()
-    const best = pulls.filter((_, i) => !flipped[i]).at(-1)
+    const left = pulls.filter((_, i) => !flipped[i])
+    const best = left.at(-1)
     if (best) window.setTimeout(() => sfx.reveal(best.card.tier), 380)
+    for (const p of left) tour.current?.hop(p.card) // each drops its pin; the last call, the best card, steers the camera
     setFlipped(pulls.map(() => true))
   }
   const allFlipped = flipped.length > 0 && flipped.every(Boolean)
@@ -292,6 +306,10 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // Desktop with the globe tour: the cards reveal in a small row at the bottom while the map, above them, flies to
   // each place; once every card is turned they grow back into the big centred row (developer, 2026-11-28).
   const [compact, setCompact] = useState(false)
+  // True while the cards grow back: clicks wait, so one meant for Done can't land on a moving card (it opened the card
+  // in an automated run, 2026-11-28)
+  const [growing, setGrowing] = useState(false)
+  const hurried = useRef(false) // Reveal all: grow back straight away, no pause to look at the last place
   const wide = useWide()
   useEffect(() => { setCompact(fx === 'full' && wide && !!pulls) }, [pulls, fx, wide])
   useEffect(() => {
@@ -299,66 +317,35 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const t = window.setTimeout(() => {
       const cards = cardEls.current.filter(Boolean) as HTMLElement[]
       const before = Flip.getState(cards)
-      flushSync(() => setCompact(false))
+      flushSync(() => { setCompact(false); setGrowing(true) })
       Flip.from(before, { duration: 0.75, ease: 'power3.inOut', stagger: 0.03 })
-    }, 1100) // a beat to look at the last place first
+      // Clicks come back when the grow is over (0.75 s + 4 x 0.03 s stagger). A timer, not the animation's onComplete,
+      // which did not fire in testing and left Done hidden for good.
+      window.setTimeout(() => setGrowing(false), 950)
+    }, hurried.current ? 300 : 1100) // a beat to look at the last place first (not after Reveal all)
     return () => clearTimeout(t)
   }, [compact, allFlipped])
   const special = (p: Pulled) => p.card.tier === 'Epic' || p.card.tier === 'Legendary' || p.card.tier === 'Mythic'
-  const waiting = pulls ? pulls.filter((p, i) => special(p) && !flipped[i]).length : 0
   const [spotlight, setSpotlight] = useState(-1)
 
-  // Commons and Rares flip themselves in a quick cascade once the cards have landed; the player taps only the
-  // special ones (N3TWORK: don't spend the player's time on commons). A pack with nothing special flips entirely,
-  // and its best card gets a short spotlight.
-  useEffect(() => {
-    if (phase !== 'cards' || !pulls) return
-    if (phone) return // on phones the card in view flips itself (below)
-    const hasSpecial = pulls.some(special)
-    const auto = pulls.map((p, i) => (hasSpecial && special(p) ? -1 : i)).filter((i) => i >= 0)
-    // With the globe tour each card waits for the camera to reach its place, then turns over
-    const timers: number[] = []
-    let t = 250
-    for (const i of auto) {
-      if (tour.current) {
-        const card = pulls[i].card, hop = HOP_SECONDS[card.tier] * 1000
-        timers.push(window.setTimeout(() => tour.current?.hop(card), t))
-        t += hop - 120
-      }
-      timers.push(window.setTimeout(() => { sfx.flip(); setOneFlipped(i) }, t))
-      t += tour.current ? 160 : 170
-    }
-    if (!hasSpecial) {
-      const last = pulls.length - 1
-      timers.push(window.setTimeout(() => { sfx.reveal(pulls[last].card.tier); setSpotlight(last) }, t + 250))
-      timers.push(window.setTimeout(() => setSpotlight(-1), t + 1700))
-    }
-    return () => timers.forEach(clearTimeout)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, pulls])
   const stamp = (p: Pulled) => stampOf({ ...p, at: openedAt }, state)
 
-  // Phones: one big card at a time in a swipeable row (scroll snap). Each Common or Rare flips itself as it is
-  // swiped into the middle; special cards wait for a tap. The dots under the row follow the card in view.
+  // Phones: one big card at a time in a swipeable row (scroll snap); tap a card to turn it. The dots under the row
+  // follow the card in view.
   const phone = useIsPhone()
   const row = useRef<HTMLDivElement>(null)
   const [current, setCurrent] = useState(0)
   useEffect(() => {
     if (!phone || phase !== 'cards' || !pulls || !row.current) return
     const els = cardEls.current.slice(0, pulls.length).filter(Boolean) as HTMLButtonElement[]
-    const seen = new Set<number>()
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue
         const i = els.indexOf(e.target as HTMLButtonElement)
         setCurrent(i)
-        // The globe follows the card in view, but never to a face-down special card (that would give its place away)
-        if (seen.has(i)) { if (flippedRef.current[i]) tour.current?.hop(pulls[i].card, 0.7); continue }
-        if (special(pulls[i])) continue
-        seen.add(i)
-        const wait = tour.current ? HOP_SECONDS[pulls[i].card.tier] * 1000 - 120 : 180
-        tour.current?.hop(pulls[i].card)
-        window.setTimeout(() => { sfx.flip(); window.setTimeout(() => sfx.reveal(pulls[i].card.tier), 380); setOneFlipped(i) }, wait)
+        // Swiping only moves between cards; each one waits for a tap. The globe follows a card that is already turned,
+        // never a face-down one (that would give its place away).
+        if (flippedRef.current[i]) tour.current?.hop(pulls[i].card, 0.7)
       }
     }, { root: row.current, threshold: 0.7 })
     els.forEach((el) => io.observe(el))
@@ -386,13 +373,13 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         describe={(c) => `${c.label}, ${regionName(pool, c.region)}`} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {kind === 'local' ? <p className="font-display text-lg font-bold text-local">Local pack · near {pulls[0].local}</p> : null}
-        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{phone && !allFlipped ? 'Swipe through your cards. Tap a glowing one to reveal it.' : waiting ? `Tap the glowing card${waiting > 1 ? 's' : ''} to reveal ${waiting > 1 ? 'them' : 'it'}.` : 'Tap a card to look closer.'}</p>
+        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : 'Tap a card to look closer.'}</p>
         <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-290px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
             <button
               key={p.card.id}
               ref={(el) => { cardEls.current[i] = el }}
-              className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} w-[min(86vw,(100dvh-290px)*5/7)] shrink-0 snap-center sm:w-full`}
+              className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} w-[min(86vw,(100dvh-290px)*5/7)] shrink-0 snap-center sm:w-full`}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) setOpen(p); else flip(i)
@@ -436,7 +423,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 : `${foil}${best.card.label}: ${best.card.tier} #${best.serial?.toLocaleString('en-US')}`}
           </p>
         ) : null}
-        <div className={`flex gap-3 transition-opacity duration-300 ${ready ? '' : 'pointer-events-none opacity-0'}`}>
+        <div className={`flex gap-3 transition-opacity duration-300 ${ready && !(allFlipped && (compact || growing)) ? '' : 'pointer-events-none opacity-0'}`}>
           {!allFlipped ? (
             <button className="rounded-xl border border-line px-5 py-2.5 font-semibold" onClick={revealAll}>Reveal all</button>
           ) : (

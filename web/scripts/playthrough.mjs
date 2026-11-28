@@ -17,11 +17,19 @@ const shot = async (page, name) => {
   console.log('screenshot', file)
 }
 const clickText = async (page, text, selector = 'button') => {
-  const handles = await page.$$(selector)
-  for (const h of handles) {
-    // Only visible buttons: the header tabs are hidden on phones, the bottom tab bar on desktop
-    const ok = await h.evaluate((el, text) => (el.textContent ?? '').includes(text) && el.getClientRects().length > 0, text)
-    if (ok) { await h.click(); return true }
+  // Wait (up to 5 s) for a matching button a player could really click: shown, not faded out, and on top at its centre.
+  // Buttons can be hidden for a moment on purpose (Done waits until the cards have grown back, 2026-11-28).
+  for (let t = 0; t < 50; t++) {
+    for (const h of await page.$$(selector)) {
+      const ok = await h.evaluate((el, text) => {
+        if (!(el.textContent ?? '').includes(text) || !el.getClientRects().length) return false
+        const r = el.getBoundingClientRect()
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return !!top && (top === el || el.contains(top))
+      }, text)
+      if (ok) { await h.click(); return true }
+    }
+    await sleep(100)
   }
   await page.screenshot({ path: `${OUT}/FAILED-${text.replace(/\W+/g, '-')}.png` }).catch(() => {}) // what the page looked like
   throw new Error(`No ${selector} with text "${text}"`)
@@ -60,7 +68,11 @@ try {
   const page = await browser.newPage()
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
   page.on('pageerror', (e) => errors.push(`page: ${e.message}`))
-  page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`))
+  page.on('requestfailed', (r) => {
+    // A map tile cancelled because the camera moved on is normal (MapLibre aborts tiles it no longer needs)
+    if (r.failure()?.errorText === 'net::ERR_ABORTED' && /tiles\.openfreemap\.org/.test(r.url())) return
+    errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`)
+  })
   await page.setViewport({ width: 1280, height: 860 })
 
   await page.goto(URL, { waitUntil: 'networkidle0' })
@@ -80,9 +92,13 @@ try {
   await tearPack(page, { swipe: true, shotName: 'pack' })
   await shot(page, 'pack-face-down')
 
-  // Commons and Rares flip themselves; tap the special cards still face down
-  await sleep(1200)
-  await shot(page, 'auto-flipped')
+  // Nothing turns over by itself (developer, 2026-11-28): wait, check every card is still face down, then click each
+  await sleep(2500)
+  // Cards ignore clicks while they fly out of the pack; wait until they can be clicked
+  await page.waitForFunction(() => [...document.querySelectorAll('button.flip')].every((el) => getComputedStyle(el).pointerEvents !== 'none'), { timeout: 15000 })
+  await shot(page, 'cards-waiting')
+  const turnedAlone = (await page.$$('button.flip.flipped')).length
+  if (turnedAlone) errors.push(`${turnedAlone} card(s) turned over without a click`)
   const cards = await page.$$('button.flip')
   for (const c of await page.$$('button.flip:not(.flipped)')) {
     await c.click()

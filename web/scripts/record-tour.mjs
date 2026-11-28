@@ -79,14 +79,13 @@ try {
   await sleep(1500)
   await tap(pack)
   await sleep(3200) // tear, pop, cards land
-  if (DESKTOP) {
-    await sleep(5500) // the cascade with the tour
-  } else {
-    for (let i = 1; i < 5; i++) { // swipe through: each Common or Rare flips once the camera reaches it
-      await sleep(1700)
-      await page.evaluate((i) => document.querySelectorAll('button.flip')[i]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }), i)
-    }
-    await sleep(1700)
+  // Nothing turns by itself (developer, 2026-11-28): click each card but the last (the pack's best), like a player.
+  // On phones, swipe to each card first.
+  const all = await page.$$('button.flip')
+  for (let i = 0; i < all.length - 1; i++) {
+    if (!DESKTOP) { await all[i].evaluate((e) => e.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })); await sleep(900) }
+    await tap(all[i])
+    await sleep(1800) // the camera flies there, the card turns as it lands; a Rare or Epic takes longer
   }
   const special = await page.$$('button.flip:not(.flipped)')
   if (special.length) {
