@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, NoTownNearby, REFILL_MS, distanceKm, mint, openLocalPack, openPack } from '../src/packs.js'
+import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, NoTownNearby, REFILL_MS, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
 import { loadPool, makePool, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
@@ -151,6 +151,20 @@ describe('local packs', () => {
   it('a local pack first, then normal packs work as usual', async () => {
     await openLocalPack(db, pool, 'f', here)
     assert.equal((await openPack(db, pool, 'f')).length, 5)
+  })
+
+  it('testing reset: a full stock of timed packs again, and a second local pack the same day', async () => {
+    const now = Date.now()
+    for (let i = 0; i < MAX_PACKS; i++) await openPack(db, pool, 't', { now })
+    await assert.rejects(openPack(db, pool, 't', { now }), NoPacks)
+    await resetForTesting(db, 't', 'normal')
+    for (let i = 0; i < MAX_PACKS; i++) assert.equal((await openPack(db, pool, 't', { now })).length, 5)
+    await openLocalPack(db, pool, 't', here, { now })
+    await assert.rejects(openLocalPack(db, pool, 't', here, { now }), LocalUsed)
+    await resetForTesting(db, 't', 'local')
+    assert.equal((await openLocalPack(db, pool, 't', here, { now })).pulls.length, 5)
+    // The opened count is untouched, so the hometown pack is not handed out twice
+    assert.equal((await db.doc('pack_state/t').get()).data()?.opened, 2 * MAX_PACKS)
   })
 
   it('a tiny island still fills a local pack', async () => {

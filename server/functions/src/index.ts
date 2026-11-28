@@ -3,7 +3,7 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { LocalUsed, NoPacks, NoTownNearby, openLocalPack as openLocal, openPack as open } from './packs.js'
+import { LocalUsed, NoPacks, NoTownNearby, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
 
 initializeApp()
@@ -43,6 +43,22 @@ export const openLocalPack = onCall(OPTS, async (req) => {
     if (e instanceof NoTownNearby) throw new HttpsError('failed-precondition', 'No places near you yet.')
     throw e
   }
+})
+
+/** The Firebase project these functions run in (set by the Functions runtime and the emulator). */
+function projectId(): string {
+  try { return JSON.parse(process.env.FIREBASE_CONFIG ?? '{}').projectId ?? process.env.GCLOUD_PROJECT ?? '' } catch { return process.env.GCLOUD_PROJECT ?? '' }
+}
+// Testing tools work on staging and the local emulator only, never on prod
+const TESTING_PROJECTS = new Set(['pull-the-planet-staging', 'demo-ptp'])
+
+/** Testing only: { which: 'normal' } refills the timed packs, { which: 'local' } makes today's local pack available. */
+export const resetPacksForTesting = onCall(OPTS, async (req) => {
+  if (!TESTING_PROJECTS.has(projectId())) throw new HttpsError('permission-denied', 'Testing tools are off in this project.')
+  const uid = req.auth?.uid
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  await resetForTesting(db, uid, req.data?.which === 'local' ? 'local' : 'normal')
+  return { ok: true }
 })
 
 export const setHometown = onCall(OPTS, async (req) => {

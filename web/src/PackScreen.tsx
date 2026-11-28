@@ -87,7 +87,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   onChangeHere: () => void; onResetLocal: () => void
   // The real game (remote.ts): packs come from the server and the local pack uses the player's location.
   // Absent in the demo, which shows its testing buttons instead.
-  live?: { location: LocationAccess }
+  live?: { location: LocationAccess; reset?: (which: Kind) => Promise<void> } // reset: staging testing tools
 }) {
   const [pulls, setPulls] = useState<Pulled[] | null>(null)
   const [busy, setBusy] = useState<Kind | null>(null) // waiting on the server
@@ -486,7 +486,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         {busy === 'normal' ? 'Opening…' : 'Open a pack'}
       </button>
       {notice ? <p className="text-sm text-mythic" role="alert">{notice}</p> : null}
-      {live ? null : <button onClick={onAddPack} className="text-xs text-muted underline">Demo: add a pack now</button>}
+      {!live ? <button onClick={onAddPack} className="text-xs text-muted underline">Demo: add a pack now</button>
+        : live.reset ? <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }} className="text-xs text-muted underline">Testing: refill my packs</button> : null}
 
       {live && live.location === 'denied' ? (
         // Developer, 2026-11-28: no location, no local pack; just say how to turn it on
@@ -517,6 +518,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             )}
             {here && !live ? <button onClick={onChangeHere} className="text-xs text-muted underline">Demo: I'm somewhere else</button> : null}
             {here && !ready && !live ? <button onClick={onResetLocal} className="text-xs text-muted underline">Demo: new local pack now</button> : null}
+            {!ready && live?.reset ? <button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }} className="text-xs text-muted underline">Testing: new local pack now</button> : null}
           </div>
         </div>
       </section>

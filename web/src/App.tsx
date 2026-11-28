@@ -10,7 +10,7 @@ import { MapView } from './MapView'
 import { PackScreen } from './PackScreen'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
-import { LIVE, useRemote } from './remote'
+import { LIVE, TESTING, useRemote } from './remote'
 
 type Tab = 'packs' | 'collection' | 'map'
 const TABS: [Tab, string][] = [['packs', 'Packs'], ['collection', 'Collection'], ['map', 'Map']]
@@ -79,7 +79,7 @@ export default function App() {
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'packs' ? (
-          <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location } : undefined}
+          <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined } : undefined}
             onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
             onChangeHere={() => setAskHere(true)}
             onResetLocal={() => setState((s) => ({ ...s, localDay: null }))} />

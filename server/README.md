@@ -8,6 +8,8 @@ Functions (called from the browser, signed in):
   rough position rounded to 2 decimals; the server picks the nearest town (within 100 km) and stores only that town.
   `offsetMin` is the player's UTC offset in minutes (`-new Date().getTimezoneOffset()`). Returns `{ town, pulls }`.
 - `setHometown({ cardId })`: the town for the first pack, before it is opened.
+- `resetPacksForTesting({ which: 'normal' | 'local' })`: testing only. Refills the timed packs or makes today's local
+  pack available again. Refuses in any project but staging and the emulator, so it can't be used on prod.
 
 Each pull comes back as `{ cardId, tier, serial, cap, foil, hometown?, localTown? }`, worst card first. The rules
 (only Mythics limited, numbering in pull order, foils as their own run, 1 in 20 foil) are in `functions/src/pool.ts`

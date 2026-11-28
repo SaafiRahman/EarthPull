@@ -255,3 +255,11 @@ export async function openLocalPack(db: Firestore, pool: Pool, uid: string, at: 
   await save(db, uid, 'local', pulls)
   return { town: town.id, pulls }
 }
+
+/** Testing only (staging and the emulator; index.ts refuses everywhere else): give the player a full stock of timed
+ *  packs, or make today's local pack available again. Developer, 2026-11-28: needed to test pack opening on staging. */
+export async function resetForTesting(db: Firestore, uid: string, which: 'normal' | 'local'): Promise<void> {
+  const ref = db.doc(`pack_state/${uid}`)
+  if (which === 'normal') await ref.set({ packs: MAX_PACKS, nextRefill: null }, { merge: true })
+  else await ref.set({ localDay: FieldValue.delete(), lastLocalAt: FieldValue.delete() }, { merge: true })
+}

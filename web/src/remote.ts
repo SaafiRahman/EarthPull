@@ -15,6 +15,8 @@ import type { Pool, Tier } from './data'
 import { MAX_PACKS, refill, type GameState, type Hometown, type Owned, type Pulled } from './game'
 
 export const LIVE = import.meta.env.VITE_BACKEND === 'firebase'
+// Testing tools (refill packs, new local pack) only against staging; the server refuses them anywhere else too
+export const TESTING = LIVE && import.meta.env.VITE_FIREBASE_PROJECT_ID === 'pull-the-planet-staging'
 
 let app: FirebaseApp | null = null
 function firebase(): FirebaseApp {
@@ -75,6 +77,7 @@ export interface Remote {
   signOut: () => Promise<void>
   open: (kind: 'normal' | 'local') => Promise<Pulled[]>
   setHometown: (h: Hometown) => Promise<void>
+  resetForTesting: (which: 'normal' | 'local') => Promise<void>
 }
 
 export function useRemote(pool: Pool | null): Remote {
@@ -150,6 +153,9 @@ export function useRemote(pool: Pool | null): Remote {
     },
     setHometown: async (h) => {
       await httpsCallable(getFunctions(firebase(), 'us-central1'), 'setHometown')({ cardId: h.id })
+    },
+    resetForTesting: async (which) => {
+      await httpsCallable(getFunctions(firebase(), 'us-central1'), 'resetPacksForTesting')({ which })
     },
   }
 }
