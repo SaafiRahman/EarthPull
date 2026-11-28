@@ -1,3 +1,5 @@
 node_modules/
 lib/
 *.log
+# card pool copied from web/public/data at build time (scripts/copy-pool.mjs)
+pool/

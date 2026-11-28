@@ -1,5 +1,6 @@
 // The card pool on the server: the same compact index the web demo uses (web/scripts/build-index.mjs), loaded once
-// per function instance. In production it comes from Cloud Storage; locally from a file path (POOL_FILE).
+// per function instance. It ships inside the functions folder (pool/index.json, copied at build time); POOL_FILE
+// overrides it.
 import { readFileSync } from 'node:fs'
 
 export const TIERS = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] as const
@@ -35,7 +36,8 @@ export function poolFromIndex(json: { cards: Row[] }): Pool {
 let cached: Pool | null = null
 export function loadPool(): Pool {
   if (!cached) {
-    const file = process.env.POOL_FILE ?? new URL('../../../../web/public/data/index.json', import.meta.url)
+    // The copy made by scripts/copy-pool.mjs at build time (deployed with the functions); POOL_FILE overrides it
+    const file = process.env.POOL_FILE ?? new URL('../../pool/index.json', import.meta.url)
     cached = poolFromIndex(JSON.parse(readFileSync(file, 'utf8')))
   }
   return cached

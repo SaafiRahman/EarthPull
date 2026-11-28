@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "staging": "pull-the-planet-staging",
+    "prod": "pull-the-planet-prod"
+  }
+}
