@@ -199,6 +199,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .pack-torn .pack-float, .pack-torn .pack-floor { animation-play-state: paused; }
 
+/* Full-screen card detail on wide screens (CardModal.tsx): the card as tall as the screen allows, centred, with the
+   info in the space to its right. Never so wide that the side columns get narrower than 400 px. */
+.cm-full { --cm-h: min(calc(100dvh - 72px), calc((100vw - 800px) * 1.4)); }
+.cm-card { height: var(--cm-h); width: calc(var(--cm-h) * 5 / 7); }
+.cm-info {
+  /* centred with flexbox, not a transform: the .rise entrance animates transform */
+  position: absolute; top: 48px; bottom: 48px; left: calc(50% + var(--cm-h) * 5 / 14 + 48px); right: 48px; max-width: 34rem;
+  display: flex; flex-direction: column; justify-content: safe center; gap: 1.5rem; overflow-y: auto;
+}
+
 /* Desktop pack row (developer, 2026-11-28: "centered and larger"): five cards sized by the screen's height */
 @media (min-width: 1024px) {
   .pack-row { grid-template-columns: repeat(5, min(17.5vw, calc((100dvh - 260px) * 5 / 7))); justify-content: center; gap: 1rem; }
@@ -230,6 +240,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tour-map { animation: tour-in 1.2s ease-out both; }
 @keyframes tour-in { from { opacity: 0; } to { opacity: 1; } }
 .tour-shade { background: radial-gradient(ellipse at 50% 55%, rgba(20,6,12,.28), rgba(14,4,9,.78) 75%), linear-gradient(rgba(14,4,9,.25), rgba(14,4,9,.25)); }
+/* The map behind the cards never takes a click: MapLibre's canvas accepted them, and with the cards' 3D flips the
+   browser sometimes hit the canvas instead of a card (the card detail didn't open at 1280x720, 2026-11-28) */
+.tour-map, .tour-map * { pointer-events: none; }
 .tour-map .maplibregl-ctrl-attrib { background: rgba(10,6,12,.6); color: #cbb; font-size: 10px; pointer-events: auto; }
 .tour-map .maplibregl-ctrl-attrib a { color: #e8d6a0; }
 .tour-pin { width: 18px; height: 24px; }
