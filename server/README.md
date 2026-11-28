@@ -4,8 +4,9 @@ Cloud Functions and Firestore rules for the real game (Roadmap Phase 2). See `va
 
 Functions (called from the browser, signed in):
 - `openPack()`: one of the player's timed packs (one per 2 hours, up to 3); the first holds a hometown card.
-- `openLocalPack({ townId, offsetMin })`: today's local pack near a town from the pool; `offsetMin` is the
-  player's UTC offset in minutes (`-new Date().getTimezoneOffset()`).
+- `openLocalPack({ lat, lon, offsetMin })`: today's local pack, only for players who allowed location. Send the
+  rough position rounded to 2 decimals; the server picks the nearest town (within 100 km) and stores only that town.
+  `offsetMin` is the player's UTC offset in minutes (`-new Date().getTimezoneOffset()`). Returns `{ town, pulls }`.
 - `setHometown({ cardId })`: the town for the first pack, before it is opened.
 
 Each pull comes back as `{ cardId, tier, serial, cap, foil, hometown?, localTown? }`, worst card first. The rules

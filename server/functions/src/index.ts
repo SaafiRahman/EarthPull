@@ -3,7 +3,7 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { LocalUsed, NoPacks, openLocalPack as openLocal, openPack as open } from './packs.js'
+import { LocalUsed, NoPacks, NoTownNearby, openLocalPack as openLocal, openPack as open } from './packs.js'
 import { loadPool } from './pool.js'
 
 initializeApp()
@@ -23,21 +23,24 @@ export const openPack = onCall(OPTS, async (req) => {
   }
 })
 
-/** Today's local pack. `townId`: the town the player is in (the browser turns a rough location into the nearest
- *  town; only the town is ever sent or stored). `offsetMin`: the player's UTC offset in minutes, for when their day
- *  starts. */
+/** Today's local pack, only for players who allowed location (developer, 2026-11-28). `lat`, `lon`: the rough
+ *  position the browser was given (it rounds to 2 decimals, about 1 km); the server picks the nearest town, keeps only
+ *  that, and never stores the position. `offsetMin`: the player's UTC offset in minutes, for when their day starts.
+ *  Returns { town, pulls }. */
 export const openLocalPack = onCall(OPTS, async (req) => {
   const uid = req.auth?.uid
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to open packs.')
-  const townId = String(req.data?.townId ?? '')
+  const lat = Number(req.data?.lat), lon = Number(req.data?.lon)
   const offsetMin = Number(req.data?.offsetMin ?? 0)
-  const town = loadPool().byId.get(townId)
-  if (!town || !townId.startsWith('gn:')) throw new HttpsError('invalid-argument', 'Pick a town from the list.')
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    throw new HttpsError('invalid-argument', 'Local packs need your location.')
+  }
   if (!Number.isInteger(offsetMin) || Math.abs(offsetMin) > 14 * 60) throw new HttpsError('invalid-argument', 'Bad time zone.')
   try {
-    return { pulls: await openLocal(db, loadPool(), uid, townId, { offsetMin }) }
+    return await openLocal(db, loadPool(), uid, { lat, lon }, { offsetMin })
   } catch (e) {
     if (e instanceof LocalUsed) throw new HttpsError('resource-exhausted', 'Local pack already opened today.', { nextLocal: e.nextLocal })
+    if (e instanceof NoTownNearby) throw new HttpsError('failed-precondition', 'No places near you yet.')
     throw e
   }
 })

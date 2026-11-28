@@ -225,13 +225,33 @@ export async function openPack(db: Firestore, pool: Pool, uid: string, opts: { r
   return pulls
 }
 
-/** Open today's local pack near `townId` (a town from the pool; the game stores towns, never exact locations). */
-export async function openLocalPack(db: Firestore, pool: Pool, uid: string, townId: string,
-  opts: { rand?: () => number; now?: number; offsetMin?: number } = {}): Promise<Pull[]> {
-  const town = pool.byId.get(townId)
-  if (!town || !townId.startsWith('gn:')) throw new Error('not a town')
+// A player further than this from every town in the pool (at sea, or outside the launch region) gets no local pack
+export const LOCAL_MAX_KM = 100
+
+export class NoTownNearby extends Error {
+  constructor() { super('No places near you yet') }
+}
+
+/** The pool's nearest town to a point, or null if none is within LOCAL_MAX_KM. */
+export function nearestTown(pool: Pool, lat: number, lon: number): PoolCard | null {
+  let best: PoolCard | null = null, bestKm = LOCAL_MAX_KM
+  for (const c of pool.cards) {
+    if (!c.id.startsWith('gn:')) continue
+    const km = distanceKm(lat, lon, c.lat, c.lon)
+    if (km <= bestKm) { best = c; bestKm = km }
+  }
+  return best
+}
+
+/** Open today's local pack where the player is (developer, 2026-11-28: only for players who allow location).
+ *  The browser sends the rough position it was given; the server picks the nearest town and keeps only that town.
+ *  The position itself is never stored. */
+export async function openLocalPack(db: Firestore, pool: Pool, uid: string, at: { lat: number; lon: number },
+  opts: { rand?: () => number; now?: number; offsetMin?: number } = {}): Promise<{ town: string; pulls: Pull[] }> {
+  const town = nearestTown(pool, at.lat, at.lon)
+  if (!town) throw new NoTownNearby()
   await takeLocal(db, uid, opts.now ?? Date.now(), opts.offsetMin ?? 0)
-  const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: localPools(pool, town), localTown: townId })
+  const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: localPools(pool, town), localTown: town.id })
   await save(db, uid, 'local', pulls)
-  return pulls
+  return { town: town.id, pulls }
 }
