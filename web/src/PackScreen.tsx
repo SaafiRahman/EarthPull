@@ -9,6 +9,7 @@ import { Reveal } from './Reveal'
 import { useEffectsSetting } from './effects'
 import { HOP_SECONDS, TourMap, type Tour } from './TourMap'
 import { sfx } from './sfx'
+import type { LocationAccess } from './remote'
 import { MAX_PACKS, PACK_SIZE, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
 
 gsap.registerPlugin(useGSAP)
@@ -67,11 +68,16 @@ function countdown(ms: number): string {
 
 type Kind = 'normal' | 'local'
 
-export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal }: {
-  pool: Pool; state: GameState; onOpen: (kind: Kind) => Pulled[]; onAddPack: () => void
+export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live }: {
+  pool: Pool; state: GameState; onOpen: (kind: Kind) => Promise<Pulled[]>; onAddPack: () => void
   onChangeHere: () => void; onResetLocal: () => void
+  // The real game (remote.ts): packs come from the server and the local pack uses the player's location.
+  // Absent in the demo, which shows its testing buttons instead.
+  live?: { location: LocationAccess }
 }) {
   const [pulls, setPulls] = useState<Pulled[] | null>(null)
+  const [busy, setBusy] = useState<Kind | null>(null) // waiting on the server
+  const [notice, setNotice] = useState('')
   // The clock is only for the countdowns on the home screen. It stays paused while a pack is open: each tick redrew
   // the whole pack screen and caused a hitch every second on phones (found 2026-11-26)
   const now = useNow(pulls ? 0 : 1000)
@@ -164,11 +170,22 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     opening.current = tl
   }, { dependencies: [phase], scope: stage })
 
-  const start = (k: Kind) => {
+  const start = async (k: Kind) => {
+    if (busy) return
     const fromEl = k === 'local' ? localIcon.current : stackEls.current[state.packs - 1]
     summonFrom.current = fromEl?.getBoundingClientRect() ?? null
     sfx.unlock()
-    const p = onOpen(k)
+    setNotice('')
+    setBusy(k)
+    let p: Pulled[]
+    try {
+      p = await onOpen(k)
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e))
+      return
+    } finally {
+      setBusy(null)
+    }
     if (!p.length) return
     setKind(k)
     setOpenedAt(Date.now())
@@ -444,38 +461,48 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         ) : null}
       </div>
       <button
-        disabled={!state.packs}
+        disabled={!state.packs || !!busy}
         onClick={() => start('normal')}
         className="btn-gold rounded-2xl px-10 py-4 font-display text-xl font-extrabold"
       >
-        Open a pack
+        {busy === 'normal' ? 'Opening…' : 'Open a pack'}
       </button>
-      <button onClick={onAddPack} className="text-xs text-muted underline">Demo: add a pack now</button>
+      {notice ? <p className="text-sm text-mythic" role="alert">{notice}</p> : null}
+      {live ? null : <button onClick={onAddPack} className="text-xs text-muted underline">Demo: add a pack now</button>}
 
+      {live && live.location === 'denied' ? (
+        // Developer, 2026-11-28: no location, no local pack; just say how to turn it on
+        <p className="text-xs text-muted">Local packs use your location, which is off for this site. Turn it on in your browser's site settings to get one a day.</p>
+      ) : (
       <section className="flex w-full items-center gap-3 rounded-2xl border border-local/40 bg-wine-deep/50 p-3 text-left sm:mt-2 sm:gap-4 sm:p-4" aria-label="Local pack">
         <div ref={localIcon} className="w-16 shrink-0 sm:w-20">
           <StampSticker stamp={{ kind: 'local', place: here?.label ?? 'Near you', date: now }} inline />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2 className="font-display text-lg font-extrabold">Today's local pack</h2>
-          {here ? (
+          {live ? (
+            <p className="text-sm text-muted">{PACK_SIZE} places near {here?.label ?? 'you'}, every card stamped Local. One a day. Uses your location once; only the nearest town is kept.</p>
+          ) : here ? (
             <p className="text-sm text-muted">{PACK_SIZE} places near {here.label}, every card stamped Local. One a day.</p>
           ) : (
             <p className="text-sm text-muted">Pick where you are to get a pack of places near you, stamped Local.</p>
           )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {!here ? (
+            {!here && !live ? (
               <button onClick={onChangeHere} className="rounded-xl bg-local px-4 py-2 font-semibold text-white">Pick where you are</button>
             ) : ready ? (
-              <button onClick={() => start('local')} className="rounded-xl bg-local px-4 py-2 font-semibold text-white transition hover:scale-[1.03]">Open local pack</button>
+              <button onClick={() => start('local')} disabled={!!busy} className="rounded-xl bg-local px-4 py-2 font-semibold text-white transition hover:scale-[1.03]">
+                {busy === 'local' ? 'Finding places near you…' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open local pack'}
+              </button>
             ) : (
               <span className="text-sm">Next local pack in <span className="tabular-nums font-semibold">{countdown(nextLocalAt(now) - now)}</span></span>
             )}
-            {here ? <button onClick={onChangeHere} className="text-xs text-muted underline">Demo: I'm somewhere else</button> : null}
-            {here && !ready ? <button onClick={onResetLocal} className="text-xs text-muted underline">Demo: new local pack now</button> : null}
+            {here && !live ? <button onClick={onChangeHere} className="text-xs text-muted underline">Demo: I'm somewhere else</button> : null}
+            {here && !ready && !live ? <button onClick={onResetLocal} className="text-xs text-muted underline">Demo: new local pack now</button> : null}
           </div>
         </div>
       </section>
+      )}
     </div>
   )
 }

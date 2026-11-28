@@ -10,6 +10,7 @@ import { MapView } from './MapView'
 import { PackScreen } from './PackScreen'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
+import { LIVE, useRemote } from './remote'
 
 type Tab = 'packs' | 'collection' | 'map'
 const TABS: [Tab, string][] = [['packs', 'Packs'], ['collection', 'Collection'], ['map', 'Map']]
@@ -17,23 +18,26 @@ const TABS: [Tab, string][] = [['packs', 'Packs'], ['collection', 'Collection'],
 export default function App() {
   const [pool, setPool] = useState<Pool | null>(null)
   const [error, setError] = useState('')
-  const [state, setState] = useState<GameState>(() => refill(loadState()))
+  // The demo's state lives in this browser; the real game's (LIVE, `npm run dev:staging`) comes from the server
+  const [demo, setState] = useState<GameState>(() => refill(loadState()))
+  const remote = useRemote(pool)
   const [tab, setTab] = useState<Tab>('packs')
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
 
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
-  useEffect(() => { saveState(state) }, [state])
+  useEffect(() => { if (!LIVE) saveState(demo) }, [demo])
   // Phones: tilt the big cards with the motion sensor, started on the first tap (iPhones ask for permission then)
   useEffect(() => { const f = () => startMotionTilt(); window.addEventListener('pointerdown', f, { once: true }); return () => window.removeEventListener('pointerdown', f) }, [])
   useEffect(() => { const t = setInterval(() => setState((s) => refill(s)), 15000); return () => clearInterval(t) }, [])
 
   const [askHere, setAskHere] = useState(false)
-  const onOpen = useCallback((kind: 'normal' | 'local') => {
+  const onOpen = useCallback(async (kind: 'normal' | 'local') => {
+    if (LIVE) return remote.open(kind)
     if (!pool) return []
-    const { pulls, state: next } = openPack(pool, refill(state), Math.random, kind)
+    const { pulls, state: next } = openPack(pool, refill(demo), Math.random, kind)
     setState(next)
     return pulls
-  }, [pool, state])
+  }, [pool, demo, remote])
 
   const reset = () => {
     const fresh = newState()
@@ -45,14 +49,22 @@ export default function App() {
   if (error) return <p className="p-8 text-center text-muted">{error}</p>
   if (!pool) return <p className="p-8 text-center text-muted">Loading 86,000 places…</p>
   if (location.hash === '#cards') return <CardPreview pool={pool} />
+  if (LIVE && remote.user === undefined) return <p className="p-8 text-center text-muted">Checking sign-in…</p>
+  if (LIVE && !remote.user) return <SignIn onSignIn={remote.signIn} />
+  const state = LIVE ? remote.state : demo
+  if (!state) return <p className="p-8 text-center text-muted">Loading your collection…</p>
+  // The hometown question: the demo remembers it in this browser; the real game asks until the first pack is opened
+  const skipKey = `ptp-skip-home-${remote.user?.uid ?? ''}`
+  const showHome = LIVE ? state.opened === 0 && !state.hometown && !skippedHome(skipKey) : askHome
 
   return (
     <div className="flex h-full flex-col">
       <header className="app-header flex items-center justify-between gap-3 px-4 py-2 sm:py-3">
-        <div className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight"><LogoMark className="h-7 w-7" />Pull the Planet <span className="ml-1 hidden rounded border border-accent/30 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-widest text-accent/80 sm:inline">North America demo</span></div>
+        <div className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight"><LogoMark className="h-7 w-7" />Pull the Planet <span className="ml-1 hidden rounded border border-accent/30 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-widest text-accent/80 sm:inline">{LIVE ? 'Staging' : 'North America demo'}</span></div>
         <div className="flex items-center gap-2">
         <EffectsButton />
         <MuteButton />
+        {LIVE ? <button onClick={() => void remote.signOut()} className="h-9 rounded-lg border border-line px-2.5 text-xs font-semibold text-muted hover:text-ink" title={remote.user?.email ?? ''}>Sign out</button> : null}
         <nav className="hidden gap-1 rounded-xl border border-line bg-ground/60 p-1 sm:flex" aria-label="Sections">
           {TABS.map(([id, label]) => (
             <button
@@ -67,14 +79,14 @@ export default function App() {
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'packs' ? (
-          <PackScreen pool={pool} state={state} onOpen={onOpen}
+          <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location } : undefined}
             onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
             onChangeHere={() => setAskHere(true)}
             onResetLocal={() => setState((s) => ({ ...s, localDay: null }))} />
         ) : tab === 'collection' ? (
           <>
             <Collection pool={pool} state={state} />
-            <p className="pb-6 text-center text-xs text-muted sm:hidden">Demo: serials are simulated. <ResetButton onReset={reset} /></p>
+            {LIVE ? null : <p className="pb-6 text-center text-xs text-muted sm:hidden">Demo: serials are simulated. <ResetButton onReset={reset} /></p>}
           </>
         ) : <MapView pool={pool} state={state} />}
       </main>
@@ -94,10 +106,14 @@ export default function App() {
           <ResetButton onReset={reset} />
         </footer>
       ) : null}
-      {askHome ? (
+      {showHome ? (
         <HometownPicker pool={pool}
-          onPick={(h) => { setState((s) => ({ ...s, hometown: h })); setAskHome(false) }}
-          onSkip={() => setAskHome(false)} />
+          blurb={LIVE ? 'Your first pack always holds a place within 50 km of your hometown. Pick any town in North America. Only the town is saved.' : undefined}
+          onPick={(h) => {
+            if (LIVE) remote.setHometown(h).catch(() => setError('Could not save your hometown. Reload and try again.'))
+            else { setState((s) => ({ ...s, hometown: h })); setAskHome(false) }
+          }}
+          onSkip={() => { if (LIVE) { skipHome(skipKey); setAskHome((v) => !v) } else setAskHome(false) }} />
       ) : null}
       {askHere ? (
         <HometownPicker pool={pool} title="Where are you?"
@@ -106,6 +122,37 @@ export default function App() {
           onPick={(h) => { setState((s) => ({ ...s, here: h })); setAskHere(false) }}
           onSkip={() => setAskHere(false)} />
       ) : null}
+    </div>
+  )
+}
+
+function skippedHome(key: string): boolean { try { return localStorage.getItem(key) === '1' } catch { return false } }
+function skipHome(key: string) { try { localStorage.setItem(key, '1') } catch { /* asked again next visit */ } }
+
+/** The real game starts signed out: one button, Google sign-in. */
+function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-5 p-6 text-center">
+      <LogoMark className="h-16 w-16" />
+      <div>
+        <h1 className="font-display text-3xl font-extrabold">Pull the Planet</h1>
+        <p className="mt-2 max-w-sm text-muted">Every real place on Earth is a card. Sign in to open your packs and start your map.</p>
+      </div>
+      <button disabled={busy} className="btn-gold rounded-2xl px-8 py-3 font-display text-lg font-extrabold"
+        onClick={async () => {
+          setErr(''); setBusy(true)
+          try { await onSignIn() } catch (e) {
+            const code = (e as { code?: string }).code ?? ''
+            setErr(code === 'auth/popup-closed-by-user' ? '' : code === 'auth/unauthorized-domain'
+              ? 'Sign-in is not allowed on this address yet (add it under Authentication > Settings > Authorized domains).'
+              : 'Sign-in failed. Try again.')
+          } finally { setBusy(false) }
+        }}>
+        {busy ? 'Signing in…' : 'Sign in with Google'}
+      </button>
+      {err ? <p className="max-w-sm text-sm text-mythic" role="alert">{err}</p> : null}
     </div>
   )
 }

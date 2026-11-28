@@ -8,10 +8,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:staging": "node scripts/build-index.mjs && vite --mode staging --port 5174"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
+    "firebase": "^12.19.0",
     "gsap": "^3.15.1",
     "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",

@@ -1,0 +1,155 @@
+// The real game (Roadmap Phase 2): Google sign-in, and every pack opened by the Cloud Functions in server/
+// (openPack, openLocalPack, setHometown). Only used when the app runs with VITE_BACKEND=firebase
+// (`npm run dev:staging`); the plain demo (`npm run dev`) keeps rolling packs in the browser.
+//
+// The player's state is read live from Firestore, which the security rules allow for their own documents only:
+//   pack_state/{uid}  packs, nextRefill, opened, localDay
+//   users/{uid}       hometownCard
+//   pulls (uid == me) every card they own
+import { initializeApp, type FirebaseApp } from 'firebase/app'
+import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
+import { collection, doc, getFirestore, onSnapshot, query, where, type Timestamp } from 'firebase/firestore'
+import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
+import { useEffect, useMemo, useState } from 'react'
+import type { Pool, Tier } from './data'
+import { MAX_PACKS, refill, type GameState, type Hometown, type Owned, type Pulled } from './game'
+
+export const LIVE = import.meta.env.VITE_BACKEND === 'firebase'
+
+let app: FirebaseApp | null = null
+function firebase(): FirebaseApp {
+  app ??= initializeApp({
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  })
+  return app
+}
+
+interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; hometown?: boolean; localTown?: string }
+interface PullDoc extends ServerPull { at?: Timestamp }
+interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string }
+
+const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
+  const c = id ? pool.byId.get(id) : undefined
+  return c ? { id: c.id, label: c.label, lat: c.lat, lon: c.lon } : null
+}
+
+function toPulled(pool: Pool, p: ServerPull): Pulled | null {
+  const card = pool.byId.get(p.cardId)
+  if (!card) return null // a card the server has but this browser's pool doesn't (shouldn't happen: same index)
+  return { card, serial: p.serial, cap: p.cap, foil: p.foil, hometown: p.hometown, local: townOf(pool, p.localTown)?.label }
+}
+
+/** Turn a function error into a sentence for the player. */
+function message(e: unknown): string {
+  const err = e as FunctionsError
+  const details = err.details as { nextRefill?: number; nextLocal?: number } | undefined
+  const when = (t?: number) => (t ? ` Next one at ${new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : '')
+  if (err.code === 'functions/resource-exhausted') return `${err.message}${when(details?.nextRefill ?? details?.nextLocal)}`
+  if (err.code === 'functions/failed-precondition' || err.code === 'functions/invalid-argument') return err.message
+  if (err.code === 'functions/unauthenticated') return 'Sign in again to open packs.'
+  return 'Something went wrong opening the pack. Try again in a moment.'
+}
+
+/** The browser's position, rounded to about 1 km (only the nearest town is kept, on the server). */
+function position(): Promise<{ lat: number; lon: number }> {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) { rej(new Error('This browser has no location.')); return }
+    navigator.geolocation.getCurrentPosition(
+      (p) => res({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }),
+      (e) => rej(new Error(e.code === e.PERMISSION_DENIED ? 'Location is off, so there is no local pack.' : 'Could not get your location. Try again.')),
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 },
+    )
+  })
+}
+
+export type LocationAccess = 'granted' | 'prompt' | 'denied' | 'unknown'
+
+export interface Remote {
+  user: User | null | undefined // undefined while Firebase checks for a saved sign-in
+  state: GameState | null // null until the first read arrives
+  location: LocationAccess
+  signIn: () => Promise<void>
+  signOut: () => Promise<void>
+  open: (kind: 'normal' | 'local') => Promise<Pulled[]>
+  setHometown: (h: Hometown) => Promise<void>
+}
+
+export function useRemote(pool: Pool | null): Remote {
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [pack, setPack] = useState<PackDoc | null>(null)
+  const [home, setHome] = useState<string | undefined>()
+  const [pulls, setPulls] = useState<PullDoc[] | null>(null)
+  const [location, setLocation] = useState<LocationAccess>('unknown')
+  const [lastTown, setLastTown] = useState<string | undefined>()
+
+  useEffect(() => (LIVE ? onAuthStateChanged(getAuth(firebase()), setUser) : undefined), [])
+
+  // Live reads of this player's own documents
+  useEffect(() => {
+    if (!LIVE || !user) { setPack(null); setHome(undefined); setPulls(null); return }
+    const db = getFirestore(firebase())
+    const offs = [
+      onSnapshot(doc(db, 'pack_state', user.uid), (s) => setPack((s.data() as PackDoc | undefined) ?? {})),
+      onSnapshot(doc(db, 'users', user.uid), (s) => setHome(s.data()?.hometownCard as string | undefined)),
+      onSnapshot(query(collection(db, 'pulls'), where('uid', '==', user.uid)), (s) => setPulls(s.docs.map((d) => d.data() as PullDoc))),
+    ]
+    return () => offs.forEach((f) => f())
+  }, [user])
+
+  // Whether the browser will hand over a location (developer, 2026-11-28: local packs only for players who allow it)
+  useEffect(() => {
+    if (!LIVE || !navigator.permissions) return
+    let status: PermissionStatus | null = null
+    navigator.permissions.query({ name: 'geolocation' }).then((s) => {
+      status = s
+      setLocation(s.state)
+      s.onchange = () => setLocation(s.state)
+    }).catch(() => setLocation('unknown'))
+    return () => { if (status) status.onchange = null }
+  }, [])
+
+  const state = useMemo<GameState | null>(() => {
+    if (!pool || !pack || !pulls) return null
+    const owned: Owned[] = pulls.map((p) => ({
+      id: p.cardId, serial: p.serial, at: p.at?.toMillis() ?? Date.now(),
+      hometown: p.hometown || undefined, foil: p.foil || undefined, local: townOf(pool, p.localTown)?.label,
+    })).sort((a, b) => a.at - b.at)
+    // A brand-new player has no pack_state yet: the server starts them with a full stock
+    const s: GameState = {
+      packs: pack.packs ?? MAX_PACKS, nextRefill: pack.nextRefill ?? null, opened: pack.opened ?? 0,
+      owned, mints: {}, hometown: townOf(pool, home),
+      // Where the player is isn't known until they open a local pack; this only labels the section
+      here: location === 'denied' ? null : { id: 'here', label: townOf(pool, lastTown)?.label ?? 'you', lat: 0, lon: 0 },
+      localDay: pack.localDay ?? null,
+    }
+    return refill(s)
+  }, [pool, pack, pulls, home, location, lastTown])
+
+  return {
+    user, state, location,
+    signIn: async () => { await signInWithPopup(getAuth(firebase()), new GoogleAuthProvider()) },
+    signOut: () => signOut(getAuth(firebase())),
+    open: async (kind) => {
+      if (!pool) return []
+      const fns = getFunctions(firebase(), 'us-central1')
+      try {
+        if (kind === 'local') {
+          const at = await position()
+          const res = await httpsCallable<object, { town: string; pulls: ServerPull[] }>(fns, 'openLocalPack')({ ...at, offsetMin: -new Date().getTimezoneOffset() })
+          setLastTown(res.data.town)
+          return res.data.pulls.map((p) => toPulled(pool, p)).filter((p): p is Pulled => !!p)
+        }
+        const res = await httpsCallable<object, { pulls: ServerPull[] }>(fns, 'openPack')({})
+        return res.data.pulls.map((p) => toPulled(pool, p)).filter((p): p is Pulled => !!p)
+      } catch (e) {
+        throw new Error(e instanceof Error && !(e as FunctionsError).code ? e.message : message(e))
+      }
+    },
+    setHometown: async (h) => {
+      await httpsCallable(getFunctions(firebase(), 'us-central1'), 'setHometown')({ cardId: h.id })
+    },
+  }
+}
