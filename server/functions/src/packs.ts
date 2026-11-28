@@ -232,13 +232,19 @@ export class NoTownNearby extends Error {
   constructor() { super('No places near you yet') }
 }
 
-/** The pool's nearest town to a point, or null if none is within LOCAL_MAX_KM. */
+/** The town a point is in, or null if no town is within LOCAL_MAX_KM.
+ *
+ *  Not simply the nearest centre point: a city spreads far past its centre, so distance is measured against each
+ *  town's size (PoolCard.reach). Someone in east Kelowna is 8 km from downtown Kelowna (radius ~8 km) but only 3 km
+ *  from little Ellison (radius 1.5 km), and is in Kelowna (developer's report, 2026-11-28). */
 export function nearestTown(pool: Pool, lat: number, lon: number): PoolCard | null {
-  let best: PoolCard | null = null, bestKm = LOCAL_MAX_KM
+  let best: PoolCard | null = null, bestScore = Infinity
   for (const c of pool.cards) {
     if (!c.id.startsWith('gn:')) continue
     const km = distanceKm(lat, lon, c.lat, c.lon)
-    if (km <= bestKm) { best = c; bestKm = km }
+    if (km > LOCAL_MAX_KM) continue
+    const score = km / (c.reach ?? 1.5)
+    if (score < bestScore) { best = c; bestScore = score }
   }
   return best
 }

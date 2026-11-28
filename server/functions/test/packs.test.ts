@@ -122,6 +122,13 @@ describe('local packs', () => {
     await assert.rejects(openLocalPack(db, pool, 'n3', { lat: 48.85, lon: 2.35 }), NoTownNearby) // Paris: not in the pool yet
   })
 
+  it('a big city wins over a small town that happens to be nearer (east Kelowna is Kelowna, not Ellison)', async () => {
+    const kelowna = 'gn:5990579', ellison = 'gn:5947954'
+    assert.equal((await openLocalPack(db, pool, 'k1', { lat: 49.88, lon: -119.39 })).town, kelowna) // Rutland, east Kelowna
+    assert.equal((await openLocalPack(db, pool, 'k2', { lat: 49.9, lon: -119.41 })).town, kelowna) // north-east Kelowna
+    assert.equal((await openLocalPack(db, pool, 'k3', { lat: 49.93, lon: -119.37 })).town, ellison) // in Ellison itself
+  })
+
   it('one a day: every card is stamped and near the town (or in its province); timed packs untouched', async () => {
     const now = Date.parse('2026-12-01T15:00:00Z')
     const { pulls } = await openLocalPack(db, pool, 'l', here, { now })

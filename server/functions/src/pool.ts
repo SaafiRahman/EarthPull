@@ -17,7 +17,10 @@ export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065
 export const FOIL_ODDS = 0.05
 export const canBeFoil = (t: Tier) => t !== 'Mythic'
 
-export interface PoolCard { id: string; tier: Tier; lat: number; lon: number; region: string }
+export interface PoolCard {
+  id: string; tier: Tier; lat: number; lon: number; region: string
+  reach?: number // towns: rough radius in km, from the town's area (or population), for "which town am I in"
+}
 export interface Pool { byId: Map<string, PoolCard>; byTier: Record<Tier, PoolCard[]>; cards: PoolCard[] }
 
 // [id, label, tier, type, region, lat, lon, kind, image, facts, num]
@@ -29,8 +32,20 @@ export function makePool(cards: PoolCard[]): Pool {
   return { cards, byId: new Map(cards.map((c) => [c.id, c])), byTier }
 }
 
+/** A town's rough radius in km: from its area when known (a circle of that area), else from its population (a city
+ *  of 150,000 is about 9 km across the middle), never under 1.5 km. Facts come as "p144576;e350;a212". */
+export function townReach(facts: string): number {
+  const f = Object.fromEntries(facts.split(';').filter(Boolean).map((x) => [x[0], Number(x.slice(1))]))
+  // Capped at 20 km: some municipalities are huge on paper (Halifax's covers 5,490 km^2, a 42 km radius)
+  if (f.a > 0) return Math.min(20, Math.max(1.5, Math.sqrt(f.a / Math.PI)))
+  if (f.p > 0) return Math.max(1.5, 0.025 * Math.sqrt(f.p))
+  return 1.5
+}
+
 export function poolFromIndex(json: { cards: Row[] }): Pool {
-  return makePool(json.cards.map(([id, , t, , region, lat, lon]) => ({ id, tier: TIERS[t], lat, lon, region })))
+  return makePool(json.cards.map(([id, , t, type, region, lat, lon, , , facts]) => ({
+    id, tier: TIERS[t], lat, lon, region, ...(type === 't' ? { reach: townReach(String(facts ?? '')) } : {}),
+  })))
 }
 
 let cached: Pool | null = null
