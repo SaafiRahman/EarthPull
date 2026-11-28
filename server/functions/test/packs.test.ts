@@ -1,11 +1,11 @@
-// Runs against the Firestore emulator (npm test starts it). The headline test: many players pulling the same
-// numbered card at the same moment never get the same serial, and a card never mints past its cap.
+// Runs against the Firestore emulator (npm test starts it). The headline tests: many players pulling the same card at
+// the same moment never get the same serial, a Mythic is only ever owned once, and the local pack is once a day.
 import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { MAX_PACKS, NoPacks, REFILL_MS, mint, openPack } from '../src/packs.js'
-import { CAPS, loadPool, makePool, type PoolCard } from '../src/pool.js'
+import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, REFILL_MS, distanceKm, mint, openLocalPack, openPack } from '../src/packs.js'
+import { loadPool, makePool, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
 initializeApp({ projectId: PROJECT })
@@ -16,25 +16,35 @@ async function clearDb() {
   assert.ok(host, 'run with the Firestore emulator (npm test)')
   await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' })
 }
+const card = (id: string, tier: PoolCard['tier']): PoolCard => ({ id, tier, lat: 0, lon: 0, region: 'XX-1' })
+const DAY = 24 * 60 * 60 * 1000
 
 describe('minting', () => {
   beforeEach(clearDb)
 
-  it('500 simultaneous claims on a Legendary (cap 10) give serials 1-10 exactly once', async () => {
-    const card: PoolCard = { id: 'test:legendary', tier: 'Legendary', lat: 0, lon: 0 }
-    const results = await Promise.all(Array.from({ length: 500 }, () => mint(db, card)))
-    const serials = results.filter((s): s is number => s != null).sort((a, b) => a - b)
-    assert.deepEqual(serials, Array.from({ length: 10 }, (_, i) => i + 1))
-    assert.equal(results.filter((s) => s == null).length, 490)
-    assert.equal((await db.doc('mintCounts/test:legendary').get()).data()?.minted, 10)
-    const docs = await db.collection('serials').where('cardId', '==', 'test:legendary').count().get()
-    assert.equal(docs.data().count, 10)
+  it('100 simultaneous claims on one Rare (no cap) give serials 1-100 exactly once', async () => {
+    const results = await Promise.all(Array.from({ length: 100 }, () => mint(db, card('test:rare', 'Rare'))))
+    assert.deepEqual([...results].sort((a, b) => a! - b!), Array.from({ length: 100 }, (_, i) => i + 1))
+    assert.equal((await db.doc('mintCounts/test:rare').get()).data()?.minted, 100)
   })
 
-  it('a Mythic (1 of 1) can only be claimed once', async () => {
-    const card: PoolCard = { id: 'test:mythic', tier: 'Mythic', lat: 0, lon: 0 }
-    const results = await Promise.all(Array.from({ length: 200 }, () => mint(db, card)))
+  it('a Mythic (1 of 1) can only be claimed once, even by 200 players at once', async () => {
+    const results = await Promise.all(Array.from({ length: 200 }, () => mint(db, card('test:mythic', 'Mythic'))))
     assert.deepEqual(results.filter((s) => s != null), [1])
+  })
+
+  it('foils are numbered as their own run', async () => {
+    const c = card('test:epic', 'Epic')
+    const plain = [await mint(db, c), await mint(db, c), await mint(db, c)]
+    const foil = [await mint(db, c, { foil: true }), await mint(db, c, { foil: true })]
+    assert.deepEqual(plain, [1, 2, 3])
+    assert.deepEqual(foil, [1, 2])
+    assert.equal((await db.doc('mintCounts/test:epic~foil').get()).data()?.minted, 2)
+  })
+
+  it('Commons are never numbered and Mythics never foil', async () => {
+    await assert.rejects(mint(db, card('test:common', 'Common')))
+    await assert.rejects(mint(db, card('test:mythic', 'Mythic'), { foil: true }))
   })
 })
 
@@ -42,31 +52,34 @@ describe('opening packs', () => {
   beforeEach(clearDb)
   const pool = loadPool()
 
-  it('500 players opening packs at once: no duplicate serials, counters match the pulls', async () => {
+  it('500 players opening packs at once: no duplicate serials, counters match, rules hold', async () => {
     const all = (await Promise.all(Array.from({ length: 500 }, (_, i) => openPack(db, pool, `player${i}`)))).flat()
     assert.equal(all.length, 500 * 5)
-    const numbered = all.filter((p) => p.serial != null)
-    const keys = numbered.map((p) => `${p.cardId}#${p.serial}`)
-    assert.equal(new Set(keys).size, keys.length, 'a serial was handed out twice')
-    const perCard = new Map<string, number[]>()
-    for (const p of numbered) perCard.set(p.cardId, [...(perCard.get(p.cardId) ?? []), p.serial!])
-    for (const [id, serials] of perCard) {
-      const minted = (await db.doc(`mintCounts/${id}`).get()).data()?.minted
-      assert.equal(minted, serials.length, `counter for ${id}`)
-      assert.ok(Math.max(...serials) <= CAPS[pool.byId.get(id)!.tier]!, `${id} went past its cap`)
+    for (const p of all) {
+      assert.equal(p.serial == null, p.tier === 'Common', `${p.tier} ${p.cardId} serial ${p.serial}`)
+      assert.ok(!(p.foil && p.tier === 'Mythic'), 'a foil Mythic')
     }
-    const stored = await db.collection('pulls').count().get()
-    assert.equal(stored.data().count, 2500)
+    const numbered = all.filter((p) => p.serial != null)
+    const keys = numbered.map((p) => `${p.cardId}${p.foil ? '~foil' : ''}#${p.serial}`)
+    assert.equal(new Set(keys).size, keys.length, 'a serial was handed out twice')
+    const perRun = new Map<string, number[]>()
+    for (const p of numbered) { const k = `${p.cardId}${p.foil ? '~foil' : ''}`; perRun.set(k, [...(perRun.get(k) ?? []), p.serial!]) }
+    for (const [key, serials] of perRun) {
+      assert.equal((await db.doc(`mintCounts/${key}`).get()).data()?.minted, serials.length, `counter for ${key}`)
+      assert.deepEqual([...serials].sort((a, b) => a - b), serials.map((_, i) => i + 1), `${key} has a gap or repeat`)
+    }
+    const mythics = all.filter((p) => p.tier === 'Mythic').map((p) => p.cardId)
+    assert.equal(new Set(mythics).size, mythics.length, 'a Mythic was pulled twice')
+    // About 1 in 20 non-Mythic cards is foil
+    const rate = all.filter((p) => p.foil).length / all.filter((p) => p.tier !== 'Mythic').length
+    assert.ok(rate > 0.035 && rate < 0.065, `foil rate ${(rate * 100).toFixed(1)}%`)
+    assert.equal((await db.collection('pulls').count().get()).data().count, 2500)
   })
 
-  it('a tiny pool where everything numbered sells out still fills packs with Commons', async () => {
-    const tiny = makePool([
-      { id: 'c1', tier: 'Common', lat: 0, lon: 0 }, { id: 'c2', tier: 'Common', lat: 0, lon: 0 },
-      { id: 'c3', tier: 'Common', lat: 0, lon: 0 }, { id: 'c4', tier: 'Common', lat: 0, lon: 0 },
-      { id: 'c5', tier: 'Common', lat: 0, lon: 0 }, { id: 'm1', tier: 'Mythic', lat: 0, lon: 0 },
-    ])
+  it('a claimed Mythic re-rolls its slot: the next player gets a full pack without it', async () => {
+    const tiny = makePool([...['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => card(id, 'Common')), card('m1', 'Mythic')])
     // Every tier roll comes out Mythic (0), card picks vary: the first pack gets the only Mythic, the second can't.
-    const mythicRolls = () => { let i = 0; return () => (i++ % 2 === 0 ? 0 : (i * 0.37) % 1) }
+    const mythicRolls = () => { let i = 0; return () => (i++ % 3 === 0 ? 0 : (i * 0.37) % 1) }
     const first = await openPack(db, tiny, 'a', { rand: mythicRolls() })
     const second = await openPack(db, tiny, 'b', { rand: mythicRolls() })
     assert.equal(first.filter((p) => p.cardId === 'm1').length, 1)
@@ -90,10 +103,57 @@ describe('opening packs', () => {
     const home = pulls.filter((p) => p.hometown)
     assert.equal(home.length, 1)
     const h = pool.byId.get(halifax)!, c = pool.byId.get(home[0].cardId)!
-    const km = 111 * Math.hypot((c.lon - h.lon) * Math.cos((h.lat * Math.PI) / 180), c.lat - h.lat)
-    assert.ok(km <= 51, `hometown card is ${km.toFixed(0)} km away`)
+    assert.ok(distanceKm(h.lat, h.lon, c.lat, c.lon) <= 50.5, 'hometown card too far')
     const second = await openPack(db, pool, 'h')
     assert.equal(second.filter((p) => p.hometown).length, 0)
+  })
+})
+
+describe('local packs', () => {
+  beforeEach(clearDb)
+  const pool = loadPool()
+  const halifax = 'gn:6324729'
+
+  it('one a day: every card is stamped and near the town (or in its province); timed packs untouched', async () => {
+    const now = Date.parse('2026-12-01T15:00:00Z')
+    const pulls = await openLocalPack(db, pool, 'l', halifax, { now })
+    assert.equal(pulls.length, 5)
+    const h = pool.byId.get(halifax)!
+    for (const p of pulls) {
+      assert.equal(p.localTown, halifax)
+      const c = pool.byId.get(p.cardId)!
+      assert.ok(distanceKm(h.lat, h.lon, c.lat, c.lon) <= LOCAL_RADII_KM.at(-1)! + 0.5 || c.region === h.region, `${p.cardId} is not local`)
+    }
+    await assert.rejects(openLocalPack(db, pool, 'l', halifax, { now: now + 60000 }), LocalUsed)
+    assert.equal((await openLocalPack(db, pool, 'l', halifax, { now: now + DAY })).length, 5)
+    // The timed packs are a separate stock
+    for (let i = 0; i < MAX_PACKS; i++) await openPack(db, pool, 'l', { now })
+    await assert.rejects(openPack(db, pool, 'l', { now }), NoPacks)
+  })
+
+  it('a new day by the player\'s clock, but changing the time zone cannot buy a second pack', async () => {
+    const now = Date.parse('2026-12-01T23:30:00Z') // 23:30 in London
+    await openLocalPack(db, pool, 'z', halifax, { now, offsetMin: 0 })
+    // Claiming to be 2 h east makes it "tomorrow" (01:30), but only minutes have passed
+    await assert.rejects(openLocalPack(db, pool, 'z', halifax, { now: now + 60000, offsetMin: 120 }), LocalUsed)
+    // 13 hours later it is a new day in London too
+    assert.equal((await openLocalPack(db, pool, 'z', halifax, { now: now + 13 * 60 * 60 * 1000, offsetMin: 0 })).length, 5)
+  })
+
+  it('a local pack first, then normal packs work as usual', async () => {
+    await openLocalPack(db, pool, 'f', halifax)
+    assert.equal((await openPack(db, pool, 'f')).length, 5)
+  })
+
+  it('a tiny island still fills a local pack', async () => {
+    const saba = pool.cards.find((c) => c.region === 'NL-BQ2' && c.id.startsWith('gn:')) // Saba (Caribbean Netherlands)
+    assert.ok(saba, 'a Caribbean Netherlands town in the pool')
+    assert.equal((await openLocalPack(db, pool, 's', saba.id)).length, 5)
+  })
+
+  it('only towns from the pool', async () => {
+    await assert.rejects(openLocalPack(db, pool, 'x', 'wd:Q243'))
+    await assert.rejects(openLocalPack(db, pool, 'x', 'gn:does-not-exist'))
   })
 })
 

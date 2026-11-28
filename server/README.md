@@ -2,6 +2,16 @@
 
 Cloud Functions and Firestore rules for the real game (Roadmap Phase 2). See `vault/Architecture.md`.
 
+Functions (called from the browser, signed in):
+- `openPack()`: one of the player's timed packs (one per 2 hours, up to 3); the first holds a hometown card.
+- `openLocalPack({ townId, offsetMin })`: today's local pack near a town from the pool; `offsetMin` is the
+  player's UTC offset in minutes (`-new Date().getTimezoneOffset()`).
+- `setHometown({ cardId })`: the town for the first pack, before it is opened.
+
+Each pull comes back as `{ cardId, tier, serial, cap, foil, hometown?, localTown? }`, worst card first. The rules
+(only Mythics limited, numbering in pull order, foils as their own run, 1 in 20 foil) are in `functions/src/pool.ts`
+and match the web demo (`web/src/game.ts`).
+
 ```
 cd server/functions
 npm install

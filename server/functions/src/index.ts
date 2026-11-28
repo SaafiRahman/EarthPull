@@ -3,14 +3,16 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { NoPacks, openPack as open } from './packs.js'
+import { LocalUsed, NoPacks, openLocalPack as openLocal, openPack as open } from './packs.js'
 import { loadPool } from './pool.js'
 
 initializeApp()
 const db = getFirestore()
 
-export const openPack = onCall({ enforceAppCheck: false }, async (req) => {
-  // App Check gets enforced in production (Architecture: bot protection); off for the emulator.
+// App Check gets enforced in production (Architecture: bot protection); off for the emulator.
+const OPTS = { enforceAppCheck: false }
+
+export const openPack = onCall(OPTS, async (req) => {
   const uid = req.auth?.uid
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to open packs.')
   try {
@@ -21,7 +23,26 @@ export const openPack = onCall({ enforceAppCheck: false }, async (req) => {
   }
 })
 
-export const setHometown = onCall(async (req) => {
+/** Today's local pack. `townId`: the town the player is in (the browser turns a rough location into the nearest
+ *  town; only the town is ever sent or stored). `offsetMin`: the player's UTC offset in minutes, for when their day
+ *  starts. */
+export const openLocalPack = onCall(OPTS, async (req) => {
+  const uid = req.auth?.uid
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to open packs.')
+  const townId = String(req.data?.townId ?? '')
+  const offsetMin = Number(req.data?.offsetMin ?? 0)
+  const town = loadPool().byId.get(townId)
+  if (!town || !townId.startsWith('gn:')) throw new HttpsError('invalid-argument', 'Pick a town from the list.')
+  if (!Number.isInteger(offsetMin) || Math.abs(offsetMin) > 14 * 60) throw new HttpsError('invalid-argument', 'Bad time zone.')
+  try {
+    return { pulls: await openLocal(db, loadPool(), uid, townId, { offsetMin }) }
+  } catch (e) {
+    if (e instanceof LocalUsed) throw new HttpsError('resource-exhausted', 'Local pack already opened today.', { nextLocal: e.nextLocal })
+    throw e
+  }
+})
+
+export const setHometown = onCall(OPTS, async (req) => {
   const uid = req.auth?.uid
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
   const cardId = String(req.data?.cardId ?? '')

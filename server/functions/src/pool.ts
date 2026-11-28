@@ -5,14 +5,22 @@ import { readFileSync } from 'node:fs'
 export const TIERS = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'] as const
 export type Tier = (typeof TIERS)[number]
 
-// Game Design: copies per tier and pull odds per card slot (starting values, tuned in the beta).
-export const CAPS: Record<Tier, number | null> = { Common: null, Rare: 1000, Epic: 100, Legendary: 10, Mythic: 1 }
+// Game rules (Decisions 2026-11-26, same as web/src/data.ts):
+// - Only Mythics are limited: one copy each, never foil. Every other tier is unlimited.
+// - Rare, Epic, Legendary and Mythic copies are numbered in pull order; foils are numbered as their own run.
+//   Commons (plain or foil) are not numbered.
+// - Any card but a Mythic can come out foil, 1 in 20.
+export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: 1 }
+export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
+export const FOIL_ODDS = 0.05
+export const canBeFoil = (t: Tier) => t !== 'Mythic'
 
-export interface PoolCard { id: string; tier: Tier; lat: number; lon: number }
+export interface PoolCard { id: string; tier: Tier; lat: number; lon: number; region: string }
 export interface Pool { byId: Map<string, PoolCard>; byTier: Record<Tier, PoolCard[]>; cards: PoolCard[] }
 
-type Row = [string, string, number, string, string, number, number, string, string]
+// [id, label, tier, type, region, lat, lon, kind, image, facts, num]
+type Row = [string, string, number, string, string, number, number, ...unknown[]]
 
 export function makePool(cards: PoolCard[]): Pool {
   const byTier = Object.fromEntries(TIERS.map((t) => [t, [] as PoolCard[]])) as Record<Tier, PoolCard[]>
@@ -21,7 +29,7 @@ export function makePool(cards: PoolCard[]): Pool {
 }
 
 export function poolFromIndex(json: { cards: Row[] }): Pool {
-  return makePool(json.cards.map(([id, , t, , , lat, lon]) => ({ id, tier: TIERS[t], lat, lon })))
+  return makePool(json.cards.map(([id, , t, , region, lat, lon]) => ({ id, tier: TIERS[t], lat, lon, region })))
 }
 
 let cached: Pool | null = null
