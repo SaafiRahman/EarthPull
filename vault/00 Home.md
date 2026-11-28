@@ -5,14 +5,14 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 **Pull the Planet (named 2026-11-23; working name was Earthpull) is a free browser gacha game where every real place on Earth is a card, and everyone's pulls fill in one shared world map.** Launch target: early May 2027.
 
 ## Current phase
-**Phase 1: Data pipeline** (started 2026-11-23). Phase 0's gate was met on 2026-11-23: the name is Pull the Planet and pulltheplanet.com is registered. Earlier, the paper prototype and interest test were dropped, and the share test moves to the Phase 3 beta. Phase 1, the [[Data Pipeline]], has started on Canada; the launch pool is all of North America (decided 2026-11-24).
+**Phase 2: MVP build** (Phase 1, the data pipeline, finished 2026-11-28). Phase 1 started 2026-11-23. Phase 0's gate was met on 2026-11-23: the name is Pull the Planet and pulltheplanet.com is registered. Earlier, the paper prototype and interest test were dropped, and the share test moves to the Phase 3 beta. Phase 1, the [[Data Pipeline]], has started on Canada; the launch pool is all of North America (decided 2026-11-24).
 
-**Gate to Phase 2 (updated 2026-11-24):** the pipeline runs end to end for any country with one command from a clean machine, it has been run for all of North America (the launch pool), and a random sample of 100 cards looks right.
+**Gate to Phase 2: met 2026-11-28.** The pipeline runs for any country with one command, has been run for all of North America (86,371 cards), and the 100-card sample looks right. The "clean machine" part was dropped for a card pool backup (developer: solo dev, only live matters; see [[Decisions]]). Phase 1 is done; next is **Phase 2, the MVP build**, which the web demo and the `server/` logic have already started.
 
 ## What to do next
 **Latest: [[Dev Log/2026-11-28]]** (Mythic globe dive, then a globe tour for every card with an Effects toggle; pack opening steps a-d are all done). The longer handoff with the remaining plan is in [[Dev Log/2026-11-26]].
 1. Developer: verify the domain's registrant email, and claim `pulltheplanet` on X, TikTok and Reddit.
-2. Phase 1: the pipeline runs for any country with one command (`run.py`) and has been run for all of North America on 2026-11-26: 86,389 cards in 41 countries and territories. The 100-card sample review was done on 2026-11-26 with fixes, (86,345 cards). Left for the Phase 2 gate: run the pipeline once on a clean machine (never tested). Every country now has at least one Mythic (46 in North America). All flavour lines are in English (translated 2026-11-26). Also open: switching to bulk data before going past North America. See [[Tasks]].
+2. Phase 1: the pipeline runs for any country with one command (`run.py`) and has been run for all of North America on 2026-11-26: 86,389 cards in 41 countries and territories. The 100-card sample review was done on 2026-11-26 with fixes, (86,345 cards). The gate is met (2026-11-28); keep a copy of `backups/card-pool-*.zip` off this PC. Every country now has at least one Mythic (46 in North America). All flavour lines are in English (translated 2026-11-26). Also open: switching to bulk data before going past North America. See [[Tasks]].
 
 ## Preview
 - North America demo (2026-11-26): `cd web && npm run dev`, then http://localhost:5173. See `web/README.md`.

@@ -117,6 +117,9 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
     - [x] (done 2026-11-28) Card detail on wide screens (developer: "the card in the center, as large as possible, taking up the entire screen, and the info on the side"): from 1200 px wide (and at least 4:3) the detail is full screen, the card as tall as the screen allows in the middle (594 px wide at 1907x904, 463 at 1280x720), name, country, Wikipedia line, facts and credits in a column to its right, a close button top right; click anywhere or Esc closes. Narrower screens keep the panel. Applies in the pack, Collection and Map
     - [x] (done 2026-11-28) Bug: sometimes a card in the row couldn't be opened (the tour map's canvas took the click; seen at 1280x720). The map behind the cards no longer takes clicks
     - [ ] Phones: the same centring and size pass (developer: later)
+- ~~Clean-machine pipeline test~~ **Dropped 2026-11-28** (developer: solo dev, only the live game matters; see [[Decisions]]). Partial run before stopping: fresh clone, fresh environment, both hand downloads from public links, GeoNames and towns for Saint Kitts and Nevis all fine. Kept from it: download links in the pipeline README, `pipeline/requirements.lock`
+- [x] (done 2026-11-28) Back up the card pool: `pipeline/backup_export.py` zips `pipeline/data/export/` into `backups/card-pool-<date>.zip` (git-ignored)
+- [ ] Developer: copy the newest `backups/card-pool-*.zip` off this PC (cloud drive or external disk); rerun the backup after any pipeline rerun
     - [ ] Before launch: host map tiles ourselves (OpenFreeMap is a free community service); the world file could also shrink further (land outside the Americas coarser)
     - [ ] Developer: try the Mythic dive on the phone (headless Chrome has no GPU, so its frame times say nothing about phones); the dive waits up to 1.2 s for the map style, and mid-dive tiles can still be loading (a plain blue sea for a moment over small islands)
   - [ ] Later: collectible card backs as rewards (finish a country, local packs in 10 places, own a Mythic)
@@ -136,7 +139,7 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
   - [x] (done 2026-11-26) Phase 2 server logic in `server/` (Cloud Functions `openPack`, `setHometown`; Firestore rules; tests on the emulator with `npm test` in `server/functions`). 10/10 tests pass: 500 simultaneous claims on a Legendary give serials 1-10 once, a Mythic claims once, 500 players opening packs at once get no duplicate serials, sold-out pools fill with Commons, 3-pack limit and refill, hometown card within 50 km, rules block reads of others' data and all client writes. Minting redesigned after the load test (see [[Architecture#Minting a numbered copy]])
   - [ ] Hook the web demo up to the functions (sign-in, call `openPack`) once the developer creates the Firebase project
 
-**Gate to Phase 2 (updated 2026-11-24; all but the clean-machine run met 2026-11-26):** the pipeline runs end to end for any country with one command from a clean machine, it has been run for all of North America (the launch pool), and a random sample of 100 cards looks right.
+**Gate to Phase 2 (updated 2026-11-28): met 2026-11-28.** The pipeline runs end to end for any country with one command, it has been run for all of North America (the launch pool), and a random sample of 100 cards looks right. ("From a clean machine" dropped 2026-11-28 in favour of a card pool backup; see [[Decisions]].)
 
 ## Before Phase 2
 - [ ] Settle the open questions in [[Decisions]].

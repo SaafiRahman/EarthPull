@@ -7,14 +7,25 @@ Plan and known data issues: `vault/Data Pipeline.md`.
 
 ```
 python -m venv pipeline/.venv
-pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt   # Windows
-# macOS/Linux: pipeline/.venv/bin/python -m pip install -r pipeline/requirements.txt
+pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.lock   # Windows
+# macOS/Linux: pipeline/.venv/bin/python -m pip install -r pipeline/requirements.lock
 ```
 
-Two files are downloaded by hand into `pipeline/data/raw/`: WorldClim 2.1 `wc2.1_10m_bio_1.tif` (in `worldclim/`,
-from https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_bio.zip) and the Natural Earth 1:10m
-zips (in `naturalearth/`: land, lakes, lakes_north_america, rivers_lake_centerlines, rivers_north_america,
-admin_1_states_provinces).
+`requirements.lock` pins the exact versions the current card pool was built with (Python 3.13); `requirements.txt`
+lists the minimum versions, for upgrading on purpose. After an upgrade, refresh the lock with
+`pipeline/.venv/Scripts/python -m pip freeze > pipeline/requirements.lock`.
+
+Two sets of files are downloaded by hand into `pipeline/data/raw/` (everything else downloads itself):
+
+- `worldclim/wc2.1_10m_bio_1.tif`: from https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_bio.zip
+  (50 MB; only `wc2.1_10m_bio_1.tif`, the average temperature, is needed)
+- `naturalearth/`: six Natural Earth 1:10m zips, kept zipped:
+  - https://naciscdn.org/naturalearth/10m/physical/ne_10m_land.zip
+  - https://naciscdn.org/naturalearth/10m/physical/ne_10m_lakes.zip
+  - https://naciscdn.org/naturalearth/10m/physical/ne_10m_lakes_north_america.zip
+  - https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_lake_centerlines.zip
+  - https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_north_america.zip
+  - https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip
 
 ## One command
 

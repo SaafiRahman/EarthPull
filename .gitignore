@@ -15,3 +15,6 @@ preview/data/
 
 # Image previews to look at (not committed)
 minimap-previews/
+
+# Card pool backups (pipeline/backup_export.py); keep a copy off this PC
+backups/
