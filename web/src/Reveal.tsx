@@ -172,7 +172,7 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
           <span className="rv-line rv-line-1 font-display text-xl font-bold tracking-[0.12em] text-ink">{lines[1]}</span>
           <span className="rv-line rv-line-2 text-sm font-semibold uppercase tracking-[0.3em] text-muted">{lines[2]}</span>
         </div>
-        <div className={`rv-card aspect-[5/7] w-[min(68vw,300px,calc((100dvh-290px)/1.4))] ${finished ? '' : 'rv-still'}`}>
+        <div className={`rv-card aspect-[5/7] w-[min(68vw,300px,calc((100dvh-290px)/1.4))] lg:w-[min(36vw,440px,calc((100dvh-350px)/1.4))] ${finished ? '' : 'rv-still'}`}>
           <div className="rv-turn relative h-full w-full">
             {/* The face is built while the backdrop fades in (one hitch, hidden) and sits under the back, so it is already drawn when the back is taken away */}
             <div className="absolute inset-0"><CardFace pool={pool} card={card} serial={pull.serial} foil={pull.foil} stamp={stamp} size="lg" /></div>

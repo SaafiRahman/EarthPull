@@ -199,6 +199,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .pack-torn .pack-float, .pack-torn .pack-floor { animation-play-state: paused; }
 
+/* Desktop pack row (developer, 2026-11-28: "centered and larger"): five cards sized by the screen's height */
+@media (min-width: 1024px) {
+  .pack-row { grid-template-columns: repeat(5, min(17.5vw, calc((100dvh - 260px) * 5 / 7))); justify-content: center; gap: 1rem; }
+}
+
 /* ───── Walkout (Reveal.tsx) ───── */
 .rv-rays {
   position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; pointer-events: none;
