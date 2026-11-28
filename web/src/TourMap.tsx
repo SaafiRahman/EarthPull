@@ -19,11 +19,15 @@ export interface Tour {
   jump: (card: IndexCard) => void
 }
 
-export function TourMap({ first, tour, focusY }: {
+export function TourMap({ first, tour, focusY, describe, bright }: {
   first: IndexCard // the globe starts turned toward this place
   tour: RefObject<Tour | null>
   focusY: () => number // where on the screen (px from the map's top) the place should end up: the free space by the cards
+  describe: (card: IndexCard) => string // the name shown by the newest pin, e.g. "Coldstream, British Columbia"
+  bright: boolean // while cards are revealing the map is the show: less shade (developer, 2026-11-28)
 }) {
+  const say = useRef(describe)
+  say.current = describe
   const el = useRef<HTMLDivElement>(null)
   const focus = useRef(focusY)
   focus.current = focusY
@@ -42,11 +46,18 @@ export function TourMap({ first, tour, focusY }: {
       const y = Math.min(H - 40, Math.max(40, focus.current()))
       return y > H / 2 ? { top: 2 * y - H, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: H - 2 * y, left: 0, right: 0 }
     }
+    // Only the newest pin carries its name, so the map says where the camera just landed
+    let latest: HTMLElement | null = null
     const pin = (card: IndexCard) => {
       if (pins.has(card.id)) return
       const dot = document.createElement('div')
-      dot.className = `tour-pin tour-${card.tier.toLowerCase()}`
-      dot.innerHTML = '<i></i>'
+      dot.className = `tour-pin tour-${card.tier.toLowerCase()} tour-latest`
+      dot.append(document.createElement('i'))
+      const name = document.createElement('b')
+      name.textContent = say.current(card)
+      dot.append(name)
+      latest?.classList.remove('tour-latest')
+      latest = dot
       pins.set(card.id, new maplibregl.Marker({ element: dot, anchor: 'bottom' }).setLngLat([card.lon, card.lat]).addTo(m))
     }
     const target = (card: IndexCard) => ({
@@ -68,7 +79,7 @@ export function TourMap({ first, tour, focusY }: {
   }, [])
 
   return (
-    <div className="tour-map pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+    <div className={`tour-map pointer-events-none absolute inset-0 overflow-hidden ${bright ? 'tour-bright' : ''}`} aria-hidden>
       {/* MapLibre's CSS makes its container position: relative, so the map gets its own element */}
       <div ref={el} className="h-full w-full" />
       <div className="tour-shade absolute inset-0" />

@@ -23,6 +23,7 @@ const clickText = async (page, text, selector = 'button') => {
     const ok = await h.evaluate((el, text) => (el.textContent ?? '').includes(text) && el.getClientRects().length > 0, text)
     if (ok) { await h.click(); return true }
   }
+  await page.screenshot({ path: `${OUT}/FAILED-${text.replace(/\W+/g, '-')}.png` }).catch(() => {}) // what the page looked like
   throw new Error(`No ${selector} with text "${text}"`)
 }
 
@@ -101,7 +102,9 @@ try {
   await sleep(1200)
   await shot(page, 'card-detail')
   await page.keyboard.press('Escape')
-  await sleep(300)
+  // With the globe tour the cards grow back into the big row about a second after the last one turns, which moves
+  // the Done button: let that finish first (2026-11-28)
+  await sleep(2200)
   await clickText(page, 'Done')
 
   // Open a few more packs quickly to fill the collection

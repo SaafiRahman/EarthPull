@@ -93,9 +93,11 @@ try {
     const el = special.at(-1)
     if (!DESKTOP) { await el.evaluate((e) => e.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })); await sleep(1200) }
     await tap(el)
-    await sleep(TIER === 'Epic' ? 3000 : TIER === 'Mythic' ? 11000 : 9000)
+    await sleep(TIER === 'Epic' ? 5500 : TIER === 'Mythic' ? 13000 : 11000) // includes the cards growing back (1.1 s after the last turn, 0.9 s long)
     if (TIER !== 'Epic') { await page.mouse.click(200, 400); await sleep(2000) }
   }
+  // Leftover inline styles on the cards (a layout animation that didn't finish shows up here)
+  console.log('card styles:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('button.flip')].map((b) => b.getAttribute('style') || ''))))
   await cdp.send('Page.stopScreencast')
   await page.screenshot({ path: `${OUT}/after.png` })
   frames.forEach((f, i) => writeFileSync(`${OUT}/${String(i).padStart(5, '0')}_${f.t.toFixed(4)}.jpg`, Buffer.from(f.data, 'base64')))

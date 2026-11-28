@@ -1,9 +1,11 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
+import { Flip } from 'gsap/Flip'
+import { flushSync } from 'react-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CardBack, CardFace, StampSticker, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
-import { TIERS, type Pool, type Tier } from './data'
+import { TIERS, regionName, type Pool, type Tier } from './data'
 import { PACK_ARTS, Pack, preloadPackArt } from './Pack'
 import { Reveal } from './Reveal'
 import { useEffectsSetting } from './effects'
@@ -12,7 +14,19 @@ import { sfx } from './sfx'
 import type { LocationAccess } from './remote'
 import { MAX_PACKS, PACK_SIZE, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
 
-gsap.registerPlugin(useGSAP)
+gsap.registerPlugin(useGSAP, Flip)
+
+/** True on desktop-width screens (Tailwind's lg breakpoint and up). */
+function useWide() {
+  const q = '(min-width: 1024px)'
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q), f = () => setWide(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return wide
+}
 
 /** True on phone-width screens (below Tailwind's sm breakpoint). */
 function useIsPhone() {
@@ -274,6 +288,22 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     setFlipped(pulls.map(() => true))
   }
   const allFlipped = flipped.length > 0 && flipped.every(Boolean)
+
+  // Desktop with the globe tour: the cards reveal in a small row at the bottom while the map, above them, flies to
+  // each place; once every card is turned they grow back into the big centred row (developer, 2026-11-28).
+  const [compact, setCompact] = useState(false)
+  const wide = useWide()
+  useEffect(() => { setCompact(fx === 'full' && wide && !!pulls) }, [pulls, fx, wide])
+  useEffect(() => {
+    if (!compact || !allFlipped) return
+    const t = window.setTimeout(() => {
+      const cards = cardEls.current.filter(Boolean) as HTMLElement[]
+      const before = Flip.getState(cards)
+      flushSync(() => setCompact(false))
+      Flip.from(before, { duration: 0.75, ease: 'power3.inOut', stagger: 0.03 })
+    }, 1100) // a beat to look at the last place first
+    return () => clearTimeout(t)
+  }, [compact, allFlipped])
   const special = (p: Pulled) => p.card.tier === 'Epic' || p.card.tier === 'Legendary' || p.card.tier === 'Mythic'
   const waiting = pulls ? pulls.filter((p, i) => special(p) && !flipped[i]).length : 0
   const [spotlight, setSpotlight] = useState(-1)
@@ -352,11 +382,12 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const ready = phase === 'cards'
     return (
       <div ref={screen} className="relative flex min-h-full flex-col">
-      {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} /> : null}
-      <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none lg:justify-center overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
+      {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact}
+        describe={(c) => `${c.label}, ${regionName(pool, c.region)}`} /> : null}
+      <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {kind === 'local' ? <p className="font-display text-lg font-bold text-local">Local pack · near {pulls[0].local}</p> : null}
-        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'}`}>{phone && !allFlipped ? 'Swipe through your cards. Tap a glowing one to reveal it.' : waiting ? `Tap the glowing card${waiting > 1 ? 's' : ''} to reveal ${waiting > 1 ? 'them' : 'it'}.` : 'Tap a card to look closer.'}</p>
-        <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-290px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
+        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{phone && !allFlipped ? 'Swipe through your cards. Tap a glowing one to reveal it.' : waiting ? `Tap the glowing card${waiting > 1 ? 's' : ''} to reveal ${waiting > 1 ? 'them' : 'it'}.` : 'Tap a card to look closer.'}</p>
+        <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-290px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
             <button
               key={p.card.id}
