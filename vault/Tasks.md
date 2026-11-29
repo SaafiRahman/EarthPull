@@ -127,7 +127,8 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
     - [x] (done 2026-11-29) 3. Photo card stacks on the map (click a place: its card; click a group: zoom in)
     - [x] (done 2026-11-29) 4. Atlas album collection (`Album.tsx`): contents panel with every country and region, Scroll and Pages views, rarity/Foil/Local filters, sort, search, Show on map
     - [x] (done 2026-11-29) 5. Breakout version: 1 in 50 for Epic and up, rolled in `game.ts` and the server (`packs.ts`), full-photo look everywhere, Breakout chip in the album
-    - [ ] Deploy the server change (Breakout roll) to staging: ask the developer first
+    - [x] (done 2026-11-29) Deploy the server change (Breakout roll) to staging
+    - [ ] Staging: old function build images may cost a little (deploy warning 2026-11-29); ask before setting a cleanup policy
     - [x] (done 2026-11-29) Expedition redesign of the pull animation and globe tour (developer picked it from three directions): one home globe, clean close-ups, routes, ink stamps, a mood per rarity, new Rare/Legendary/Mythic reveals
     - [ ] Phone pass of the redesign (including the tour's stamp placement on phones)
   - [x] Install and review ui-ux-pro-max (`.claude/skills/ui-ux-pro-max/`, not committed) (2026-11-28)
