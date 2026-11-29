@@ -7,7 +7,7 @@ Open packs, pull towns, mountains, lakes and landmarks, and watch your collectio
 
 ## What it is
 
-Pull the Planet turns the real world into a collectible card game. The launch set covers **North America: 86,371 cards**, built from open data. Each card is a real place with real facts: a town's population, a mountain's height, a lake's area, the average temperature.
+Pull the Planet turns the real world into a collectible card game. The first set covers **North America: 86,371 cards**, built from open data. Each card is a real place with real facts: a town's population, a mountain's height, a lake's area, the average temperature.
 
 - **Open packs.** You get a pack every two hours (up to three waiting) and a free **local pack** each day, drawn from places near you.
 - **Five rarities.** Common, Rare, Epic, Legendary and Mythic. Rarity comes from how well known a place is, so Mount Rushmore is rarer than a creek in Ohio.
