@@ -160,6 +160,13 @@ function PackArt({ kind, id, art }: { kind: Kind; id: string; art: number }) {
 // Common and Rare packs give nothing away.
 const HINT_COLOR: Record<Tier, string> = { Common: '', Rare: '', Epic: '#a970f7', Legendary: '#ffcf5a', Mythic: '#ff5f8f' }
 
+/** The sealed pack as a picture only: no tearing, no clicks, no keys. For packs shown waiting (the home-screen
+ *  stack), where only the one the player actually opens should tear (developer, 2026-11-28). */
+export function PackFace({ kind = 'normal', art = 0, className = '' }: { kind?: Kind; art?: number; className?: string }) {
+  const id = useId().replace(/:/g, '')
+  return <svg viewBox={`0 0 ${W} ${H}`} className={`pack-face ${className}`} aria-hidden><PackArt kind={kind} art={art} id={`f${id}`} /></svg>
+}
+
 export function Pack({ kind = 'normal', onTorn, hint = 'Common', fakeFrom = null, art = 0 }: {
   kind?: Kind; onTorn: () => void
   /** which hero photo (PACK_ARTS) is on the front */ art?: number

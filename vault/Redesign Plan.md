@@ -1,15 +1,15 @@
 # Redesign Plan: a map-first site
 
-Back to [[00 Home]]. Written 2026-11-28 at the end of a session, for the next agent. Not started: the developer stopped the work to restart their PC. Related: [[Decisions]], [[Tasks]], [[Dev Log/2026-11-28]], [[Card Design Research]].
+Back to [[00 Home]]. Written 2026-11-28 at the end of a session, for the next agent. Status 2026-11-28 (evening): skills installed and reviewed, three directions mocked up; waiting for the developer's pick (see [[Dev Log/2026-11-28]]). Related: [[Decisions]], [[Tasks]], [[Dev Log/2026-11-28]], [[Card Design Research]].
 
 ## What the developer wants (their words, 2026-11-28)
 - The site "looks kind of plain and generic right now".
 - "I want the whole website to revolve around the map... the map should pretty much always be there. And then all the packs you open appear over the map. The collection appears as like a modal on top of the page. Basically the whole thing should center around the map that's always visible."
 - "I'd like to redesign everything", using these Claude skills, combined:
   1. **ui-ux-pro-max**: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill (`.claude/skills/ui-ux-pro-max/SKILL.md`). **Already installed** (see below).
-  2. **Taste Skill**: https://www.tasteskill.dev/ (a website; find the source repo and install path on it). **Not installed.**
-  3. **Mobbin skills**: https://github.com/mobbin/skills. **Not installed.**
-  4. **Google Fonts skill**: https://github.com/sliday/google-fonts-skill. **Not installed.**
+  2. **Taste Skill**: https://www.tasteskill.dev/, source https://github.com/Leonxlnx/taste-skill. **Installed** as `.claude/skills/design-taste-frontend/` (2026-11-28).
+  3. **Mobbin skills**: https://github.com/mobbin/skills. **Not installed** (2026-11-28): needs a paid Mobbin plan for its MCP; the skills do nothing without it.
+  4. **Google Fonts skill**: https://github.com/sliday/google-fonts-skill. **Installed** as `.claude/skills/google-fonts/` (2026-11-28).
 
 ## How to install a third-party skill (what was done for ui-ux-pro-max)
 These are other people's instructions and scripts, so review before installing:
