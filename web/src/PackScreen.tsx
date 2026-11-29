@@ -215,6 +215,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     hurried.current = false
     setPackArt(Math.floor(Math.random() * PACK_ARTS.length)) // a different famous place on each pack
     setPhase('pack')
+    setRouteView(false)
   }
   const setOneFlipped = (i: number) => setFlipped((f) => f.map((v, j) => (j === i ? true : v)))
   /**
@@ -319,10 +320,26 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // in an automated run, 2026-11-28)
   const [growing, setGrowing] = useState(false)
   const hurried = useRef(false) // Reveal all: grow back straight away, no pause to look at the last place
+  // "See the route" (developer, 2026-11-29): once every card is up close, lower them again to look at the map, the route
+  // and the stamps; "Back to cards" brings them up again
+  const [routeView, setRouteView] = useState(false)
+  const resize = (small: boolean) => {
+    const cards = cardEls.current.filter(Boolean) as HTMLElement[]
+    const before = Flip.getState(cards)
+    flushSync(() => { setCompact(small); setGrowing(true) })
+    Flip.from(before, { duration: calm() ? 0 : 0.75, ease: 'power3.inOut', stagger: 0.03 })
+    window.setTimeout(() => setGrowing(false), 950)
+  }
+  const toggleRoute = () => {
+    const on = !routeView
+    setRouteView(on)
+    resize(on)
+    if (on) window.setTimeout(() => tour.current?.overview(), 120) // after the row has started to shrink, so the padding is right
+  }
   const wide = useWide()
   useEffect(() => { setCompact(fx === 'full' && wide && !!pulls) }, [pulls, fx, wide])
   useEffect(() => {
-    if (!compact || !allFlipped) return
+    if (!compact || !allFlipped || routeView) return
     const t = window.setTimeout(() => {
       const cards = cardEls.current.filter(Boolean) as HTMLElement[]
       const before = Flip.getState(cards)
@@ -333,7 +350,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       window.setTimeout(() => setGrowing(false), 950)
     }, hurried.current ? 300 : 1100) // a beat to look at the last place first (not after Reveal all)
     return () => clearTimeout(t)
-  }, [compact, allFlipped])
+  }, [compact, allFlipped, routeView])
   const special = (p: Pulled) => p.card.tier === 'Epic' || p.card.tier === 'Legendary' || p.card.tier === 'Mythic'
   const [spotlight, setSpotlight] = useState(-1)
 
@@ -382,7 +399,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {kind === 'local' ? <p className="font-display text-lg font-bold text-local">Local pack · near {pulls[0].local}</p> : null}
-        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : 'Tap a card to look closer.'}</p>
+        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
         <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-290px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
             <button
@@ -433,11 +450,16 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 : `${foil}${best.card.label}: ${best.card.tier} #${best.serial?.toLocaleString('en-US')}`}
           </p>
         ) : null}
-        <div className={`flex gap-3 transition-opacity duration-300 ${ready && !(allFlipped && (compact || growing)) ? '' : 'pointer-events-none opacity-0'}`}>
+        <div className={`flex gap-3 transition-opacity duration-300 ${ready && !(allFlipped && !routeView && (compact || growing)) ? '' : 'pointer-events-none opacity-0'}`}>
           {!allFlipped ? (
             <button className="rounded-xl border border-line px-5 py-2.5 font-semibold" onClick={revealAll}>Reveal all</button>
           ) : (
             <>
+              {tour.current && wide ? (
+                <button className={`rounded-xl border px-5 py-2.5 font-semibold ${routeView ? 'border-[#e2b85a] text-[#f6dc95]' : 'border-line'}`} onClick={toggleRoute} disabled={growing}>
+                  {routeView ? 'Back to cards' : 'See the route'}
+                </button>
+              ) : null}
               <button className="rounded-xl border border-line px-5 py-2.5 font-semibold" onClick={() => setPulls(null)}>Done</button>
               {state.packs > 0 ? (
                 <button className="btn-gold rounded-xl px-6 py-2.5 font-semibold" onClick={() => { setPulls(null); setSpotlight(-1); start('normal') }}>

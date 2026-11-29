@@ -27,6 +27,8 @@ export interface Expedition {
   hop: (card: IndexCard, seconds?: number) => void
   /** Already shown elsewhere (the walkout): put the route and stamp down straight away, camera there. */
   jump: (card: IndexCard) => void
+  /** Pull back to show the whole route and every stamp, clear of the cards (the "See the route" view). */
+  overview: () => void
   /** Every place stamped so far. */
   places: () => IndexCard[]
   clear: () => void
@@ -125,6 +127,7 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
   const timers: number[] = []
   let raf = 0, orbit: gsap.core.Tween | null = null
   let last: LngLat | null = null
+  let inflight: { coords: LngLat[]; c: string } | null = null // the leg being inked; kept whole if the next hop cuts in (Reveal all)
 
   // ---- the route: finished legs and the one being drawn
   const data = (live: LngLat[] | null, c: string) => ({
@@ -135,8 +138,8 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
   const addLayers = () => {
     if (map.getSource('xp-route')) return
     map.addSource('xp-route', { type: 'geojson', data: data(null, '') })
-    map.addLayer({ id: 'xp-route-halo', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff6e0', 'line-width': 6, 'line-opacity': 0.55, 'line-blur': 1 } })
-    map.addLayer({ id: 'xp-route', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 2.6, 'line-dasharray': [0.1, 2.2] } })
+    map.addLayer({ id: 'xp-route-halo', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff6e0', 'line-width': 8, 'line-opacity': 0.7, 'line-blur': 1 } })
+    map.addLayer({ id: 'xp-route', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 3.6, 'line-dasharray': [0.1, 1.8] } })
   }
   // isStyleLoaded() is false while any tiles are loading (as they are during a camera move), so just try, and try again
   // whenever the style reports in, until the layers are there
@@ -194,10 +197,12 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
   const hop = (card: IndexCard, seconds = HOP_SECONDS[card.tier]) => {
     orbit?.kill(); orbit = null
     cancelAnimationFrame(raf)
+    if (inflight) { legs.push(inflight); inflight = null; setRoute(null, '') }
     map.resize()
     const to: LngLat = [card.lon, card.lat]
     const again = stops.find((s) => s.card.id === card.id)
     if (again) { map.flyTo({ ...target(card), duration: seconds * 1000, essential: true }); return } // a revisit (phones): no new stamp
+    const first = !visited.length
     if (!visited.some((c) => c.id === card.id)) visited.push(card)
     setMood('') // the last mood lifts while we travel
     const from = last ?? [map.getCenter().lng, map.getCenter().lat] as LngLat
@@ -212,9 +217,9 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2
       setRoute(path.slice(0, Math.max(2, Math.ceil(e * path.length))), c)
       if (k < 1) raf = requestAnimationFrame(step)
-      else { legs.push({ coords: path, c }); setRoute(null, c) }
+      else { legs.push({ coords: path, c }); inflight = null; setRoute(null, c) }
     }
-    if (stops.length) raf = requestAnimationFrame(step) // no route into the first stop: it is where the journey starts
+    if (!first) { inflight = { coords: path, c }; raf = requestAnimationFrame(step) } // no route into the first stop: it is where the journey starts
     timers.push(window.setTimeout(() => land(card), Math.max(0, dur - 140)))
   }
 
@@ -232,6 +237,27 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
 
   return {
     hop, jump,
+    overview: () => {
+      orbit?.kill(); orbit = null
+      if (!visited.length) return
+      setMood('')
+      const pts = visited.map((c) => [c.lon, c.lat] as LngLat)
+      const span = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
+      const lons = pts.map((p) => p[0]), wrapped = lons.map((x) => (x < 0 ? x + 360 : x)), use = span(wrapped) < span(lons) ? wrapped : lons
+      const b = new maplibregl.LngLatBounds([use[0], pts[0][1]], [use[0], pts[0][1]])
+      pts.forEach((p, i) => b.extend([use[i], p[1]]))
+      const pad = o.padding()
+      // the padding that keeps places above the small card row, plus room for the stamps and cards around each spot
+      // room for the stamps and mini cards round each spot; pad.bottom is the card row's height from the bottom (TourMap)
+      const padding = { top: 150, left: 170, right: 170, bottom: Math.max(150, (pad.bottom ?? 0) + 80) }
+      // the map keeps the tour's own padding and cameraForBounds adds it to ours (which then left no room at all): clear it first
+      map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 })
+      const cam = map.cameraForBounds(b, { padding, maxZoom: 6.5 })
+      if (!cam?.center) return
+      // Only the zoom comes from cameraForBounds; the middle of the places goes in the middle of the same padded space
+      const mid = b.getCenter()
+      map.flyTo({ center: [mid.lng, mid.lat], zoom: Math.max(1.6, cam.zoom ?? 3), pitch: 0, bearing: 0, padding, duration: REDUCE ? 0 : 1600, essential: true })
+    },
     places: () => visited,
     clear: () => {
       orbit?.kill(); cancelAnimationFrame(raf); timers.forEach(clearTimeout)

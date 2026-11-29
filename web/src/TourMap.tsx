@@ -11,7 +11,7 @@ import { expedition, HOP_SECONDS, type Expedition } from './Expedition'
 import { WORLD, fitTo } from './WorldMap'
 
 export { HOP_SECONDS }
-export type Tour = Pick<Expedition, 'hop' | 'jump'>
+export type Tour = Pick<Expedition, 'hop' | 'jump' | 'overview'>
 
 export function TourMap({ first, tour, focusY, region, bright, settled }: {
   first: IndexCard // the globe turns toward this place first
@@ -47,7 +47,7 @@ export function TourMap({ first, tour, focusY, region, bright, settled }: {
     const w = map.getContainer().clientWidth, h = map.getContainer().clientHeight
     map.easeTo({ center: [first.lon, first.lat * 0.6], zoom: wholeGlobeZoom(w, h, 0.95), pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 1400 })
     const xp = expedition(map, overlay.current, { padding, region: (c) => regionOf.current(c) })
-    tour.current = { hop: xp.hop, jump: xp.jump }
+    tour.current = { hop: xp.hop, jump: xp.jump, overview: xp.overview }
     return () => {
       const seen = xp.places()
       xp.clear()
