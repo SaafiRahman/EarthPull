@@ -130,7 +130,7 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
     - [x] (done 2026-11-29) Deploy the server change (Breakout roll) to staging
     - [x] (checked 2026-11-29) Staging: old function build images: a 1-day cleanup policy is already set, no cost build-up
     - [x] (done 2026-11-29) Expedition redesign of the pull animation and globe tour (developer picked it from three directions): one home globe, clean close-ups, routes, ink stamps, a mood per rarity, new Rare/Legendary/Mythic reveals
-    - [ ] Phone pass of the redesign (including the tour's stamp placement on phones)
+    - [x] (done 2026-11-29) Phone pass of the redesign: home globe and dock, album (Places list, single-page Pages), checked packs, reveals and walkouts
   - [x] Install and review ui-ux-pro-max (`.claude/skills/ui-ux-pro-max/`, not committed) (2026-11-28)
   - [ ] Install and review Taste Skill (https://www.tasteskill.dev/), Mobbin skills (https://github.com/mobbin/skills), Google Fonts skill (https://github.com/sliday/google-fonts-skill)
   - [x] Ask the developer: commit the skills to the repo or keep them local (2026-11-29: keep local)

@@ -20,7 +20,6 @@ gsap.registerPlugin(useGSAP)
 
 const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const EASE_IN = 'power3.out', EASE_OUT = 'power2.in'
-const PER_SPREAD = 12
 const DEAL_MAX = 24 // only the first screenful is dealt; cards further down are already in place
 const fmt = (v: number) => v.toLocaleString('en-US')
 
@@ -79,6 +78,11 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const [page, setPage] = useState(0)
   const [open, setOpen] = useState<OwnedCard | null>(null)
   const [leaving, setLeaving] = useState(false)
+  // Phones (phone pass, 2026-11-29): the contents list folds away behind a Places button, and Pages shows one page of 6
+  const [phone, setPhone] = useState(() => matchMedia('(max-width: 900px)').matches)
+  useEffect(() => { const m = matchMedia('(max-width: 900px)'), f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  const [whereOpen, setWhereOpen] = useState(false)
+  const PER_SPREAD = phone ? 6 : 12
   useEffect(() => { localStorage.setItem('ptp-album-view', view); localStorage.setItem('ptp-album-size', size) }, [view, size])
 
   const { contextSafe } = useGSAP({ scope: box })
@@ -185,6 +189,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   }, { scope: box, dependencies: [view] })
 
   const pick = (c: string | null, r: string | null) => {
+    if (r || !c) setWhereOpen(false) // a region, or All places, closes the phone list; a country opens to its regions
     if (c === country && r === region) return
     change(() => { setCountry(c); setRegion(r); setPage(0) })
   }
@@ -223,7 +228,8 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
     <div ref={box} className="a-albumbox">
       <div className="a-scrim" onClick={close} />
       <section className="a-album a-album2" role="dialog" aria-modal="true" aria-label="Your atlas">
-        <aside className="a-contents">
+        <aside className={`a-contents ${whereOpen ? 'is-open' : ''}`}>
+          <button className="a-where-done press" onClick={() => setWhereOpen(false)}>Show {fmt(shown.length)} places</button>
           <h2 className="row-in">Your Atlas</h2>
           <p className="a-contents-sub row-in">{fmt(places)} of {fmt(pool.cards.length)} places found</p>
           <label className="a-find row-in"><Icon i="search" /><input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Find a country or region" aria-label="Find a country or region" /></label>
@@ -258,6 +264,9 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
 
         <div className="a-book">
           <header className="a-album-head">
+            <button className="a-where-btn press" onClick={() => setWhereOpen(true)} aria-label="Choose a country or region">
+              <span>{scope === 'all places' ? 'All places' : scope}</span><Icon i="chev" />
+            </button>
             <nav className="a-crumbs" aria-label="Showing">
               <button onClick={() => { setExpanded(null); pick(null, null) }}>All places</button>
               {cur ? <><Icon i="chev" /><button key={cur.code} className="swap" onClick={() => pick(cur.code, null)}>{cur.name}</button></> : null}
@@ -312,8 +321,8 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
             </div>
           ) : (
             <>
-              <div className="a-spread">
-                {[spread.slice(0, 6), spread.slice(6, 12)].map((half, side) => (
+              <div className={`a-spread ${phone ? 'a-spread-one' : ''}`}>
+                {(phone ? [spread] : [spread.slice(0, 6), spread.slice(6, 12)]).map((half, side) => (
                   <div key={side} className="a-page">
                     {half.map((o) => card(o, 'a-slot', false))}
                     {Array.from({ length: 6 - half.length }, (_, i) => (
@@ -324,7 +333,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
               </div>
               <footer className="a-album-foot">
                 <button className="press" disabled={page === 0} onClick={() => change(() => setPage(page - 1), -1)} aria-label="Previous pages">‹</button>
-                <span>Pages {page * 2 + 1}-{page * 2 + 2} of {pages * 2}</span>
+                <span>{phone ? `Page ${page + 1} of ${pages}` : `Pages ${page * 2 + 1}-${page * 2 + 2} of ${pages * 2}`}</span>
                 <button className="press" disabled={page >= pages - 1} onClick={() => change(() => setPage(page + 1))} aria-label="Next pages">›</button>
               </footer>
             </>

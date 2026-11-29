@@ -6,7 +6,7 @@
 import * as maplibregl from 'maplibre-gl'
 import gsap from 'gsap'
 import { useEffect, useRef } from 'react'
-import { createGlobe, type Globe } from './Globe'
+import { createGlobe, wholeGlobeZoom, type Globe } from './Globe'
 import { TIERS, imageUrl, type Tier } from './data'
 import type { OwnedCard } from './Collection'
 
@@ -93,7 +93,10 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
   // The globe, once. It glides in from further out on first load.
   useEffect(() => {
     if (!el.current) return
-    const end = { lng: -99, lat: 41, zoom: 2.75, pitch: 0, bearing: 0 }
+    // Phones (developer, 2026-11-29, phone pass): start on the whole hemisphere, not the desktop's close view
+    const vw = el.current.clientWidth || window.innerWidth, vh = el.current.clientHeight || window.innerHeight
+    const narrow = vw < 700
+    const end = { lng: -99, lat: 41, zoom: narrow ? wholeGlobeZoom(vw, vh, 1.3) : 2.75, pitch: 0, bearing: 0 }
     // Interactive (developer, 2026-11-29: "I should be able to freely zoom in and out on the globe to see the cards"):
     // drag to move, scroll or pinch to zoom, right-drag or two fingers to rotate and tilt
     const g = createGlobe(el.current, REDUCE ? end : { ...end, zoom: 1.6, lng: -70, bearing: -12 }, true)
