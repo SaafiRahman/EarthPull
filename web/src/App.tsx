@@ -11,6 +11,7 @@ import { HometownPicker } from './Hometown'
 import { TIER_HEX } from './Journal'
 import { WorldMap } from './WorldMap'
 import './atlas.css'
+import './expedition.css'
 import { PackScreen } from './PackScreen'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
@@ -25,6 +26,7 @@ export default function App() {
   const remote = useRemote(pool)
   const [collOpen, setCollOpen] = useState(false)
   const [packOpen, setPackOpen] = useState(false)
+  const fx = useEffectsSetting() // "full": a pack plays on the home globe (TourMap), so it stays visible
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
   const closeColl = useCallback(() => setCollOpen(false), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
@@ -72,7 +74,7 @@ export default function App() {
 
   return (
     <div className="dir-a atlas-root">
-      <WorldMap owned={owned} hidden={packOpen} onOpenCard={setMapCard} />
+      <WorldMap owned={owned} hidden={packOpen && fx !== 'full'} onOpenCard={setMapCard} />
       <div className="a-frame" />
       {!packOpen ? (
         <>

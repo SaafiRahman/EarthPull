@@ -25,16 +25,16 @@ export function flyTo(lon: number, lat: number, zoom: number) {
 }
 
 /** Frames a set of places (the album's "Show on map"): one place flies close, several fit the view around the HUD. */
-export function fitTo(pts: [number, number][]) {
+export function fitTo(pts: [number, number][], maxZoom = 8) {
   if (!WORLD || !pts.length) return
-  if (pts.length === 1) return flyTo(pts[0][0], pts[0][1], 8)
+  if (pts.length === 1) return flyTo(pts[0][0], pts[0][1], maxZoom)
   // places either side of the date line (the Aleutians): measure across it when that makes the box narrower
   const span = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
   const lons = pts.map((p) => p[0]), wrapped = lons.map((x) => (x < 0 ? x + 360 : x))
   const use = span(wrapped) < span(lons) ? wrapped : lons
   const b = new maplibregl.LngLatBounds([use[0], pts[0][1]], [use[0], pts[0][1]])
   pts.forEach((p, i) => b.extend([use[i], p[1]]))
-  const cam = WORLD.cameraForBounds(b, { padding: { top: 150, bottom: 230, left: 120, right: 120 }, maxZoom: 8 })
+  const cam = WORLD.cameraForBounds(b, { padding: { top: 150, bottom: 230, left: 120, right: 120 }, maxZoom })
   if (!cam?.center) return
   const c = maplibregl.LngLat.convert(cam.center).wrap()
   flyTo(c.lng, c.lat, Math.max(1.6, cam.zoom ?? 3))
@@ -61,7 +61,7 @@ function geojson(list: OwnedCard[]) {
  *  chart, Epic night sky, Legendary gold leaf, Mythic black holo, with the photo (or the compass back) and a spine. The
  *  top card is the group's best card with a photo; the cards under it show the group's other rarities, best first;
  *  a row of dots under a group names every rarity in it. More cards make a taller stack (1, 2-9, 10-99, 100+). */
-function mini(tier: Tier, face = '') {
+export function mini(tier: Tier, face = '') {
   const t = tier.toLowerCase()
   return `<span class="mc mc-${t}"><i class="mc-spine"></i><span class="mc-photo">${face}</span><i class="mc-lines"></i>${RANK(tier) >= 2 ? '<i class="mc-seal"></i>' : ''}</span>`
 }
@@ -136,6 +136,7 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
         // MapLibre owns the marker element's position and transform: the stack (which animates and is position:
         // relative) goes inside a plain wrapper, or the stacks drift and push each other along
         const wrap = document.createElement('div')
+        wrap.className = 'st-marker' // hidden while a pack plays on this globe (TourMap), so new places don't give themselves away
         wrap.appendChild(node)
         markers.set(key, new maplibregl.Marker({ element: wrap }).setLngLat(at).addTo(m))
       }

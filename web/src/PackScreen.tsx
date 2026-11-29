@@ -108,6 +108,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   useEffect(() => preloadPackArt(), [])
   const [featured, setFeatured] = useState(-1) // card in the walkout
   const [epicBurst, setEpicBurst] = useState(-1)
+  const [inkSplash, setInkSplash] = useState(-1) // a Rare turning over: blue ink splashes out behind it
   const [charging, setCharging] = useState(-1)
   const stage = useRef<HTMLDivElement>(null)
   const packWrap = useRef<HTMLDivElement>(null)
@@ -277,6 +278,10 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       sfx.flip()
       window.setTimeout(() => sfx.reveal(tier), 380)
       setOneFlipped(i)
+      if (tier === 'Rare' && !calm()) {
+        setInkSplash(i)
+        window.setTimeout(() => setInkSplash((v) => (v === i ? -1 : v)), 800)
+      }
     }
     if (!tour.current) { turn(); return }
     // With the globe tour the camera flies to the place first and the card turns as it lands
@@ -373,8 +378,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const ready = phase === 'cards'
     return (
       <div ref={screen} className="relative flex min-h-full flex-col">
-      {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact}
-        describe={(c) => `${c.label}, ${regionName(pool, c.region)}`} /> : null}
+      {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact} settled={allFlipped && !compact && !growing}
+        region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {kind === 'local' ? <p className="font-display text-lg font-bold text-local">Local pack · near {pulls[0].local}</p> : null}
         <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : 'Tap a card to look closer.'}</p>
@@ -396,6 +401,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 <span key={`c${k}`} className={`charge-spark charge-${p.card.tier.toLowerCase()}`} aria-hidden
                   style={{ '--dx': `${dx * 1.6}px`, '--dy': `${dy * 1.3}px`, '--dur': `${CHARGE_SECONDS[p.card.tier]}s`, animationDelay: `${(k % 6) * 0.12}s` } as CSSProperties} />
               )) : null}
+              {inkSplash === i ? <InkSplash /> : null}
               {epicBurst === i ? (
                 <>
                   <span className="epic-ring" />
@@ -538,5 +544,26 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       </section>
       ) : null}
     </>
+  )
+}
+
+/** A Rare's reveal: an irregular blot of blue ink with flung drops, behind the card (Expedition, 2026-11-29). */
+const BLOT = (() => {
+  let a = 5
+  const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
+  const pts = Array.from({ length: 22 }, (_, i) => {
+    const ang = (i / 22) * Math.PI * 2, d = 34 + r() * 14 + (i % 3 === 0 ? r() * 12 : 0)
+    return [50 + Math.cos(ang) * d, 50 + Math.sin(ang) * d]
+  })
+  const path = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return `${i ? '' : `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${((p[0] + q[0]) / 2).toFixed(1)} ${((p[1] + q[1]) / 2).toFixed(1)}` }).join('') + 'Z'
+  const drops = Array.from({ length: 9 }, () => { const ang = r() * Math.PI * 2, d = 46 + r() * 8; return [50 + Math.cos(ang) * d, 50 + Math.sin(ang) * d, 1 + r() * 2.2] })
+  return { path, drops }
+})()
+function InkSplash() {
+  return (
+    <svg className="ink-splash" viewBox="0 0 100 100" aria-hidden>
+      <path d={BLOT.path} />
+      {BLOT.drops.map(([x, y, rr], k) => <circle key={k} cx={x} cy={y} r={rr} />)}
+    </svg>
   )
 }

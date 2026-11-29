@@ -161,6 +161,19 @@ export const sfx = {
   },
   /** Cards sliding out of the pack. */
   slide(i = 0) { sweep(1400, 700, 0.16, 0.12, 1, i * 0.09) },
+  /** A place landing on the globe as an ink stamp (Expedition): a dull thud and a paper slap, deeper for rarer cards. */
+  stamp(tier: Tier) {
+    const r = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic'].indexOf(tier)
+    thump(170 - r * 18, 45, 0.2 + r * 0.05, 0.42); sweep(2600, 700, 0.07, 0.1, 2)
+    if (r >= 1) bell([660, 784, 880, 988, 1175][r], 0.06, 0.7, 0.05)
+  },
+  /** Stars coming out over the map (Epic): a run of soft high chimes. */
+  twinkle() { [1568, 2093, 1760, 2349, 1976].forEach((f, i) => bell(f, i * 0.09, 0.8, 0.035)) },
+  /** Gold leaf scattering (Legendary) or holo glass breaking (Mythic) as the card turns. */
+  shatter(mythic: boolean) {
+    sweep(9000, 3000, 0.35, 0.16, 3)
+    ;(mythic ? [1319, 1568, 1976, 2637] : [1047, 1319, 1568]).forEach((f, i) => bell(f, 0.03 + i * 0.05, 0.9, 0.05))
+  },
   /** A card turning over. */
   flip() { sweep(2400, 1100, 0.1, 0.16, 2) },
   /** The chime after a flip, rising with rarity. */

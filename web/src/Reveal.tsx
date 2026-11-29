@@ -17,6 +17,7 @@ import type { Pulled } from './game'
 import { closeZoom, createGlobe, starShadows, wholeGlobeZoom, type Cam, type Globe } from './Globe'
 import { getEffects } from './effects'
 import { sfx } from './sfx'
+import { spotFx } from './Expedition'
 
 gsap.registerPlugin(useGSAP)
 
@@ -40,7 +41,8 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
     const whole = wholeGlobeZoom(w, h)
     const from: Cam = { lng: card.lon + 150, lat: card.lat * 0.3, zoom: whole - 0.8, pitch: 0, bearing: 0 }
     const facing: Cam = { lng: card.lon, lat: card.lat, zoom: whole + 0.25, pitch: 0, bearing: 0 }
-    const end: Cam = { lng: card.lon, lat: card.lat, zoom: closeZoom(card, w), pitch: 52, bearing: -24 }
+    // No closer than zoom 11.5: the clean atlas style has little to show below a town's scale (Expedition, 2026-11-29)
+    const end: Cam = { lng: card.lon, lat: card.lat, zoom: Math.min(11.5, closeZoom(card, w)), pitch: 52, bearing: -24 }
     return { from, facing, end }
   }, [card])
 
@@ -85,11 +87,15 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
         .to(q('.rv-stars'), { autoAlpha: 0, duration: 1.2 * k }, 2.8 * k)
         // The pin lands on the spot
         .fromTo(q('.rv-pin'), { autoAlpha: 0, y: -70, scale: 0.6 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.45, ease: 'bounce.out' }, 4.75 * k - 0.2)
-        .add(() => sfx.land(), 4.75 * k)
+        .add(() => { sfx.land(); sfx.stamp(card.tier) }, 4.75 * k)
+        // Expedition (2026-11-29): what stands on the spot: the gold compass rose unfurls (Legendary), the rainbow beam
+        // shoots up (Mythic). Its own CSS animations start when it is shown.
+        .add(() => { const el = root.current?.querySelector<HTMLElement>('.rv-land'); if (el) { el.innerHTML = spotFx(card.tier); el.style.visibility = 'visible' }; const mood = root.current?.querySelector<HTMLElement>('.rv-mood'); if (mood) mood.dataset.mood = card.tier.toLowerCase() }, 4.75 * k)
         .fromTo(q('.rv-ping'), { autoAlpha: 0.9, scale: 0.2 }, { autoAlpha: 0, scale: 3.2, duration: 0.9, ease: 'power2.out', immediateRender: false }, 4.75 * k)
         // The map dims and the pin gives way to the card
         .to(q('.rv-dim'), { autoAlpha: 1, duration: 0.6 }, T0 - 0.1)
         .to(q('.rv-pin'), { autoAlpha: 0, scale: 0.4, duration: 0.3 }, T0)
+        .to(q('.rv-land'), { scale: 1.6, duration: 0.8, ease: 'power2.out' }, T0)
       if (fine) t.to(cam, { bearing: cams.end.bearing - 30, duration: 6, ease: 'none', onUpdate: aim }, T0)
       ;[1.9, 3.1, 4.2].forEach((at, i) => {
         t.to(q(`.rv-line-${i}`), { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' }, at * k).add(() => sfx.sting(i), at * k)
@@ -120,9 +126,30 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
       .fromTo(q('.rv-flash'), { autoAlpha: 0 }, { autoAlpha: 0.9, duration: 0.08, yoyo: true, repeat: 1 }, pop)
       // A flat turn under the flash: squash to an edge, swap faces, spring back. (A 3D flip glitched on phones, where the
       // gyro tilt and the foil's blend layers sit inside it: developer, 2026-11-27.)
-      .to(q('.rv-turn'), { scaleX: 0, duration: 0.12, ease: 'power2.in' }, pop - 0.12)
-      .add(() => { flip(); sfx.boom(); sfx.reveal(card.tier) }, pop)
-      .to(q('.rv-turn'), { scaleX: 1, duration: 0.3, ease: 'back.out(2)' }, pop)
+    if (mythic) {
+      // Holo glass: the back breaks into shards that fly at you and away, the card is already face up beneath
+      const shards = q('.rv-shard')
+      t.set(shards, { autoAlpha: 1 }, pop - 0.01)
+        .add(() => { flip(); sfx.boom(); sfx.shatter(true); sfx.reveal(card.tier) }, pop)
+        .to(shards, {
+          x: (i: number) => SHARDS[i].dx * 9, y: (i: number) => SHARDS[i].dy * 9 + 60, rotation: (i: number) => SHARDS[i].rot,
+          scale: 1.35, autoAlpha: 0, duration: 0.9, ease: 'power3.out', stagger: 0.012,
+        }, pop)
+    } else {
+      t.to(q('.rv-turn'), { scaleX: 0, duration: 0.12, ease: 'power2.in' }, pop - 0.12)
+        .add(() => { flip(); sfx.boom(); sfx.reveal(card.tier); if (card.tier === 'Legendary') sfx.shatter(false) }, pop)
+        .to(q('.rv-turn'), { scaleX: 1, duration: 0.3, ease: 'back.out(2)' }, pop)
+    }
+    if (card.tier === 'Legendary') {
+      // Gold leaf bursts off the card and drifts down
+      const leaves = q('.rv-leaf')
+      t.fromTo(leaves, { x: 0, y: 0, rotation: 0, autoAlpha: 1, scale: 0.4 }, {
+        x: (i: number) => LEAVES[i].x, y: (i: number) => LEAVES[i].y, rotation: (i: number) => LEAVES[i].r, scale: 1,
+        duration: 0.7, ease: 'power3.out',
+      }, pop)
+        .to(leaves, { y: (i: number) => LEAVES[i].y + 260, rotation: (i: number) => LEAVES[i].r * 2.5, autoAlpha: 0, duration: 2.4, ease: 'sine.in' }, pop + 0.7)
+    }
+    t
       .to(q('.rv-lines'), { autoAlpha: 0, y: -16, duration: 0.3 }, pop)
       .fromTo(q('.rv-card'), { scale: 1.12 }, { scale: 1, duration: 0.7, ease: 'elastic.out(1, 0.5)' }, pop + 0.05)
       .to(q('.rv-result'), { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power3.out' }, pop + 0.45)
@@ -148,9 +175,15 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
           <div className="rv-stars pointer-events-none absolute left-0 top-0 h-px w-px rounded-full" style={{ boxShadow: stars }} />
           {/* The map gets its own element: MapLibre's CSS makes its container position: relative, which beats absolute */}
           <div className="rv-globe absolute inset-0"><div ref={globeEl} className="h-full w-full" /></div>
+          {/* Golden hour (Legendary) or the aurora (Mythic) once the place is reached, as on the pack globe */}
+          <div className="xp-root rv-mood pointer-events-none absolute inset-0">
+            <div className="xp-mood xp-gold absolute inset-0"><i className="xp-sun" /></div>
+            <div className="xp-mood xp-aurora absolute inset-0"><i /><i /></div>
+          </div>
           <div className="rv-dim pointer-events-none absolute inset-0" style={{ opacity: 0 }} />
           <div className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
             <div className="rv-ping" />
+            <div className="rv-land" style={{ visibility: 'hidden' }} />
             <svg className="rv-pin" viewBox="0 0 32 44" aria-hidden="true">
               <defs>
                 <linearGradient id="rv-pin-fill" x1="0" y1="0" x2="1" y2="1">
@@ -177,6 +210,11 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
             {/* The face is built while the backdrop fades in (one hitch, hidden) and sits under the back, so it is already drawn when the back is taken away */}
             <div className="absolute inset-0"><CardFace pool={pool} card={card} serial={pull.serial} foil={pull.foil} breakout={pull.breakout} stamp={stamp} size="lg" /></div>
             <div className={`absolute inset-0 ${flipped ? 'invisible' : ''}`}><CardBack tier={card.tier} /></div>
+            {mythic ? (
+              <div className="rv-shards">
+                {SHARDS.map((sh, i) => <div key={i} className="rv-shard" style={{ clipPath: sh.clip, opacity: 0 }}><CardBack tier={card.tier} /></div>)}
+              </div>
+            ) : null}
           </div>
         </div>
         <div className="rv-result flex flex-col items-center gap-1 text-center">
@@ -185,8 +223,33 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
           <span className="mt-2 text-xs text-muted">Tap to continue</span>
         </div>
       </div>
+      {card.tier === 'Legendary' ? <div className="rv-leaves">{LEAVES.map((_, i) => <i key={i} className="rv-leaf" style={{ opacity: 0 }} />)}</div> : null}
       <div className="rv-flash pointer-events-none absolute inset-0 bg-[#fff6dc]" style={{ opacity: 0 }} />
     </div>,
     document.body,
   )
 }
+
+// Seeded, so a replay looks the same
+function seeded(seed: number) { let a = seed; return () => { a = (a * 16807) % 2147483647; return a / 2147483647 } }
+/** Gold leaf for a Legendary's turn: where each flake flies (px from the card's centre) and how far it spins. */
+const LEAVES = (() => {
+  const r = seeded(9)
+  return Array.from({ length: 38 }, () => {
+    const ang = r() * Math.PI * 2, d = 140 + r() * 300
+    return { x: Math.cos(ang) * d * 1.2, y: Math.sin(ang) * d * 0.8 - 60, r: (r() - 0.5) * 540 }
+  })
+})()
+/** Holo glass for a Mythic's turn: the card back cut into a jittered 3 x 4 grid of shards, each with its own flight. */
+const SHARDS = (() => {
+  const r = seeded(21), C = 3, R = 4
+  const pt = (i: number, j: number) => [i === 0 || i === C ? (i / C) * 100 : (i / C) * 100 + (r() - 0.5) * 14, j === 0 || j === R ? (j / R) * 100 : (j / R) * 100 + (r() - 0.5) * 12]
+  const grid = Array.from({ length: C + 1 }, (_, i) => Array.from({ length: R + 1 }, (_, j) => pt(i, j)))
+  const out: { clip: string; dx: number; dy: number; rot: number }[] = []
+  for (let i = 0; i < C; i++) for (let j = 0; j < R; j++) {
+    const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]]
+    const cx = q.reduce((t, p) => t + p[0], 0) / 4 - 50, cy = q.reduce((t, p) => t + p[1], 0) / 4 - 50
+    out.push({ clip: `polygon(${q.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(',')})`, dx: cx, dy: cy, rot: (r() - 0.5) * 120 })
+  }
+  return out
+})()

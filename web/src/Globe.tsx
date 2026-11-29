@@ -68,6 +68,12 @@ function nameLayers(font: string[]): maplibregl.LayerSpecification[] {
   return out
 }
 
+/** Close-up layers left out (Expedition redesign, developer 2026-11-29: the close map was "not that cool"): shops and
+ *  other points of interest, buildings (flat and 3D), road names and shields, one-way arrows, paths, service roads,
+ *  tunnels, rail hatching and small land uses. What is left reads like a printed atlas: land, water, parks, main roads,
+ *  borders and place names. */
+const CLUTTER = /^(poi_|building|highway-name|highway-shield|road_shield|road_one_way|road_path|road_service|road_area|bridge_path|bridge_service|tunnel_|aeroway_taxiway|landuse_(pitch|track|hospital|school)|.*_hatching$)/
+
 type Paint = Record<string, unknown>
 function paintColor(style: maplibregl.StyleSpecification, id: string, prop: string, fallback: string): string {
   const v = (style.layers.find((l) => l.id === id) as { paint?: Paint } | undefined)?.paint?.[prop]
@@ -93,6 +99,7 @@ function hybrid(style: maplibregl.StyleSpecification): maplibregl.StyleSpecifica
   const layers: maplibregl.LayerSpecification[] = []
   for (const l of style.layers) {
     if ('source' in l && raster.has(l.source as string)) continue
+    if (CLUTTER.test(l.id)) continue
     if (l.type === 'background') {
       // Sea below NEAR_ZOOM (our land is drawn on it); the style's own land colour above, where its tiles draw water
       layers.push({ ...l, paint: { ...l.paint, 'background-color': ['step', ['zoom'], water, NEAR_ZOOM, land] } })
@@ -101,7 +108,9 @@ function hybrid(style: maplibregl.StyleSpecification): maplibregl.StyleSpecifica
         { id: 'world-land', type: 'fill', ...far, filter: ['==', ['get', 'k'], 'land'], paint: { 'fill-color': land } },
         { id: 'world-lake', type: 'fill', ...far, filter: ['==', ['get', 'k'], 'lake'], paint: { 'fill-color': water } },
         // The shaded relief covers the plain land and lakes (which stay underneath in case its tiles fail to load)
-        { id: 'world-relief', type: 'raster', source: 'relief', maxzoom: NEAR_ZOOM, paint: { 'raster-fade-duration': 0 } },
+        // Past NEAR_ZOOM the relief fades out over two zoom steps instead of stopping, so a dive never shows a blank
+        // page while the close tiles load (Expedition, 2026-11-29)
+        { id: 'world-relief', type: 'raster', source: 'relief', maxzoom: NEAR_ZOOM + 2, paint: { 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], NEAR_ZOOM - 0.5, 1, NEAR_ZOOM + 2, 0] } },
         { id: 'world-state', type: 'line', ...far, filter: ['==', ['get', 'k'], 'state'], paint: { 'line-color': border, 'line-width': 0.7, 'line-opacity': 0.7 } },
         { id: 'world-country', type: 'line', ...far, filter: ['==', ['get', 'k'], 'country'], paint: { 'line-color': border, 'line-width': 1.2 } },
       )
