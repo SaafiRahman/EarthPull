@@ -154,3 +154,30 @@
   .a-hint { bottom: 200px; max-width: calc(100vw - 20px); white-space: normal; text-align: center; }
   .a-coll-panel { width: 100vw; height: 100dvh; border-radius: 0; }
 }
+
+/* ---- stage 3: the player's places as card stacks on the globe (from web/mock, ?pins=cards) */
+.st { border: 0; padding: 0; background: none; font: inherit; }
+.st { --w: 26px; position: relative; width: var(--w); aspect-ratio: 5/7; cursor: pointer; animation: st-drop .45s cubic-bezier(.34,1.56,.64,1) var(--d) both; }
+.st-n2 { --w: 30px; } .st-n3 { --w: 34px; } .st-n4 { --w: 40px; }
+.st-wrap { position: absolute; inset: 0; transition: transform .25s cubic-bezier(.16,1,.3,1); }
+.st-card, .st-under { position: absolute; inset: 0; border-radius: 4px; }
+.st-card { padding: 2px; background: linear-gradient(160deg, #2b1018, #14070b); box-shadow: 0 0 0 1.5px var(--c), 0 3px 8px rgba(20,4,8,.5); overflow: hidden; }
+.st-card img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
+.st-back { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 2px; background: radial-gradient(circle at 50% 40%, #6b1a2b, #3a0b17); }
+.st-back img { width: 70%; height: auto; object-fit: contain; }
+.st-under { background: linear-gradient(160deg, #6b1a2b, #3a0b17); box-shadow: 0 0 0 1.2px rgba(226,184,90,.7), 0 2px 5px rgba(20,4,8,.45); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+.st-u1 { transform: translate(3px, 2px) rotate(7deg); }
+.st-u2 { transform: translate(-3px, 3px) rotate(-8deg); }
+.st-u3 { transform: translate(5px, 5px) rotate(13deg); }
+.st:hover .st-wrap { transform: translateY(-4px) scale(1.12); }
+.st:hover .st-u1 { transform: translate(9px, 1px) rotate(16deg); }
+.st:hover .st-u2 { transform: translate(-9px, 2px) rotate(-16deg); }
+.st:hover .st-u3 { transform: translate(14px, 5px) rotate(28deg); }
+.st-legendary .st-card { box-shadow: 0 0 0 1.5px var(--c), 0 0 12px 2px rgba(243,182,63,.7), 0 3px 8px rgba(20,4,8,.5); }
+.st-mythic .st-card { background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); box-shadow: 0 0 14px 3px rgba(255,95,143,.6), 0 3px 8px rgba(20,4,8,.5); }
+.st b { position: absolute; z-index: 2; top: -8px; right: -12px; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 9px; font: 800 11px/18px "Figtree", sans-serif; text-align: center;
+  color: #3a0b17; background: linear-gradient(180deg, #fbe7ae, #e2b85a); box-shadow: 0 0 0 1.5px #3a0b17, 0 2px 4px rgba(0,0,0,.35); }
+@keyframes st-drop { from { opacity: 0; transform: translateY(-14px) scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .st { animation: none; } .st-wrap, .st-under { transition: none; } }
+/* the waiting packs are pictures: clicks go through them to the map stacks underneath */
+.a-stack { pointer-events: none; }

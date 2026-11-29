@@ -68,6 +68,7 @@ try {
   const page = await browser.newPage()
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
   page.on('pageerror', (e) => errors.push(`page: ${e.message}`))
+  page.on('response', (r) => { if (r.status() === 404) errors.push(`404: ${r.url()}`) })
   page.on('requestfailed', (r) => {
     // A map tile cancelled because the camera moved on is normal (MapLibre aborts tiles it no longer needs)
     if (r.failure()?.errorText === 'net::ERR_ABORTED' && /tiles\.openfreemap\.org|\/relief\//.test(r.url())) return

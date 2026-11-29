@@ -124,7 +124,7 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
   - [ ] (in progress 2026-11-29) Live build of the redesign, in stages:
     - [x] (done 2026-11-29) 1. Field Journal cards, back and Foil everywhere (`Journal.tsx`, `journal.css`)
     - [x] (done 2026-11-29) 2. One always-visible globe and the Atlas HUD in `App.tsx`; packs open over the map
-    - [ ] 3. Photo card stacks on the map
+    - [x] (done 2026-11-29) 3. Photo card stacks on the map (click a place: its card; click a group: zoom in)
     - [ ] 4. Atlas album collection: contents panel, Scroll and Pages views
     - [ ] 5. Breakout version: roll in `game.ts` and the server, odds (developer to decide), full-photo look
   - [x] Install and review ui-ux-pro-max (`.claude/skills/ui-ux-pro-max/`, not committed) (2026-11-28)

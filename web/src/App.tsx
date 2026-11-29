@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview } from './CardPreview'
-import { Collection, ownedCards } from './Collection'
+import { Collection, ownedCards, type OwnedCard } from './Collection'
+import { CardModal } from './CardModal'
 import { TIERS, loadPool, type Pool, type Tier } from './data'
-import { MAX_PACKS, loadState, newState, openPack, refill, saveState, type GameState } from './game'
+import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
 import { HometownPicker } from './Hometown'
 import { TIER_HEX } from './Journal'
 import { WorldMap } from './WorldMap'
@@ -23,6 +24,7 @@ export default function App() {
   const remote = useRemote(pool)
   const [collOpen, setCollOpen] = useState(false)
   const [packOpen, setPackOpen] = useState(false)
+  const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
   // The collection closes on Escape (not while a card is open on top of it: that dialog closes first)
   useEffect(() => {
     if (!collOpen) return
@@ -75,7 +77,7 @@ export default function App() {
 
   return (
     <div className="dir-a atlas-root">
-      <WorldMap owned={owned} hidden={packOpen} />
+      <WorldMap owned={owned} hidden={packOpen} onOpenCard={setMapCard} />
       <div className="a-frame" />
       {!packOpen ? (
         <>
@@ -116,6 +118,9 @@ export default function App() {
             <Collection pool={pool} state={state} />
           </section>
         </div>
+      ) : null}
+      {mapCard ? (
+        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} stamp={stampOf(mapCard, state)} copies={mapCard.copies} onClose={() => setMapCard(null)} />
       ) : null}
       {showHome ? (
         <HometownPicker pool={pool}
