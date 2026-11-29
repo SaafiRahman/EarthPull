@@ -18,3 +18,6 @@ minimap-previews/
 
 # Card pool backups (pipeline/backup_export.py); keep a copy off this PC
 backups/
+
+# Claude Code skills and local settings stay on this PC (developer, 2026-11-29)
+.claude/

@@ -19,7 +19,7 @@ These are other people's instructions and scripts, so review before installing:
 4. Run one of its commands to check it works, and invoke it with the Skill tool to confirm Claude Code lists it.
 5. Report to the developer what each skill does and anything it asks for.
 
-**ui-ux-pro-max status:** installed at `.claude/skills/ui-ux-pro-max/` (from commit 968fb31 of its repo). Reviewed: Python standard library only, no network, no subprocess, writes only to a folder passed with `--output-dir`. Its search works (`python scripts/search.py "<query>" --domain <domain>`, run from the skill folder). **Not committed to git**: ask the developer whether the skills belong in the repo.
+**ui-ux-pro-max status:** installed at `.claude/skills/ui-ux-pro-max/` (from commit 968fb31 of its repo). Reviewed: Python standard library only, no network, no subprocess, writes only to a folder passed with `--output-dir`. Its search works (`python scripts/search.py "<query>" --domain <domain>`, run from the skill folder). **Kept local** (developer, 2026-11-29): `.claude/` is gitignored.
 
 ## What ui-ux-pro-max said so far (2026-11-28)
 - `--design-system "collectible card game exploration map" --motion 7` suggested a landing-page "feature showcase" layout (doesn't fit a game screen) and green + gold on dark navy (conflicts with the decided burgundy leather and gold theme, see [[Decisions]] 2026-11-26 "Site theme"). Ignore both unless the developer wants a new palette. Useful: motion timing (hover 200-300 ms, power2.out) and its pre-delivery checklist (no emoji icons, cursor-pointer, visible focus, prefers-reduced-motion, check at 375, 768, 1024 and 1440 px).
