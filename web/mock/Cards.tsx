@@ -40,7 +40,7 @@ function pickSamples(pool: Pool): IndexCard[] {
 /** Region outlines for the emblem (mock/regions.json, Natural Earth admin-1, simplified). */
 let REGIONS: Promise<Map<string, number[][][]>> | null = null
 function regions() {
-  REGIONS ??= fetch('/mock/regions.json').then((r) => r.json()).then((fc) => {
+  REGIONS ??= fetch('/data/region-shapes.json').then((r) => r.json()).then((fc) => {
     const m = new Map<string, number[][][]>()
     for (const f of fc.features) {
       const g = f.geometry

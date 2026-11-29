@@ -1,7 +1,7 @@
-"""Simplified state/province shapes for the map-display mock-ups (mock/regions.json), keyed by the cards' region codes
-(ISO 3166-2, e.g. US-SD). Mock only; the real build would make this in scripts/build-world.py.
+"""Simplified state/province outlines for the card emblem (web/public/data/region-shapes.json), keyed by the cards' region codes
+(ISO 3166-2, e.g. US-SD). Also used by the map mock-ups.
 
-    pipeline/.venv/Scripts/python.exe web/mock/build-mock-regions.py
+    pipeline/.venv/Scripts/python.exe web/scripts/build-region-shapes.py
 """
 import json
 import pathlib
@@ -11,7 +11,7 @@ import geopandas as gpd
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "pipeline/data/raw/naturalearth/ne_10m_admin_1_states_provinces.zip"
 INDEX = ROOT / "web/public/data/index.json"
-OUT = pathlib.Path(__file__).with_name("regions.json")
+OUT = ROOT / "web/public/data/region-shapes.json"
 
 codes = set(json.loads(INDEX.read_text(encoding="utf-8"))["regions"].keys())
 g = gpd.read_file(f"zip://{SRC}")[["iso_3166_2", "geometry"]]

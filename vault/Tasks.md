@@ -121,7 +121,12 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
   - [x] (done 2026-11-28) Install and review the skills: Taste Skill (`design-taste-frontend`) and Google Fonts (`google-fonts`) installed in `.claude/skills/`; Mobbin reviewed but not installed (needs a paid Mobbin plan)
   - [ ] (in progress 2026-11-28) 2-3 design directions as screenshots; developer picks one before any build
   - [x] (done 2026-11-29) Redo the card face and card back from scratch, same colours (developer). Research: [[Card Design Research]] round 2. Three directions mocked; **Field Journal chosen** with a page material per tier (Common cream notebook, Rare sea chart, Epic star chart, Legendary gold codex, Mythic black holo), Foil for every rarity but Mythic, and a full-photo Breakout version for Epic and up. Mock: `web/mock/cards.html?d=c`
-  - [ ] Build the Field Journal cards, back, Foil and Breakout into the real site (replaces `Card.tsx`/`CardBack.tsx` looks); Breakout odds to decide
+  - [ ] (in progress 2026-11-29) Live build of the redesign, in stages:
+    - [x] (done 2026-11-29) 1. Field Journal cards, back and Foil everywhere (`Journal.tsx`, `journal.css`)
+    - [ ] 2. One always-visible globe and the Atlas HUD in `App.tsx`; packs open over the map
+    - [ ] 3. Photo card stacks on the map
+    - [ ] 4. Atlas album collection: contents panel, Scroll and Pages views
+    - [ ] 5. Breakout version: roll in `game.ts` and the server, odds (developer to decide), full-photo look
   - [x] Install and review ui-ux-pro-max (`.claude/skills/ui-ux-pro-max/`, not committed) (2026-11-28)
   - [ ] Install and review Taste Skill (https://www.tasteskill.dev/), Mobbin skills (https://github.com/mobbin/skills), Google Fonts skill (https://github.com/sliday/google-fonts-skill)
   - [ ] Ask the developer: commit the skills to the repo or keep them local

@@ -128,7 +128,7 @@ export function addPins(map: maplibregl.Map, pool: Pool, owned: OwnedCard[], mod
     const found = new Map<string, number>(), totals = new Map<string, number>()
     for (const c of pool.cards) totals.set(c.region, (totals.get(c.region) ?? 0) + 1)
     for (const o of list) found.set(o.card.region, (found.get(o.card.region) ?? 0) + 1)
-    fetch('/mock/regions.json').then((r) => r.json()).then((fc) => {
+    fetch('/data/region-shapes.json').then((r) => r.json()).then((fc) => {
       for (const f of fc.features) {
         const n = found.get(f.properties.code) ?? 0, t = totals.get(f.properties.code) ?? 1
         // share of the region found; a log curve so the first few finds already show

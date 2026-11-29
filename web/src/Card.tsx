@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { CAPS, FOIL_CAPS, imageUrl, loadDetail, regionName, type Fact, type IndexCard, type Pool, type Tier } from './data'
+import { useId } from 'react'
+import { JournalFace } from './Journal'
+import { CAPS, FOIL_CAPS, type Fact, type IndexCard, type Pool, type Tier } from './data'
 
 export const TIER_COLOR: Record<Tier, string> = {
   Common: 'var(--color-common)',
@@ -27,11 +28,6 @@ export function capText(tier: Tier, foil = false): string {
   return cap && tier !== 'Mythic' ? `/${cap.toLocaleString('en-US')}` : ''
 }
 
-const FACT_LABEL: Record<Fact['key'], string> = {
-  population: 'Population', height_m: 'Height', elevation_m: 'Elevation', prominence_m: 'Prominence',
-  length_km: 'Length', area_km2: 'Area', temp_c: 'Avg temp',
-}
-
 function fmtNum(v: number): string {
   if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`
   return Math.round(v).toLocaleString('en-US')
@@ -47,17 +43,6 @@ export function factValue(f: Fact): string {
     }
     default: return `${fmtNum(f.value)} m`
   }
-}
-
-const coord = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? pos : neg}`
-
-function collectorLine(pool: Pool, card: IndexCard): string {
-  // Numeric subdivision codes (AG-03) say nothing alone, so they keep the country prefix
-  const sub = card.region.split('-')[1] ?? card.region
-  const code = /^\d+$/.test(sub) ? card.region : sub
-  const total = pool.regions[card.region]?.count
-  if (!card.num) return code
-  return total ? `${code} ${String(card.num).padStart(String(total).length, '0')}/${total}` : `${code} ${card.num}`
 }
 
 /** Rarity at a glance: dot, diamond, two diamonds, star, crown. */
@@ -132,108 +117,11 @@ export function startMotionTilt() {
   else listen()
 }
 
-/** Tilt and pointer-following light, set as CSS variables (no re-render per move). */
-function useTilt() {
-  const ref = useRef<HTMLDivElement>(null)
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const el = ref.current
-    if (!el || e.pointerType === 'touch') return
-    const r = el.getBoundingClientRect()
-    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
-    el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`)
-    el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`)
-    el.style.setProperty('--rx', `${((0.5 - y) * 14).toFixed(2)}deg`)
-    el.style.setProperty('--ry', `${((x - 0.5) * 14).toFixed(2)}deg`)
-    el.dataset.active = '1'
-  }
-  const onPointerLeave = () => {
-    const el = ref.current
-    if (!el) return
-    el.style.setProperty('--rx', '0deg')
-    el.style.setProperty('--ry', '0deg')
-    delete el.dataset.active
-  }
-  return { ref, onPointerMove, onPointerLeave }
-}
-
-/** Flavour line, loaded from the region file (it isn't in the compact index). */
-function useFlavour(pool: Pool, id: string, want: boolean): string | undefined {
-  const [text, setText] = useState<string | undefined>()
-  useEffect(() => {
-    if (!want) return
-    let live = true
-    loadDetail(pool, id).then((d) => { if (live) setText(d?.flavour?.text || '') })
-    return () => { live = false }
-  }, [pool, id, want])
-  return text
-}
-
-/**
- * The front of a card. It fills its container (aspect 5:7) and scales with its width. Rarity shows in the frame,
- * not the photo: plain slate for Common, then contour lines (Rare), a lat/long grid (Epic), gold (Legendary) and a
- * moving rainbow (Mythic). A foil copy adds a holographic shine to the frame and text panel; the photo stays clean.
- */
-export function CardFace({ pool, card, serial, stamp, foil: foilAsked = false, size = 'md', showSerial = true }: {
+export function CardFace(props: {
   pool: Pool; card: IndexCard; serial: number | null; stamp?: Stamp; foil?: boolean
-  size?: 'sm' | 'md' | 'lg'; showSerial?: boolean
+  size?: 'sm' | 'md' | 'lg'; showSerial?: boolean; breakout?: boolean
 }) {
-  const tilt = useTilt()
-  const foil = foilAsked && card.tier !== 'Mythic' // the Mythic is a single copy with no foil version
-  const flavour = useFlavour(pool, card.id, size !== 'sm')
-  const img = imageUrl(card.image)
-  const isMap = card.image.includes('minimap')
-  const nameSize = card.label.length > 30 ? 'tcg-name-xs' : card.label.length > 20 ? 'tcg-name-sm' : ''
-
-  return (
-    <div {...tilt} className={`tcg tcg-${size} tcg-${card.tier.toLowerCase()} ${foil ? 'tcg-is-foil' : ''}`}
-      style={{ '--tier': TIER_COLOR[card.tier] } as CSSProperties}>
-      <div className="tcg-tilt">
-        <div className="tcg-pattern" />
-        {foil ? <div className="tcg-foil" /> : null}
-        <div className="tcg-body">
-          <header className="tcg-head">
-            <span className={`tcg-name ${nameSize}`}>{card.label}</span>
-            <RaritySymbol tier={card.tier} className="tcg-symbol" />
-          </header>
-          <div className={`tcg-art ${isMap ? 'tcg-art-map' : ''}`}>
-            {img ? <img src={img} alt="" loading="lazy" /> : null}
-            <div className="tcg-art-shade" />
-            {card.tier === 'Mythic' ? <div className="tcg-ribbon">✦ Mythic · One of One ✦</div> : null}
-            {stamp ? <StampSticker stamp={stamp} /> : null}
-          </div>
-          <div className="tcg-type">
-            <span className="tcg-kind">{kindLabel(card)} · {regionName(pool, card.region)}</span>
-            <span className="tcg-coord">{coord(card.lat, 'N', 'S')} {coord(card.lon, 'E', 'W')}</span>
-          </div>
-          {card.facts.length ? (
-            <dl className="tcg-facts">
-              {card.facts.map((f) => (
-                <div key={f.key}><dt>{FACT_LABEL[f.key]}</dt><dd>{factValue(f)}</dd></div>
-              ))}
-            </dl>
-          ) : null}
-          {size !== 'sm' ? <p className="tcg-flavour">{flavour}</p> : null}
-          <footer className="tcg-foot">
-            <span className="tcg-collector">{collectorLine(pool, card)}</span>
-            {showSerial ? <SerialStamp tier={card.tier} serial={serial} foil={foil} /> : null}
-          </footer>
-        </div>
-        <div className="tcg-glare" />
-      </div>
-    </div>
-  )
-}
-
-/** Serial printed on the card face like a stamped number. Foils are their own run (Rare foil /500). */
-function SerialStamp({ tier, serial, foil }: { tier: Tier; serial: number | null; foil: boolean }) {
-  if (tier === 'Mythic') return <span className="tcg-serial tcg-serial-mythic">1 of 1</span>
-  if (serial == null) return foil ? <span className="tcg-serial tcg-serial-foil">Foil</span> : null
-  const cap = capText(tier, foil)
-  return (
-    <span className={`tcg-serial ${foil ? 'tcg-serial-foil' : ''} ${tier === 'Legendary' ? 'tcg-serial-gold' : ''}`}>
-      {foil ? <span className="tcg-serial-tag">Foil</span> : null}#{serial.toLocaleString('en-US')}<span className="tcg-serial-cap">{cap}</span>
-    </span>
-  )
+  return <JournalFace {...props} />
 }
 
 export { CardBack } from './CardBack'
