@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview } from './CardPreview'
-import { Collection } from './Collection'
-import { loadPool, type Pool } from './data'
+import { Collection, ownedCards } from './Collection'
+import { TIERS, loadPool, type Pool, type Tier } from './data'
 import { MAX_PACKS, loadState, newState, openPack, refill, saveState, type GameState } from './game'
 import { HometownPicker } from './Hometown'
-import { MapView } from './MapView'
+import { TIER_HEX } from './Journal'
+import { WorldMap } from './WorldMap'
+import './atlas.css'
 import { PackScreen } from './PackScreen'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 
-type Tab = 'packs' | 'collection' | 'map'
-const TABS: [Tab, string][] = [['packs', 'Packs'], ['collection', 'Collection'], ['map', 'Map']]
 
 export default function App() {
   const [pool, setPool] = useState<Pool | null>(null)
@@ -21,7 +21,15 @@ export default function App() {
   // The demo's state lives in this browser; the real game's (LIVE, `npm run dev:staging`) comes from the server
   const [demo, setState] = useState<GameState>(() => refill(loadState()))
   const remote = useRemote(pool)
-  const [tab, setTab] = useState<Tab>('packs')
+  const [collOpen, setCollOpen] = useState(false)
+  const [packOpen, setPackOpen] = useState(false)
+  // The collection closes on Escape (not while a card is open on top of it: that dialog closes first)
+  useEffect(() => {
+    if (!collOpen) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && document.querySelectorAll('[aria-modal="true"]').length === 1) setCollOpen(false) }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [collOpen])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
 
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
@@ -31,6 +39,12 @@ export default function App() {
   useEffect(() => { const t = setInterval(() => setState((s) => refill(s)), 15000); return () => clearInterval(t) }, [])
 
   const [askHere, setAskHere] = useState(false)
+  const current = LIVE ? remote.state : demo
+  const owned = useMemo(() => {
+    if (!pool || !current) return []
+    const seen = new Set<string>()
+    return ownedCards(pool, current).filter((o) => (seen.has(o.card.id) ? false : (seen.add(o.card.id), true)))
+  }, [pool, current])
   const onOpen = useCallback(async (kind: 'normal' | 'local') => {
     if (LIVE) return remote.open(kind)
     if (!pool) return []
@@ -43,7 +57,6 @@ export default function App() {
     const fresh = newState()
     setState(fresh)
     setAskHome(true)
-    setTab('packs')
   }
 
   if (error) return <p className="p-8 text-center text-muted">{error}</p>
@@ -55,56 +68,54 @@ export default function App() {
   if (!state) return <p className="p-8 text-center text-muted">Loading your collection…</p>
   // The hometown question: the demo remembers it in this browser; the real game asks until the first pack is opened
   const skipKey = `ptp-skip-home-${remote.user?.uid ?? ''}`
+  const total = state.owned.length
+  const counts = { Common: 0, Rare: 0, Epic: 0, Legendary: 0, Mythic: 0 } as Record<Tier, number>
+  for (const o of state.owned) { const c = pool.byId.get(o.id); if (c) counts[c.tier]++ }
   const showHome = LIVE ? state.opened === 0 && !state.hometown && !skippedHome(skipKey) : askHome
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="app-header flex items-center justify-between gap-3 px-4 py-2 sm:py-3">
-        <div className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight"><LogoMark className="h-7 w-7" />Pull the Planet <span className="ml-1 hidden rounded border border-accent/30 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-widest text-accent/80 sm:inline">{LIVE ? 'Staging' : 'North America demo'}</span></div>
-        <div className="flex items-center gap-2">
-        <EffectsButton />
-        <MuteButton />
-        {LIVE ? <button onClick={() => void remote.signOut()} className="h-9 rounded-lg border border-line px-2.5 text-xs font-semibold text-muted hover:text-ink" title={remote.user?.email ?? ''}>Sign out</button> : null}
-        <nav className="hidden gap-1 rounded-xl border border-line bg-ground/60 p-1 sm:flex" aria-label="Sections">
-          {TABS.map(([id, label]) => (
-            <button
-              key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-              className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${tab === id ? 'bg-panel-2 text-accent shadow-[inset_0_0_0_1px_rgba(226,184,90,.35)]' : 'text-muted hover:text-ink'}`}
-            >
-              {label}{id === 'packs' && state.packs ? <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs text-ground">{state.packs}</span> : null}
-            </button>
-          ))}
-        </nav>
-        </div>
-      </header>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        {tab === 'packs' ? (
-          <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined } : undefined}
-            onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
-            onChangeHere={() => setAskHere(true)}
-            onResetLocal={() => setState((s) => ({ ...s, localDay: null }))} />
-        ) : tab === 'collection' ? (
-          <>
-            <Collection pool={pool} state={state} />
-            {LIVE ? null : <p className="pb-6 text-center text-xs text-muted sm:hidden">Demo: serials are simulated. <ResetButton onReset={reset} /></p>}
-          </>
-        ) : <MapView pool={pool} state={state} />}
+    <div className="dir-a atlas-root">
+      <WorldMap owned={owned} hidden={packOpen} />
+      <div className="a-frame" />
+      {!packOpen ? (
+        <>
+          <header className="a-plaque">
+            <LogoMark className="a-logo" />
+            <div><h1>Pull the Planet</h1><p>{LIVE ? 'Staging' : 'North America · Demo'}</p></div>
+          </header>
+          <div className="a-tally">
+            <div className="a-tally-row"><b>{total.toLocaleString('en-US')}</b><span>of 86,371 places found</span></div>
+            <div className="a-bar"><i style={{ width: `${Math.max(1.5, Math.min(100, (owned.length / 86371) * 100 * 40))}%` }} /></div>
+            <ul className="a-tiers">
+              {TIERS.map((t) => <li key={t} style={{ '--c': TIER_HEX[t] } as CSSProperties}><i />{t}<b>{counts[t]}</b></li>)}
+            </ul>
+          </div>
+          <div className="a-tools">
+            <EffectsButton />
+            <MuteButton />
+            {LIVE ? <button onClick={() => void remote.signOut()} className="a-round press" title={`Sign out (${remote.user?.email ?? ''})`} aria-label="Sign out">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" /></svg>
+            </button> : <ResetButton onReset={reset} />}
+          </div>
+        </>
+      ) : null}
+      <main className={`atlas-stage ${packOpen ? 'is-open' : ''}`}>
+        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined } : undefined}
+          onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
+          onChangeHere={() => setAskHere(true)}
+          onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
+          ownedCount={total} onOpenCollection={() => setCollOpen(true)} onActive={setPackOpen} />
       </main>
-      {/* Phones: tabs in a bottom bar, where the thumb is */}
-      <nav className="app-tabbar grid grid-cols-3 pb-[env(safe-area-inset-bottom)] sm:hidden" aria-label="Sections">
-        {TABS.map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
-            className={`flex flex-col items-center gap-0.5 py-2 text-xs font-semibold ${tab === id ? 'text-accent' : 'text-muted'}`}>
-            <TabIcon id={id} />
-            <span>{label}{id === 'packs' && state.packs ? <span className="ml-1 rounded-full bg-accent px-1.5 text-[10px] text-ground">{state.packs}</span> : null}</span>
-          </button>
-        ))}
-      </nav>
-      {tab !== 'map' ? (
-        <footer className="hidden flex-wrap justify-between gap-2 border-t border-line bg-ground/70 px-4 py-2 text-xs text-muted">
-          <span className="hidden sm:inline">Demo: packs roll in your browser and serial numbers are simulated. Places from GeoNames, Wikidata and Wikipedia; photos from Wikimedia Commons.</span>
-          <ResetButton onReset={reset} />
-        </footer>
+      {collOpen ? (
+        <div className="a-coll" role="dialog" aria-modal="true" aria-label="Your atlas">
+          <div className="a-coll-scrim" onClick={() => setCollOpen(false)} />
+          <section className="a-coll-panel">
+            <button className="a-round a-coll-x press" aria-label="Close" onClick={() => setCollOpen(false)}>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+            <Collection pool={pool} state={state} />
+          </section>
+        </div>
       ) : null}
       {showHome ? (
         <HometownPicker pool={pool}
@@ -173,12 +184,12 @@ function EffectsButton() {
   return (
     <button onClick={() => setEffects(next)} title={`Effects: ${EFFECTS_LABEL[fx]} (tap for ${EFFECTS_LABEL[next]})`}
       aria-label={`Effects: ${EFFECTS_LABEL[fx]}. Switch to ${EFFECTS_LABEL[next]}`}
-      className={`flex h-9 items-center gap-1.5 rounded-lg border border-line px-2 text-xs font-semibold hover:text-accent ${fx === 'off' ? 'text-muted' : 'text-ink'}`}>
+      className={`a-round press ${fx === 'off' ? 'is-off' : ''}`}>
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
         <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
         {fx === 'off' ? <path d="m4 4 16 16" /> : null}
       </svg>
-      <span className="w-8 text-left">{EFFECTS_LABEL[fx]}</span>
+      <span className="a-round-tag">{EFFECTS_LABEL[fx]}</span>
     </button>
   )
 }
@@ -189,22 +200,11 @@ function MuteButton() {
   useEffect(() => onMuteChange(set), [])
   return (
     <button onClick={() => setMuted(!muted)} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={!muted}
-      className="grid h-9 w-9 place-items-center rounded-lg border border-line text-muted hover:text-accent">
+      className="a-round press">
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M11 5 6 9H3v6h3l5 4z" />
         {muted ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
       </svg>
     </button>
-  )
-}
-
-function TabIcon({ id }: { id: Tab }) {
-  const p = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
-      {id === 'packs' ? <><path d="M6 3h12l-1 3H7z" {...p} /><rect x="5" y="6" width="14" height="15" rx="2" {...p} /><path d="m12 10 1.2 2.6 2.8.3-2.1 1.9.6 2.8L12 16.2l-2.5 1.4.6-2.8L8 12.9l2.8-.3z" {...p} /></> : null}
-      {id === 'collection' ? <><rect x="3" y="6" width="11" height="15" rx="2" {...p} /><path d="M8 3h11a2 2 0 0 1 2 2v13" {...p} /></> : null}
-      {id === 'map' ? <><path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z" {...p} /><circle cx="12" cy="11" r="2.2" {...p} /></> : null}
-    </svg>
   )
 }

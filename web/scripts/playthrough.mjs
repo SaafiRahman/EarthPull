@@ -125,7 +125,7 @@ try {
 
   // Open a few more packs quickly to fill the collection
   for (let k = 0; k < 6; k++) {
-    await clickText(page, 'Demo: add a pack now')
+    await clickText(page, 'demo: add one')
     await clickText(page, 'Open a pack')
     await tearPack(page)
     await sleep(500)
@@ -136,7 +136,11 @@ try {
   }
   await shot(page, 'packs-after')
 
-  // Today's local pack (near the hometown), then pretend to travel and open another
+  // Today's local pack (near the hometown), then pretend to travel and open another. Map-first layout (2026-11-29): the
+  // local pack opens from its panel at the dock's right end
+  await page.waitForSelector('.a-dock', { timeout: 10000 })
+  await sleep(600)
+  await clickText(page, 'Local pack')
   await clickText(page, 'Open local pack')
   await tearPack(page)
   await sleep(500)
@@ -145,11 +149,13 @@ try {
   await shot(page, 'local-pack')
   await clickText(page, 'Done')
   await sleep(300)
+  await clickText(page, 'Local pack')
   await shot(page, 'local-used')
   await clickText(page, "Demo: I'm somewhere else")
   await page.type('#hometown-search', 'Toronto')
   await sleep(300)
   await page.click('[role="dialog"] ul button')
+  if (!(await page.$('.a-local-panel'))) await clickText(page, 'Local pack') // the panel stays open behind the town picker
   await clickText(page, 'Demo: new local pack now')
   await clickText(page, 'Open local pack')
   await tearPack(page)
@@ -158,7 +164,8 @@ try {
   await sleep(1500)
   await clickText(page, 'Done')
 
-  await clickText(page, 'Collection')
+  // The collection opens over the map from the dock's Atlas button
+  await clickText(page, 'Atlas')
   await sleep(1500)
   await shot(page, 'collection')
   await page.select('#f-variant', 'local')
@@ -166,15 +173,16 @@ try {
   await shot(page, 'collection-local')
   await page.select('#f-variant', '')
 
-  await clickText(page, 'Map')
-  await sleep(6000)
+  // The map is always there: close the collection and look at it
+  await page.keyboard.press('Escape')
+  await clickText(page, '', 'button[aria-label="Close"]').catch(() => {})
+  await sleep(4000)
   await shot(page, 'map')
 
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   // Switching to a phone viewport reloads the page: wait until the card pool has loaded again
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Packs')), { timeout: 30000 })
-  await clickText(page, 'Packs')
-  await clickText(page, 'Demo: add a pack now')
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Open a pack')), { timeout: 30000 })
+  await clickText(page, 'demo: add one')
   await clickText(page, 'Open a pack')
     await tearPack(page)
   await sleep(600)
@@ -182,7 +190,7 @@ try {
   await sleep(1800)
   await shot(page, 'phone-pack')
   await clickText(page, 'Done')
-  await clickText(page, 'Collection')
+  await clickText(page, 'Atlas')
   await sleep(1200)
   await shot(page, 'phone-collection')
 } finally {

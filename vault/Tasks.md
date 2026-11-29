@@ -123,7 +123,7 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
   - [x] (done 2026-11-29) Redo the card face and card back from scratch, same colours (developer). Research: [[Card Design Research]] round 2. Three directions mocked; **Field Journal chosen** with a page material per tier (Common cream notebook, Rare sea chart, Epic star chart, Legendary gold codex, Mythic black holo), Foil for every rarity but Mythic, and a full-photo Breakout version for Epic and up. Mock: `web/mock/cards.html?d=c`
   - [ ] (in progress 2026-11-29) Live build of the redesign, in stages:
     - [x] (done 2026-11-29) 1. Field Journal cards, back and Foil everywhere (`Journal.tsx`, `journal.css`)
-    - [ ] 2. One always-visible globe and the Atlas HUD in `App.tsx`; packs open over the map
+    - [x] (done 2026-11-29) 2. One always-visible globe and the Atlas HUD in `App.tsx`; packs open over the map
     - [ ] 3. Photo card stacks on the map
     - [ ] 4. Atlas album collection: contents panel, Scroll and Pages views
     - [ ] 5. Breakout version: roll in `game.ts` and the server, odds (developer to decide), full-photo look

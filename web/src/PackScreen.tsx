@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CardBack, CardFace, StampSticker, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
 import { TIERS, regionName, type Pool, type Tier } from './data'
-import { PACK_ARTS, Pack, preloadPackArt } from './Pack'
+import { PACK_ARTS, Pack, PackFace, preloadPackArt } from './Pack'
 import { Reveal } from './Reveal'
 import { useEffectsSetting } from './effects'
 import { HOP_SECONDS, TourMap, type Tour } from './TourMap'
@@ -82,14 +82,17 @@ function countdown(ms: number): string {
 
 type Kind = 'normal' | 'local'
 
-export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live }: {
+export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, ownedCount, onOpenCollection, onActive }: {
   pool: Pool; state: GameState; onOpen: (kind: Kind) => Promise<Pulled[]>; onAddPack: () => void
   onChangeHere: () => void; onResetLocal: () => void
+  ownedCount: number; onOpenCollection: () => void
+  /** true while a pack is open (the app hides its own globe: the pack screen runs the tour globe) */ onActive: (open: boolean) => void
   // The real game (remote.ts): packs come from the server and the local pack uses the player's location.
   // Absent in the demo, which shows its testing buttons instead.
   live?: { location: LocationAccess; reset?: (which: Kind) => Promise<void> } // reset: staging testing tools
 }) {
   const [pulls, setPulls] = useState<Pulled[] | null>(null)
+  useEffect(() => { onActive(!!pulls) }, [pulls, onActive])
   const [busy, setBusy] = useState<Kind | null>(null) // waiting on the server
   const [notice, setNotice] = useState('')
   // The clock is only for the countdowns on the home screen. It stays paused while a pack is open: each tick redrew
@@ -113,7 +116,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
 
   const summonFrom = useRef<DOMRect | null>(null)
   const stackEls = useRef<(HTMLDivElement | null)[]>([])
-  const localIcon = useRef<HTMLDivElement>(null)
+  const localIcon = useRef<HTMLSpanElement>(null)
+  const [localOpen, setLocalOpen] = useState(false)
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   // Effects "full": the globe tour behind the pack (TourMap.tsx). Null when off, or when the browser has no WebGL.
   const fx = useEffectsSetting()
@@ -461,68 +465,78 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const next = state.nextRefill ? state.nextRefill - now : null
   const here = whereAmI(state)
   const ready = localReady(state, now)
+  // Waiting packs fan out above the button. The next to open (stackEls[packs - 1], where the opening flies from) is
+  // always the front one in the middle; the others take the sides, and used-up slots fade out at the back.
+  const SPOTS = [{ x: 0, r: 0 }, { x: -58, r: -11 }, { x: 58, r: 11 }]
+  const FAN = Array.from({ length: MAX_PACKS }, (_, i) => SPOTS[i < state.packs ? state.packs - 1 - i : i])
   return (
-    <div className="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 py-5 text-center sm:gap-6 sm:py-10">
-      <div className="flex gap-3" aria-label={`${state.packs} of ${MAX_PACKS} packs`}>
-        {Array.from({ length: MAX_PACKS }, (_, i) => (
-          <div key={i} ref={(el) => { stackEls.current[i] = el }} className={`aspect-[5/7] w-14 sm:w-20 ${i < state.packs ? '' : 'opacity-25 grayscale'}`}><CardBack tier="Common" /></div>
-        ))}
-      </div>
-      <div>
-        <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{state.packs ? `${state.packs} pack${state.packs > 1 ? 's' : ''} ready` : 'No packs right now'}</h1>
-        <p className="mt-1 text-sm text-muted sm:text-base">
-          {PACK_SIZE} cards a pack · one new pack every 2 hours, up to {MAX_PACKS}
-          {next != null ? <> · next in <span className="tabular-nums text-ink">{countdown(next)}</span></> : null}
-        </p>
-        {state.opened === 0 && state.hometown ? (
-          <p className="mt-2 text-sm text-teal">Your first pack holds a place near {state.hometown.label}.</p>
-        ) : null}
-      </div>
-      <button
-        disabled={!state.packs || !!busy}
-        onClick={() => start('normal')}
-        className="btn-gold rounded-2xl px-10 py-4 font-display text-xl font-extrabold"
-      >
-        {busy === 'normal' ? 'Opening…' : 'Open a pack'}
-      </button>
-      {notice ? <p className="text-sm text-mythic" role="alert">{notice}</p> : null}
-      {!live ? <button onClick={onAddPack} className="text-xs text-muted underline">Demo: add a pack now</button>
-        : live.reset ? <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }} className="text-xs text-muted underline">Testing: refill my packs</button> : null}
-
-      {live && live.location === 'denied' ? (
-        // Developer, 2026-11-28: no location, no local pack; just say how to turn it on
-        <p className="text-xs text-muted">Local packs use your location, which is off for this site. Turn it on in your browser's site settings to get one a day.</p>
-      ) : (
-      <section className="flex w-full items-center gap-3 rounded-2xl border border-local/40 bg-wine-deep/50 p-3 text-left sm:mt-2 sm:gap-4 sm:p-4" aria-label="Local pack">
-        <div ref={localIcon} className="w-16 shrink-0 sm:w-20">
-          <StampSticker stamp={{ kind: 'local', place: here?.label ?? 'Near you', date: now }} inline />
+    <>
+      <nav className="a-dock" aria-label="Main">
+        <button className="a-tab press" onClick={onOpenCollection}>
+          <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="7" y="3" width="12" height="16" rx="2" /><path d="M4 7v12a2 2 0 0 0 2 2h9" /></svg>
+          <span>Atlas<small>{ownedCount.toLocaleString('en-US')} places</small></span>
+        </button>
+        <div className="a-centre">
+          <div className="a-stack" aria-label={`${state.packs} of ${MAX_PACKS} packs`}>
+            {Array.from({ length: MAX_PACKS }, (_, i) => (
+              <div key={i} ref={(el) => { stackEls.current[i] = el }} className={`mini-pack ${i < state.packs ? '' : 'mini-pack-empty'}`}
+                data-fan={FAN[i].x < 0 ? -1 : FAN[i].x > 0 ? 1 : 0}
+                style={{ transform: `translate(${FAN[i].x}%, ${Math.abs(FAN[i].x) ? 8 : 0}%) rotate(${FAN[i].r}deg)`, zIndex: FAN[i].x === 0 ? 2 : 1 }}>
+                <div className="mini-pack-float"><PackFace art={i % PACK_ARTS.length} /></div>
+              </div>
+            ))}
+          </div>
+          <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="a-open press btn-shine">
+            {busy === 'normal' ? 'Opening…' : state.packs ? 'Open a pack' : 'No packs yet'}
+          </button>
+          <p className="a-sub">
+            {state.packs} of {MAX_PACKS} ready{next != null ? <> · next pack in <span className="tabular-nums">{countdown(next)}</span></> : null}
+            {!live ? <> · <button onClick={onAddPack} className="underline">demo: add one</button></>
+              : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }} className="underline">testing: refill</button></> : null}
+          </p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h2 className="font-display text-lg font-extrabold">Today's local pack</h2>
+        <button className="a-tab a-local press" onClick={() => setLocalOpen((v) => !v)} aria-expanded={localOpen}>
+          <span ref={localIcon} className="a-seal-wrap"><StampSticker stamp={{ kind: 'local', place: here?.label ?? 'Near you', date: now }} inline /></span>
+          <span>Local pack<small>{ready ? (here ? `Near ${here.label}` : live ? 'Near you' : 'Pick where you are') : <>Next in <span className="tabular-nums">{countdown(nextLocalAt(now) - now)}</span></>}</small></span>
+        </button>
+      </nav>
+      {state.opened === 0 && state.hometown ? <p className="a-hint">Your first pack holds a place near {state.hometown.label}.</p> : null}
+      {notice ? <p className="a-hint a-hint-error" role="alert">{notice}</p> : null}
+
+      {localOpen ? (
+      <section className="a-local-panel" aria-label="Local pack">
+        <button className="a-local-x" aria-label="Close" onClick={() => setLocalOpen(false)}>×</button>
+        <h2>Today's local pack</h2>
+        {live && live.location === 'denied' ? (
+          // Developer, 2026-11-28: no location, no local pack; just say how to turn it on
+          <p>Local packs use your location, which is off for this site. Turn it on in your browser's site settings to get one a day.</p>
+        ) : (
+        <>
           {live ? (
-            <p className="text-sm text-muted">{PACK_SIZE} places near {here?.label ?? 'you'}, every card stamped Local. One a day. Uses your location once; only the nearest town is kept.</p>
+            <p>{PACK_SIZE} places near {here?.label ?? 'you'}, every card stamped Local. One a day. Uses your location once; only the nearest town is kept.</p>
           ) : here ? (
-            <p className="text-sm text-muted">{PACK_SIZE} places near {here.label}, every card stamped Local. One a day.</p>
+            <p>{PACK_SIZE} places near {here.label}, every card stamped Local. One a day.</p>
           ) : (
-            <p className="text-sm text-muted">Pick where you are to get a pack of places near you, stamped Local.</p>
+            <p>Pick where you are to get a pack of places near you, stamped Local.</p>
           )}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="a-local-actions">
             {!here && !live ? (
-              <button onClick={onChangeHere} className="rounded-xl bg-local px-4 py-2 font-semibold text-white">Pick where you are</button>
+              <button onClick={onChangeHere} className="a-local-go press">Pick where you are</button>
             ) : ready ? (
-              <button onClick={() => start('local')} disabled={!!busy} className="rounded-xl bg-local px-4 py-2 font-semibold text-white transition hover:scale-[1.03]">
+              <button onClick={() => { setLocalOpen(false); void start('local') }} disabled={!!busy} className="a-local-go press">
                 {busy === 'local' ? 'Finding places near you…' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open local pack'}
               </button>
             ) : (
-              <span className="text-sm">Next local pack in <span className="tabular-nums font-semibold">{countdown(nextLocalAt(now) - now)}</span></span>
+              <span>Next local pack in <span className="tabular-nums font-semibold">{countdown(nextLocalAt(now) - now)}</span></span>
             )}
-            {here && !live ? <button onClick={onChangeHere} className="text-xs text-muted underline">Demo: I'm somewhere else</button> : null}
-            {here && !ready && !live ? <button onClick={onResetLocal} className="text-xs text-muted underline">Demo: new local pack now</button> : null}
-            {!ready && live?.reset ? <button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }} className="text-xs text-muted underline">Testing: new local pack now</button> : null}
+            {here && !live ? <button onClick={onChangeHere} className="underline">Demo: I'm somewhere else</button> : null}
+            {here && !ready && !live ? <button onClick={onResetLocal} className="underline">Demo: new local pack now</button> : null}
+            {!ready && live?.reset ? <button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }} className="underline">Testing: new local pack now</button> : null}
           </div>
-        </div>
+        </>
+        )}
       </section>
-      )}
-    </div>
+      ) : null}
+    </>
   )
 }
