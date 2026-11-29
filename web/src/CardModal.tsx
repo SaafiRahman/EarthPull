@@ -60,11 +60,11 @@ export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, o
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ground/80 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
       <div
         role="dialog" aria-modal="true" aria-label={card.label}
-        className="rise flex max-h-[100dvh] w-full max-w-3xl flex-col lg:max-w-5xl overflow-hidden rounded-t-2xl border border-line bg-panel sm:max-h-[92vh] sm:rounded-2xl"
+        className="rise flex max-h-[100dvh] w-full max-w-3xl flex-col lg:max-w-5xl overflow-hidden rounded-t-2xl border border-line bg-panel sm:max-h-[92vh] sm:rounded-2xl max-sm:h-[100dvh] max-sm:rounded-none max-sm:border-0 max-sm:bg-[#140a0e]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-5 sm:flex-row lg:gap-8 lg:p-8">
-          <div className="mx-auto aspect-[5/7] w-[min(78vw,(100dvh-170px)*5/7)] shrink-0 sm:w-64 lg:w-[min(26rem,calc((92vh-200px)*5/7))]">
+        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-5 max-sm:px-3 max-sm:pt-[max(.75rem,env(safe-area-inset-top))] max-sm:pb-4 sm:flex-row lg:gap-8 lg:p-8">
+          <div className="mx-auto aspect-[5/7] w-[min(94vw,(100dvh-110px)*5/7)] shrink-0 sm:w-64 lg:w-[min(26rem,calc((92vh-200px)*5/7))]">
             <CardFace pool={pool} card={card} serial={serial} foil={foil} breakout={breakout} stamp={stamp} size="lg" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-6 lg:py-2">{info}</div>
