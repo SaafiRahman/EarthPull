@@ -7,7 +7,6 @@ import * as maplibregl from 'maplibre-gl'
 import gsap from 'gsap'
 import { useEffect, useRef } from 'react'
 import { createGlobe, type Globe } from './Globe'
-import { TIER_HEX } from './Journal'
 import { TIERS, imageUrl, type Tier } from './data'
 import type { OwnedCard } from './Collection'
 
@@ -35,25 +34,34 @@ function geojson(list: OwnedCard[]) {
       return {
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [o.card.lon, o.card.lat] },
-        properties: { ix, best: score, pbest: hasPhoto(o) ? score : -1 },
+        properties: { ix, best: score, pbest: hasPhoto(o) ? score : -1, ...Object.fromEntries(TIERS.map((t, i) => [`n${i}`, o.card.tier === t ? 1 : 0])) },
       }
     }),
   }
 }
 
-/** A stack of cards: the top card is the place (for a group, its best card with a photo) in a frame edged in its
- *  rarity; no photo shows the compass card back. More cards make a taller stack (1, 2-9, 10-99, 100+), with the count
- *  on a gold tag. Hover fans it out. */
-function cardStack(o: OwnedCard, count: number) {
+/** A stack of mini cards (developer, 2026-11-29: "mini version cards for each rarity... so you can see what rarity
+ *  cards you have where"). Each mini card is a tiny Field Journal page in its rarity's material: Common cream, Rare sea
+ *  chart, Epic night sky, Legendary gold leaf, Mythic black holo, with the photo (or the compass back) and a spine. The
+ *  top card is the group's best card with a photo; the cards under it show the group's other rarities, best first;
+ *  a row of dots under a group names every rarity in it. More cards make a taller stack (1, 2-9, 10-99, 100+). */
+function mini(tier: Tier, face = '') {
+  const t = tier.toLowerCase()
+  return `<span class="mc mc-${t}"><i class="mc-spine"></i><span class="mc-photo">${face}</span><i class="mc-lines"></i>${RANK(tier) >= 2 ? '<i class="mc-seal"></i>' : ''}</span>`
+}
+function cardStack(o: OwnedCard, count: number, counts: number[]) {
   const el = document.createElement('button')
   const size = count >= 100 ? 4 : count >= 10 ? 3 : count >= 2 ? 2 : 1
   el.className = `st st-${o.card.tier.toLowerCase()} st-n${size}`
-  el.style.setProperty('--c', TIER_HEX[o.card.tier])
   el.style.setProperty('--d', `${(Math.random() * 0.25).toFixed(2)}s`)
-  el.setAttribute('aria-label', count > 1 ? `${count} places around ${o.card.label}` : o.card.label)
-  const under = Array.from({ length: size - 1 }, (_, i) => `<i class="st-under st-u${i + 1}"></i>`).join('')
-  const face = hasPhoto(o) ? `<img src="${imageUrl(o.card.image)}" alt="" loading="lazy">` : '<span class="st-back"><img src="/favicon.svg" alt=""></span>'
-  el.innerHTML = `<span class="st-wrap">${under}<span class="st-card">${face}</span></span>${count > 1 ? `<b>${count > 999 ? Math.round(count / 100) / 10 + 'k' : count}</b>` : ''}`
+  const present = TIERS.filter((_, i) => counts[i] > 0).reverse() // best first
+  el.setAttribute('aria-label', count > 1 ? `${count} places around ${o.card.label}: ${present.map((t) => `${counts[TIERS.indexOf(t)]} ${t}`).join(', ')}` : `${o.card.label} (${o.card.tier})`)
+  // the cards underneath: the group's other rarities first, then more of the top card's
+  const others = present.filter((t) => t !== o.card.tier)
+  const under = Array.from({ length: size - 1 }, (_, k) => `<span class="st-under st-u${k + 1}">${mini(others[k] ?? o.card.tier)}</span>`).join('')
+  const face = hasPhoto(o) ? `<img src="${imageUrl(o.card.image)}" alt="" loading="lazy">` : '<img class="mc-logo" src="/favicon.svg" alt="">'
+  const pips = count > 1 && present.length > 1 ? `<span class="st-pips">${present.map((t) => `<i class="pip pip-${t.toLowerCase()}"></i>`).join('')}</span>` : ''
+  el.innerHTML = `<span class="st-wrap">${under}<span class="st-top">${mini(o.card.tier, face)}</span></span>${count > 1 ? `<b>${count > 999 ? Math.round(count / 100) / 10 + 'k' : count}</b>` : ''}${pips}`
   return el
 }
 
@@ -86,18 +94,19 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
       if (!m.getSource('owned')) return
       const keep = new Set<string>()
       for (const f of m.querySourceFeatures('owned')) {
-        const p = f.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; best: number; pbest: number; ix?: number }
+        const p = f.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; best: number; pbest: number; ix?: number } & Record<string, number>
         const face = p.pbest >= 0 ? p.pbest : p.best
         const ix = p.cluster ? 99999 - (face % 100000) : p.ix!
         const o = list.current[ix]
         if (!o) continue
         // the key carries what the marker shows, so a group that changes gets a new one
-        const key = p.cluster ? `c${p.cluster_id}:${p.point_count}:${o.card.id}` : `p${o.card.id}`
+        const key = p.cluster ? `c${p.cluster_id}:${p.point_count}:${o.card.id}:${TIERS.map((_, i) => p[`n${i}`] ?? 0).join('.')}` : `p${o.card.id}`
         if (keep.has(key)) continue
         keep.add(key)
         if (markers.has(key)) continue
         const at = (f.geometry as { coordinates: [number, number] }).coordinates
-        const node = cardStack(o, p.cluster ? p.point_count! : 1)
+        const counts = TIERS.map((_, i) => p[`n${i}`] ?? 0)
+        const node = cardStack(o, p.cluster ? p.point_count! : 1, counts)
         node.addEventListener('click', (e) => {
           e.stopPropagation()
           if (p.cluster) {
@@ -121,7 +130,7 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
     m.on('style.load', () => {
       m.addSource('owned', {
         type: 'geojson', data: geojson(list.current), cluster: true, clusterRadius: 60, clusterMaxZoom: 9,
-        clusterProperties: { best: ['max', ['get', 'best']], pbest: ['max', ['get', 'pbest']] },
+        clusterProperties: { best: ['max', ['get', 'best']], pbest: ['max', ['get', 'pbest']], ...Object.fromEntries(TIERS.map((_, i) => [`n${i}`, ['+', ['get', `n${i}`]]])) },
       })
       // MapLibre only loads a source that some layer uses: an invisible one, so querySourceFeatures has data
       m.addLayer({ id: 'owned-hidden', type: 'circle', source: 'owned', paint: { 'circle-opacity': 0, 'circle-radius': 1 } })
