@@ -35,10 +35,9 @@
 .pc.bl { bottom: -1cqw; left: -1cqw; clip-path: polygon(0 0, 0 100%, 100% 100%); } .pc.br { bottom: -1cqw; right: -1cqw; clip-path: polygon(100% 0, 0 100%, 100% 100%); }
 /* the passport stamp: ink colour by kind */
 .kind-town { --ink: #a3242f; } .kind-nature { --ink: #2f6b4a; } .kind-built { --ink: #2b4f8f; }
-/* The passport stamp sits in the empty lower left of the page, above the number line (the lower right holds the Rare compass,
-   the Epic constellation and the Mythic holo sticker) (developer, 2026-11-29: on the
-   photo's corner it went behind the corner piece; "move the stamp somewhere else and make it smaller") */
-.cc-stamp { position: absolute; z-index: 2; bottom: 8cqw; left: 13cqw; width: 19cqw; height: 19cqw; transform: rotate(-9deg); color: var(--ink); opacity: .88; mix-blend-mode: multiply; }
+/* The passport stamp overlaps the photo's lower edge, left of its bottom-right corner piece (developer, 2026-11-29: on the
+   corner it looked as if it went behind it). A little smaller and higher than before, so it stays clear of the name. */
+.cc-stamp { position: absolute; z-index: 2; top: 34cqw; right: 14cqw; width: 23cqw; height: 23cqw; transform: rotate(12deg); color: var(--ink); opacity: .88; mix-blend-mode: multiply; }
 .cc-stamp .emblem { position: absolute; inset: 31%; width: 38%; height: 38%; }
 .cc-stamp .emblem-land { fill: var(--ink); stroke: none; } .cc-stamp .emblem-dot-ring { fill: #fbf5e8; } .cc-stamp .emblem-dot { fill: var(--ink); }
 .cc-stamp-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -219,7 +218,7 @@
 .cc-parallax { position: absolute; inset: -6%; transform: translate(calc((var(--mx) - 50%) * -0.12), calc((var(--my) - 50%) * -0.12)); transition: transform .2s; }
 .cc-parallax .cc-stars circle { fill: #fff; }
 .cc-breakout .cc-print { z-index: 6; margin: -11cqw 1cqw 0; height: 52cqw; transform: rotate(-2.5deg) translateY(0); box-shadow: 0 0 5cqw rgba(255,143,177,.7), 0 3cqw 4cqw rgba(0,0,0,.6); }
-.cc-breakout .cc-stamp { top: 40cqw; bottom: auto; left: auto; right: 3cqw; width: 26cqw; height: 26cqw; }
+.cc-breakout .cc-stamp { top: 40cqw; right: 3cqw; width: 26cqw; height: 26cqw; }
 .cc-edge { position: absolute; inset: 0; z-index: 4; padding: 1cqw; pointer-events: none; border-radius: 3cqw 5cqw 5cqw 3cqw !important;
   background: conic-gradient(from var(--ang), transparent 0 62%, rgba(255,255,255,.0) 64%, #fff 74%, #ffd66b 78%, #ff8fb1 82%, transparent 90%), conic-gradient(from calc(var(--ang) * -1), #ff8fb1, #ffd66b, #7fe6d6, #8fb8ff, #b48cff, #ff8fb1);
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: spin-ang 3.2s linear infinite; filter: drop-shadow(0 0 1.4cqw rgba(255,255,255,.8)); }
