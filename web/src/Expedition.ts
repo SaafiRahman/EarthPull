@@ -249,14 +249,22 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
       const pad = o.padding()
       // the padding that keeps places above the small card row, plus room for the stamps and cards around each spot
       // room for the stamps and mini cards round each spot; pad.bottom is the card row's height from the bottom (TourMap)
-      const padding = { top: 150, left: 170, right: 170, bottom: Math.max(150, (pad.bottom ?? 0) + 80) }
+      // (developer, 2026-11-29: the first version zoomed out too far on a smaller screen; never below zoom 2.4, where the
+      // globe starts to shrink away from the edges)
+      const padding = { top: 70, left: 110, right: 110, bottom: Math.max(110, (pad.bottom ?? 0) + 40) }
       // the map keeps the tour's own padding and cameraForBounds adds it to ours (which then left no room at all): clear it first
       map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 })
       const cam = map.cameraForBounds(b, { padding, maxZoom: 6.5 })
       if (!cam?.center) return
       // Only the zoom comes from cameraForBounds; the middle of the places goes in the middle of the same padded space
       const mid = b.getCenter()
-      map.flyTo({ center: [mid.lng, mid.lat], zoom: Math.max(1.6, cam.zoom ?? 3), pitch: 0, bearing: 0, padding, duration: REDUCE ? 0 : 1600, essential: true })
+      // On the globe, camera padding doesn't move the picture the way it does on a flat map (the first try sat 100 px too
+      // high), so offset the centre by hand: the places' middle goes halfway down the free space above the cards
+      const zoom = Math.max(2.4, cam.zoom ?? 3)
+      const H = map.getContainer().clientHeight
+      const dy = H / 2 - (padding.top + (H - padding.bottom)) / 2 // px the places' middle sits above the screen's middle
+      const lat = Math.max(-80, Math.min(80, mid.lat - (dy * 360) / (512 * 2 ** zoom)))
+      map.flyTo({ center: [mid.lng, lat], zoom, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: REDUCE ? 0 : 1600, essential: true })
     },
     places: () => visited,
     clear: () => {

@@ -148,3 +148,11 @@
 .rv-shard::after { content: ''; position: absolute; inset: 0; mix-blend-mode: screen;
   background: linear-gradient(115deg, transparent 25%, rgba(255,143,177,.55) 40%, rgba(255,214,107,.5) 50%, rgba(127,230,214,.55) 60%, transparent 75%); }
 .rv-leaf { width: 20px; height: 14px; margin: -7px 0 0 -10px; box-shadow: 0 0 8px rgba(255,236,170,.9), inset 0 0 0 1px rgba(120,70,10,.5); }
+
+/* "See the route": the globe under the pack screen can be dragged and zoomed; only the cards and buttons take clicks */
+.atlas-stage.is-open:has(.route-view) { pointer-events: none; overflow: hidden; }
+.route-view, .route-view * { pointer-events: none; }
+.route-view button:not(.pointer-events-none) { pointer-events: auto; }
+.world-map.is-touring.is-exploring .maplibregl-ctrl-bottom-right { visibility: visible; }
+.world-map.is-touring.is-exploring .maplibregl-canvas { cursor: grab; }
+.route-view .xp-fx { opacity: 0; transition: opacity .4s; }

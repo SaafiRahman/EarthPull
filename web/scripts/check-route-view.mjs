@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
 try {
-  const p = await b.newPage(); await p.setViewport({ width: 1600, height: 900 })
+  const p = await b.newPage(); await p.setViewport({ width: +(process.env.W || 1600), height: +(process.env.H || 900) })
   p.on('pageerror', (e) => errors.push(String(e)))
   await p.goto('http://localhost:5173/', { waitUntil: 'domcontentloaded' })
   await p.evaluate(() => { localStorage.setItem('ptp-demo-v1', JSON.stringify({ packs: 3, nextRefill: null, owned: [], mints: {}, hometown: null, here: null, localDay: null, opened: 1 })); localStorage.setItem('ptp-effects', 'full') })
@@ -29,6 +29,11 @@ try {
   await p.screenshot({ path: `${OUT}/route-1-cards.png` })
   await click('See the route'); await sleep(2600)
   await p.screenshot({ path: `${OUT}/route-2-map.png` })
+  // the globe can be moved in the route view
+  const before = await p.evaluate(() => window.__world.getCenter().lng)
+  await p.mouse.move(300, 200); await p.mouse.down(); await p.mouse.move(600, 260, { steps: 12 }); await p.mouse.up(); await sleep(600)
+  console.log('drag moved the globe:', Math.abs((await p.evaluate(() => window.__world.getCenter().lng)) - before) > 1, 'zoom', await p.evaluate(() => window.__world.getZoom().toFixed(2)))
+  await p.screenshot({ path: `${OUT}/route-2b-dragged.png` })
   await click('Back to cards'); await sleep(1600)
   await p.screenshot({ path: `${OUT}/route-3-back.png` })
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no errors')

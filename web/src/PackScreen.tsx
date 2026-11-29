@@ -334,6 +334,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const on = !routeView
     setRouteView(on)
     resize(on)
+    tour.current?.explore(on)
     if (on) window.setTimeout(() => tour.current?.overview(), 120) // after the row has started to shrink, so the padding is right
   }
   const wide = useWide()
@@ -394,7 +395,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const foil = `${best.breakout ? 'Breakout ' : ''}${best.foil ? 'Foil ' : ''}`
     const ready = phase === 'cards'
     return (
-      <div ref={screen} className="relative flex min-h-full flex-col">
+      <div ref={screen} className={`relative flex min-h-full flex-col ${routeView ? 'route-view' : ''}`}>
       {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact} settled={allFlipped && !compact && !growing}
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
