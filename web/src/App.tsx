@@ -105,7 +105,7 @@ export default function App() {
       </main>
       {collOpen ? <Album pool={pool} state={state} onClose={closeColl} /> : null}
       {mapCard ? (
-        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} stamp={stampOf(mapCard, state)} copies={mapCard.copies} onClose={() => setMapCard(null)} />
+        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} breakout={mapCard.breakout} stamp={stampOf(mapCard, state)} copies={mapCard.copies} onClose={() => setMapCard(null)} />
       ) : null}
       {showHome ? (
         <HometownPicker pool={pool}

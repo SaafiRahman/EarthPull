@@ -29,7 +29,7 @@ function firebase(): FirebaseApp {
   return app
 }
 
-interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; hometown?: boolean; localTown?: string }
+interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; breakout?: boolean; hometown?: boolean; localTown?: string }
 interface PullDoc extends ServerPull { at?: Timestamp }
 interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string }
 
@@ -41,7 +41,7 @@ const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
 function toPulled(pool: Pool, p: ServerPull): Pulled | null {
   const card = pool.byId.get(p.cardId)
   if (!card) return null // a card the server has but this browser's pool doesn't (shouldn't happen: same index)
-  return { card, serial: p.serial, cap: p.cap, foil: p.foil, hometown: p.hometown, local: townOf(pool, p.localTown)?.label }
+  return { card, serial: p.serial, cap: p.cap, foil: p.foil, breakout: !!p.breakout, hometown: p.hometown, local: townOf(pool, p.localTown)?.label }
 }
 
 /** Turn a function error into a sentence for the player. */
@@ -118,7 +118,7 @@ export function useRemote(pool: Pool | null): Remote {
     if (!pool || !pack || !pulls) return null
     const owned: Owned[] = pulls.map((p) => ({
       id: p.cardId, serial: p.serial, at: p.at?.toMillis() ?? Date.now(),
-      hometown: p.hometown || undefined, foil: p.foil || undefined, local: townOf(pool, p.localTown)?.label,
+      hometown: p.hometown || undefined, foil: p.foil || undefined, breakout: p.breakout || undefined, local: townOf(pool, p.localTown)?.label,
     })).sort((a, b) => a.at - b.at)
     // A brand-new player has no pack_state yet: the server starts them with a full stock
     const s: GameState = {

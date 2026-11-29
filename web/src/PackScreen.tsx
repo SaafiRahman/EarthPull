@@ -369,7 +369,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
 
   if (pulls) {
     const best = pulls[pulls.length - 1]
-    const foil = best.foil ? 'Foil ' : ''
+    const foil = `${best.breakout ? 'Breakout ' : ''}${best.foil ? 'Foil ' : ''}`
     const ready = phase === 'cards'
     return (
       <div ref={screen} className="relative flex min-h-full flex-col">
@@ -388,7 +388,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) setOpen(p); else flip(i)
               }}
-              aria-label={flipped[i] ? `${p.foil ? 'Foil ' : ''}${p.card.label}, ${p.card.tier}` : `Flip card ${i + 1}`}
+              aria-label={flipped[i] ? `${p.breakout ? 'Breakout ' : ''}${p.foil ? 'Foil ' : ''}${p.card.label}, ${p.card.tier}` : `Flip card ${i + 1}`}
             >
               <span className={`charge-light charge-${p.card.tier.toLowerCase()}`} aria-hidden />
               <span className={`charge-core charge-${p.card.tier.toLowerCase()}`} aria-hidden />
@@ -405,7 +405,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               <div className="flip-inner">
                 <div className="flip-face"><CardBack tier={p.card.tier} /></div>
                 <div className="flip-face flip-front">
-                  {flipped[i] || featured === i ? <CardFace pool={pool} card={p.card} serial={p.serial} foil={p.foil} stamp={stamp(p)} /> : null}
+                  {flipped[i] || featured === i ? <CardFace pool={pool} card={p.card} serial={p.serial} foil={p.foil} breakout={p.breakout} stamp={stamp(p)} /> : null}
                 </div>
               </div>
             </button>
@@ -446,7 +446,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <Pack key={openedAt} kind={kind} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
           </div>
         ) : null}
-        {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} stamp={stamp(open)} onClose={() => setOpen(null)} /> : null}
+        {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} breakout={open.breakout} stamp={stamp(open)} onClose={() => setOpen(null)} /> : null}
         {featured >= 0 ? (
           <Reveal pool={pool} pull={pulls[featured]} stamp={stamp(pulls[featured])}
             onDone={() => {

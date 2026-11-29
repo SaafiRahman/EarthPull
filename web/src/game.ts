@@ -2,7 +2,7 @@
 // (Roadmap Phase 2). Serial numbers are simulated: each numbered card starts with a made-up count of copies already
 // claimed by "other players", so pulls feel like they land in a shared world.
 import type { Stamp } from './Card'
-import { CAPS, FOIL_CAPS, FOIL_ODDS, NUMBERED, ODDS, TIERS, distanceKm, type IndexCard, type Pool, type Tier } from './data'
+import { BREAKOUT_ODDS, CAPS, FOIL_CAPS, FOIL_ODDS, canBreakout, NUMBERED, ODDS, TIERS, distanceKm, type IndexCard, type Pool, type Tier } from './data'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -15,6 +15,7 @@ export interface Owned {
   id: string; serial: number | null; at: number
   hometown?: boolean
   foil?: boolean
+  breakout?: boolean // the Breakout version (Epic and up)
   local?: string // town the local pack was opened in
 }
 export interface Hometown { id: string; label: string; lat: number; lon: number }
@@ -107,7 +108,7 @@ function rollTier(rand: () => number): Tier {
 
 const pick = <T,>(xs: T[], rand: () => number) => xs[Math.floor(rand() * xs.length)]
 
-export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; local?: string }
+export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; breakout?: boolean; local?: string }
 
 /** Cards for a local pack, by tier: the nearest ring that has any, else the province or state. */
 function localPools(pool: Pool, here: Hometown): Record<Tier, IndexCard[]> {
@@ -161,7 +162,8 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
       mints[key] = serial
     }
     taken.add(card.id)
-    pulls.push({ card, serial, cap, hometown, foil, local: local?.label })
+    const breakout = canBreakout(card.tier) && rand() < BREAKOUT_ODDS
+    pulls.push({ card, serial, cap, hometown, foil, breakout, local: local?.label })
     return true
   }
 
@@ -187,11 +189,11 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
     if (card) claim(card)
   }
 
-  const rank = (p: Pulled) => TIERS.indexOf(p.card.tier) * 2 + (p.foil ? 1 : 0)
+  const rank = (p: Pulled) => TIERS.indexOf(p.card.tier) * 4 + (p.breakout ? 2 : 0) + (p.foil ? 1 : 0)
   pulls.sort((a, b) => rank(a) - rank(b))
   const now = Date.now()
   const owned = [...s.owned, ...pulls.map((p): Owned => ({
-    id: p.card.id, serial: p.serial, at: now, hometown: p.hometown || undefined, foil: p.foil || undefined, local: p.local,
+    id: p.card.id, serial: p.serial, at: now, hometown: p.hometown || undefined, foil: p.foil || undefined, breakout: p.breakout || undefined, local: p.local,
   }))]
   if (local) return { pulls, state: { ...s, owned, mints, localDay: dayOf(now) } }
   const packs = s.packs - 1

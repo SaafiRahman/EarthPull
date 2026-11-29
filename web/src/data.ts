@@ -12,6 +12,9 @@ export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic
 export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
 // Variants (Decisions 2026-11-26): any card but a Mythic can roll foil. Foils are numbered as their own run. The Mythic stays a single copy with no foil.
 export const FOIL_ODDS = 0.05
+// Breakout version (developer, 2026-11-29): Epic and up, 1 in 50, its own roll (a card can be foil and Breakout).
+export const BREAKOUT_ODDS = 0.02
+export const canBreakout = (t: Tier) => t === 'Epic' || t === 'Legendary' || t === 'Mythic'
 export const FOIL_CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: 0 }
 
 export type CardType = 'town' | 'nature' | 'built'

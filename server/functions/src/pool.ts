@@ -11,11 +11,15 @@ export type Tier = (typeof TIERS)[number]
 // - Rare, Epic, Legendary and Mythic copies are numbered in pull order; foils are numbered as their own run.
 //   Commons (plain or foil) are not numbered.
 // - Any card but a Mythic can come out foil, 1 in 20.
+// - Epic, Legendary and Mythic cards can come out in the Breakout version (the photo lifts off the page), 1 in 50
+//   (developer, 2026-11-29). A separate roll from foil, so a card can be both; it shares its run's numbering.
 export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: 1 }
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
 export const FOIL_ODDS = 0.05
 export const canBeFoil = (t: Tier) => t !== 'Mythic'
+export const BREAKOUT_ODDS = 0.02
+export const canBreakout = (t: Tier) => t === 'Epic' || t === 'Legendary' || t === 'Mythic'
 
 export interface PoolCard {
   id: string; tier: Tier; lat: number; lon: number; region: string

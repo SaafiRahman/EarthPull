@@ -58,6 +58,7 @@ describe('opening packs', () => {
     for (const p of all) {
       assert.equal(p.serial == null, p.tier === 'Common', `${p.tier} ${p.cardId} serial ${p.serial}`)
       assert.ok(!(p.foil && p.tier === 'Mythic'), 'a foil Mythic')
+      assert.ok(!(p.breakout && (p.tier === 'Common' || p.tier === 'Rare')), `a ${p.tier} Breakout`)
     }
     const numbered = all.filter((p) => p.serial != null)
     const keys = numbered.map((p) => `${p.cardId}${p.foil ? '~foil' : ''}#${p.serial}`)

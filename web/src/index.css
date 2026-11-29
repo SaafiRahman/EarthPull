@@ -203,6 +203,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
    info in the space to its right. Never so wide that the side columns get narrower than 400 px. */
 .cm-full { --cm-h: min(calc(100dvh - 72px), calc((100vw - 800px) * 1.4)); }
 .cm-card { height: var(--cm-h); width: calc(var(--cm-h) * 5 / 7); }
+/* A Breakout card's photo lifts off the top of the page: a smaller card, moved down, so the photo stays on screen */
+.cm-full.cm-bo { --cm-h: min(calc((100dvh - 72px) * .84), calc((100vw - 800px) * 1.4)); }
+.cm-bo .cm-card { margin-top: calc(var(--cm-h) * .14); }
 .cm-info {
   /* centred with flexbox, not a transform: the .rise entrance animates transform */
   position: absolute; top: 48px; bottom: 48px; left: calc(50% + var(--cm-h) * 5 / 14 + 48px); right: 48px; max-width: 34rem;

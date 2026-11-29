@@ -7,12 +7,12 @@
 //   serials/{key}_{n}      { cardId, foil, serial, uid, at }      one document per numbered copy (the source of truth)
 //   mintCounts/{key}       { minted, cap }                        running total of numbered copies (public)
 //                          key = cardId for plain copies, cardId~foil for foils (a separate run)
-//   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, hometown?, localTown?, at }
+//   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, breakout?, hometown?, localTown?, at }
 //   users/{uid}            { hometownCard? }                      the town picked for the first (hometown) pack
 //
 // Minting: see mint(). A Mythic that is already claimed re-rolls its slot. Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
-import { CAPS, FOIL_ODDS, NUMBERED, ODDS, TIERS, canBeFoil, type Pool, type PoolCard, type Tier } from './pool.js'
+import { BREAKOUT_ODDS, CAPS, FOIL_ODDS, NUMBERED, ODDS, TIERS, canBeFoil, canBreakout, type Pool, type PoolCard, type Tier } from './pool.js'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -35,7 +35,7 @@ export class LocalUsed extends Error {
 export interface PackState { packs: number; nextRefill: number | null; opened: number; localDay?: string; lastLocalAt?: number }
 export interface Pull {
   cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean
-  hometown?: boolean; localTown?: string
+  breakout?: boolean; hometown?: boolean; localTown?: string
 }
 
 export function refill(s: PackState, now: number): PackState {
@@ -172,8 +172,10 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
       if (serial == null) return false // a Mythic someone already owns: re-roll this slot
     }
     taken.add(card.id)
+    // rolled after the serial, so a re-rolled slot (a claimed Mythic) doesn't spend it
+    const breakout = canBreakout(card.tier) && rand() < BREAKOUT_ODDS
     pulls.push({
-      cardId: card.id, tier: card.tier, serial, cap: foil ? null : CAPS[card.tier], foil,
+      cardId: card.id, tier: card.tier, serial, cap: foil ? null : CAPS[card.tier], foil, ...(breakout ? { breakout } : {}),
       ...(hometown ? { hometown } : {}), ...(o.localTown ? { localTown: o.localTown } : {}),
     })
     return true
@@ -199,7 +201,7 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
     if (rerolls > MAX_REROLLS * 4) throw new Error('Pool too small to fill a pack')
   }
 
-  const rank = (p: Pull) => TIERS.indexOf(p.tier) * 2 + (p.foil ? 1 : 0) // worst first, best last
+  const rank = (p: Pull) => TIERS.indexOf(p.tier) * 4 + (p.breakout ? 2 : 0) + (p.foil ? 1 : 0) // worst first, best last
   pulls.sort((a, b) => rank(a) - rank(b))
   return pulls
 }

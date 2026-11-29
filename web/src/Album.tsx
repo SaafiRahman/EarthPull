@@ -71,7 +71,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const [allRegions, setAllRegions] = useState<string | null>(null)
   const [where, setWhere] = useState('') // contents search: countries and regions
   const [tier, setTier] = useState<Tier | null>(null)
-  const [version, setVersion] = useState<'foil' | 'local' | null>(null) // foil only, or Local-stamped only
+  const [version, setVersion] = useState<'foil' | 'breakout' | 'local' | null>(null) // only foils, Breakouts or Local-stamped cards
   const [sort, setSort] = useState<Sort>('rarity')
   const [find, setFind] = useState('') // card search
   const [view, setView] = useState<'scroll' | 'pages'>(() => (localStorage.getItem('ptp-album-view') === 'pages' ? 'pages' : 'scroll'))
@@ -91,10 +91,10 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const needle = find.trim().toLowerCase()
   const shown = useMemo(() => owned
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
+      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'breakout' ? o.breakout : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
-        : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || Number(b.foil) - Number(a.foil) || b.at - a.at),
+        : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || Number(b.breakout) - Number(a.breakout) || Number(b.foil) - Number(a.foil) || b.at - a.at),
   [owned, pool, country, region, tier, version, needle, sort])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
@@ -158,7 +158,11 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const change = contextSafe((apply: () => void, dir = 1) => {
     const cards = box.current!.querySelectorAll('.deal')
     if (REDUCE || !cards.length) { apply(); return }
-    gsap.to(cards, { x: -30 * dir, autoAlpha: 0, duration: 0.16, ease: EASE_OUT, stagger: 0.006, overwrite: true, onComplete: apply })
+    // The change must happen even if this exit is cut short (another tween on the same cards, or a slow frame)
+    let done = false
+    const go = () => { if (!done) { done = true; apply() } }
+    gsap.to(cards, { x: -30 * dir, autoAlpha: 0, duration: 0.16, ease: EASE_OUT, stagger: 0.006, overwrite: true, onComplete: go, onInterrupt: go })
+    setTimeout(go, 450)
   })
   const first = useRef(true)
   useGSAP(() => {
@@ -208,8 +212,8 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
     const drawn = !lazy || seen.has(o.key)
     return (
       <button key={o.key} data-k={lazy ? o.key : undefined} className={`${cls} lift ${dealt++ < DEAL_MAX ? 'deal' : ''}`} onClick={() => setOpen(o)}
-        aria-label={`${o.card.label}, ${o.card.tier}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
-        {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} stamp={stampOf(o, state)} size="sm" /> : <i className="a-ph" />}
+        aria-label={`${o.card.label}, ${o.card.tier}${o.breakout ? ', Breakout' : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
+        {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} breakout={o.breakout} stamp={stampOf(o, state)} size="sm" /> : <i className="a-ph" />}
         {o.copies > 1 ? <span className="a-copies">×{o.copies}</span> : null}
       </button>
     )
@@ -264,8 +268,8 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
               {[null, ...TIERS].map((t) => (
                 <button key={t ?? 'all'} aria-pressed={tier === t} className={`press ${tier === t ? 'on' : ''}`} onClick={() => tier !== t && change(() => { setTier(t); setPage(0) })}>{t ?? 'All'}</button>
               ))}
-              {(['foil', 'local'] as const).map((v) => (
-                <button key={v} aria-pressed={version === v} className={`press a-chip-${v} ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'foil' ? 'Foil' : 'Local'}</button>
+              {(['foil', 'breakout', 'local'] as const).map((v) => (
+                <button key={v} aria-pressed={version === v} className={`press a-chip-${v} ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'foil' ? 'Foil' : v === 'breakout' ? 'Breakout' : 'Local'}</button>
               ))}
             </div>
           </header>
@@ -329,7 +333,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
         <button className="a-round a-close press" aria-label="Close" onClick={close}><Icon i="close" /></button>
       </section>
       {open ? (
-        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} stamp={stampOf(open, state)} copies={open.copies} onClose={() => setOpen(null)} />
+        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} breakout={open.breakout} stamp={stampOf(open, state)} copies={open.copies} onClose={() => setOpen(null)} />
       ) : null}
     </div>
   )
