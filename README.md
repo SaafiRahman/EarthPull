@@ -54,7 +54,7 @@ Everything works on a phone too: the globe, opening packs, the album and a full-
 
 ## Status
 
-In development: Phase 2, the playable build. Launch target: May 2027. The game runs as a local demo (everything saved in your browser) and on a private staging server with Google sign-in.
+In development: Phase 2, the playable build. The game runs as a local demo (everything saved in your browser) and on a private staging server with Google sign-in.
 
 ## How it's built
 
