@@ -181,3 +181,16 @@
 @media (prefers-reduced-motion: reduce) { .st { animation: none; } .st-wrap, .st-under { transition: none; } }
 /* the waiting packs are pictures: clicks go through them to the map stacks underneath */
 .a-stack { pointer-events: none; }
+/* the home globe is draggable and zoomable: a grab cursor, and the zoom buttons above the attribution, in the theme */
+.world-map .maplibregl-canvas { cursor: grab; }
+.world-map .maplibregl-canvas:active { cursor: grabbing; }
+.world-map .maplibregl-ctrl-bottom-right { bottom: 34px; right: 22px; }
+.world-map .maplibregl-ctrl-group { background: linear-gradient(160deg, #6b1a2b, #4a0f1d); border: 1px solid rgba(226,184,90,.6); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 20px rgba(20,4,8,.5); }
+.world-map .maplibregl-ctrl-group button { width: 38px; height: 38px; }
+.world-map .maplibregl-ctrl-group button + button { border-top: 1px solid rgba(226,184,90,.3); }
+.world-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(84%) sepia(40%) saturate(500%) hue-rotate(350deg); }
+.world-map .maplibregl-ctrl-group button:hover { background: rgba(226,184,90,.15); }
+/* stacks grow with the zoom (--zs, set by WorldMap) */
+.world-map .st { --w: calc(26px * var(--zs, 1)); }
+.world-map .st-n2 { --w: calc(30px * var(--zs, 1)); } .world-map .st-n3 { --w: calc(34px * var(--zs, 1)); } .world-map .st-n4 { --w: calc(40px * var(--zs, 1)); }
+.world-map .st-card { border-radius: calc(4px * var(--zs, 1)); padding: calc(2px * var(--zs, 1)); }

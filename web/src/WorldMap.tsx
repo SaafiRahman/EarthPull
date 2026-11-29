@@ -70,7 +70,9 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
   useEffect(() => {
     if (!el.current) return
     const end = { lng: -99, lat: 41, zoom: 2.75, pitch: 0, bearing: 0 }
-    const g = createGlobe(el.current, REDUCE ? end : { ...end, zoom: 1.6, lng: -70, bearing: -12 })
+    // Interactive (developer, 2026-11-29: "I should be able to freely zoom in and out on the globe to see the cards"):
+    // drag to move, scroll or pinch to zoom, right-drag or two fingers to rotate and tilt
+    const g = createGlobe(el.current, REDUCE ? end : { ...end, zoom: 1.6, lng: -70, bearing: -12 }, true)
     if (!g) return
     globe.current = g
     WORLD = g.map
@@ -125,11 +127,18 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
       m.addLayer({ id: 'owned-hidden', type: 'circle', source: 'owned', paint: { 'circle-opacity': 0, 'circle-radius': 1 } })
     })
     m.on('moveend', update)
+    // Cards grow as you zoom in, so close up you can see the photos: 1x at zoom 3 and below, up to 2.5x by zoom 9
+    const grow = () => { const z = m.getZoom(); box.current?.style.setProperty('--zs', String(1 + 1.5 * Math.min(1, Math.max(0, (z - 3) / 6)))) }
+    m.on('zoom', grow)
+    grow()
     m.on('sourcedata', (e) => { if (e.sourceId === 'owned' && m.isSourceLoaded('owned')) update() })
 
     g.ready.then(() => {
       gsap.to(box.current, { autoAlpha: 1, duration: REDUCE ? 0.2 : 0.9, ease: 'power1.out' })
       if (!REDUCE) m.easeTo({ center: [end.lng, end.lat], zoom: end.zoom, bearing: 0, duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
+      // close enough to read single cards, far enough to see the whole globe; zoom buttons for mice without wheels
+      m.setMinZoom(1.2); m.setMaxZoom(14)
+      m.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     })
     return () => { markers.forEach((mk) => mk.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null }
   }, [])

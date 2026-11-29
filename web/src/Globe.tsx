@@ -113,13 +113,14 @@ function hybrid(style: maplibregl.StyleSpecification): maplibregl.StyleSpecifica
 }
 
 /** Builds the globe in `el` looking at `start`. Null when the browser has no WebGL: the walkout then plays without it. */
-export function createGlobe(el: HTMLElement, start: Cam): Globe | null {
+/** `interactive`: the player can drag, zoom and rotate (the home globe); the pack-opening globes are camera-driven. */
+export function createGlobe(el: HTMLElement, start: Cam, interactive = false): Globe | null {
   let map: maplibregl.Map
   try {
     map = new maplibregl.Map({
       container: el, style: { version: 8, sources: {}, layers: [] }, center: [start.lng, start.lat], zoom: start.zoom,
       pitch: start.pitch, bearing: start.bearing, maxPitch: 70, minZoom: -2,
-      interactive: false, attributionControl: { compact: true, customAttribution: 'Natural Earth' }, fadeDuration: 0,
+      interactive, attributionControl: { compact: true, customAttribution: 'Natural Earth' }, fadeDuration: 0,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // a phone at 3x pays for 2.25x the pixels for little gain
     })
   } catch { return null }
