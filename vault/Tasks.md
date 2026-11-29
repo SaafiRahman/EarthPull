@@ -125,13 +125,13 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
     - [x] (done 2026-11-29) 1. Field Journal cards, back and Foil everywhere (`Journal.tsx`, `journal.css`)
     - [x] (done 2026-11-29) 2. One always-visible globe and the Atlas HUD in `App.tsx`; packs open over the map
     - [x] (done 2026-11-29) 3. Photo card stacks on the map (click a place: its card; click a group: zoom in)
-    - [ ] 4. Atlas album collection: contents panel, Scroll and Pages views
+    - [x] (done 2026-11-29) 4. Atlas album collection (`Album.tsx`): contents panel with every country and region, Scroll and Pages views, rarity/Foil/Local filters, sort, search, Show on map
     - [ ] 5. Breakout version: roll in `game.ts` and the server, odds (developer to decide), full-photo look
   - [x] Install and review ui-ux-pro-max (`.claude/skills/ui-ux-pro-max/`, not committed) (2026-11-28)
   - [ ] Install and review Taste Skill (https://www.tasteskill.dev/), Mobbin skills (https://github.com/mobbin/skills), Google Fonts skill (https://github.com/sliday/google-fonts-skill)
-  - [ ] Ask the developer: commit the skills to the repo or keep them local
+  - [x] Ask the developer: commit the skills to the repo or keep them local (2026-11-29: keep local)
   - [ ] Show 2-3 directions; developer picks; then build (desktop first)
-- [ ] Push: 6 local commits from 2026-11-28 (sign-in, reveal layout, no auto-reveal, testing tools, Kelowna fix, relief globe) plus the handoff commit; ask the developer first
+- [x] Push: 6 local commits from 2026-11-28 (pushed 2026-11-29 with the developer's OK)
     - [x] (done 2026-11-28) Desktop globe tour reveal (developer: the cards were so big you saw the map moving but not where it pointed). Picked "shrink, then grow": while cards reveal, a small row sits at the bottom and the map gets the top of the screen with a lighter shade and the newest pin's name on a dark label ("Barkhamsted, Connecticut"); once every card is turned, the cards grow back into the big centred row (GSAP Flip, 1.1 s after the last turn) and the map dims. Effects "full" on screens 1024 px and wider only
     - [x] (fixed 2026-11-28) A click during the grow could land on a moving card instead of Done (the automated playthrough caught it opening Henry Mountain). Now Done and Open another appear only once the cards have settled, and cards ignore clicks during the grow
     - [x] (done 2026-11-28) Terrain and names on the zoomed-out globe (see [[Decisions]]); playthrough clean

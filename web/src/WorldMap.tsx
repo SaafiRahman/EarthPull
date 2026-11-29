@@ -24,6 +24,22 @@ export function flyTo(lon: number, lat: number, zoom: number) {
   else WORLD.easeTo({ ...to, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) })
 }
 
+/** Frames a set of places (the album's "Show on map"): one place flies close, several fit the view around the HUD. */
+export function fitTo(pts: [number, number][]) {
+  if (!WORLD || !pts.length) return
+  if (pts.length === 1) return flyTo(pts[0][0], pts[0][1], 8)
+  // places either side of the date line (the Aleutians): measure across it when that makes the box narrower
+  const span = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
+  const lons = pts.map((p) => p[0]), wrapped = lons.map((x) => (x < 0 ? x + 360 : x))
+  const use = span(wrapped) < span(lons) ? wrapped : lons
+  const b = new maplibregl.LngLatBounds([use[0], pts[0][1]], [use[0], pts[0][1]])
+  pts.forEach((p, i) => b.extend([use[i], p[1]]))
+  const cam = WORLD.cameraForBounds(b, { padding: { top: 150, bottom: 230, left: 120, right: 120 }, maxZoom: 8 })
+  if (!cam?.center) return
+  const c = maplibregl.LngLat.convert(cam.center).wrap()
+  flyTo(c.lng, c.lat, Math.max(1.6, cam.zoom ?? 3))
+}
+
 /** One feature per place. `best` ranks a group's best card (tier, then order); `pbest` the best one with a real
  *  photo, for the face of the stack (-1: none). Both decode to the card's index in the list. */
 function geojson(list: OwnedCard[]) {

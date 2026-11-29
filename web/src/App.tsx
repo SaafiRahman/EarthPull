@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview } from './CardPreview'
-import { Collection, ownedCards, type OwnedCard } from './Collection'
+import { Album } from './Album'
+import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
 import { TIERS, loadPool, type Pool, type Tier } from './data'
 import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
@@ -25,13 +26,7 @@ export default function App() {
   const [collOpen, setCollOpen] = useState(false)
   const [packOpen, setPackOpen] = useState(false)
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
-  // The collection closes on Escape (not while a card is open on top of it: that dialog closes first)
-  useEffect(() => {
-    if (!collOpen) return
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && document.querySelectorAll('[aria-modal="true"]').length === 1) setCollOpen(false) }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [collOpen])
+  const closeColl = useCallback(() => setCollOpen(false), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
 
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
@@ -108,17 +103,7 @@ export default function App() {
           onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
           ownedCount={total} onOpenCollection={() => setCollOpen(true)} onActive={setPackOpen} />
       </main>
-      {collOpen ? (
-        <div className="a-coll" role="dialog" aria-modal="true" aria-label="Your atlas">
-          <div className="a-coll-scrim" onClick={() => setCollOpen(false)} />
-          <section className="a-coll-panel">
-            <button className="a-round a-coll-x press" aria-label="Close" onClick={() => setCollOpen(false)}>
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
-            <Collection pool={pool} state={state} />
-          </section>
-        </div>
-      ) : null}
+      {collOpen ? <Album pool={pool} state={state} onClose={closeColl} /> : null}
       {mapCard ? (
         <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} stamp={stampOf(mapCard, state)} copies={mapCard.copies} onClose={() => setMapCard(null)} />
       ) : null}

@@ -169,10 +169,10 @@ try {
   await clickText(page, 'Atlas')
   await sleep(1500)
   await shot(page, 'collection')
-  await page.select('#f-variant', 'local')
-  await sleep(800)
+  await clickText(page, 'Local', '.a-chips button')
+  await sleep(1200)
   await shot(page, 'collection-local')
-  await page.select('#f-variant', '')
+  await clickText(page, 'Local', '.a-chips button')
 
   // The map is always there: close the collection and look at it
   await page.keyboard.press('Escape')
