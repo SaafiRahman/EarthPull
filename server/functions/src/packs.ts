@@ -2,12 +2,15 @@
 // the browser. The rules match the web demo (web/src/game.ts); see pool.ts for caps, numbering, odds and foil.
 //
 // Firestore layout
-//   pack_state/{uid}       { packs, nextRefill (ms), opened, localDay?, lastLocalAt? }
-//                          timed packs: one per REFILL_MS, at most MAX_PACKS; plus one local pack a day
+//   pack_state/{uid}       { packs, nextRefill (ms), opened, localDay?, lastLocalAt?, stamps?, listings? }
+//                          timed packs: one per REFILL_MS, at most MAX_PACKS; plus one local pack a day;
+//                          stamps: the player's Stamps (missing = STARTING_STAMPS); listings: open market listings
 //   serials/{key}_{n}      { cardId, foil, serial, uid, at }      one document per numbered copy (the source of truth)
 //   mintCounts/{key}       { minted, cap }                        running total of numbered copies (public)
 //                          key = cardId for plain copies, cardId~foil for foils (a separate run)
-//   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, breakout?, hometown?, localTown?, at }
+//   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, breakout?, hometown?, localTown?, at,
+//                            listing?, prevOwners?, boughtAt?, boughtFor? }   kind: normal | local | bought;
+//                          uid is the current owner (a market sale moves it, see market.ts)
 //   users/{uid}            { hometownCard? }                      the town picked for the first (hometown) pack
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
@@ -18,6 +21,54 @@ export const PACK_SIZE = 5
 export const MAX_PACKS = 3
 export const REFILL_MS = 2 * 60 * 60 * 1000
 export const HOMETOWN_KM = 50
+// Stamps (Decisions 2026-12-03): earned only, never bought with money. Every opened pack pays STAMPS_PER_PACK (bought
+// ones too), new players start with STARTING_STAMPS, and a bought pack costs PACK_PRICE. A pack pays less than it costs,
+// so buying packs never makes Stamps.
+export const STARTING_STAMPS = 100
+export const STAMPS_PER_PACK = 20
+export const PACK_PRICE = 100
+
+// The pack shop (developer, 2026-12-03): a normal pack, an area or country pack (every card from there, normal odds), or
+// an extra local pack (near where you are, on top of the free daily one; costs a bit more). The web's shop lists the
+// same packs (web/src/shop.ts).
+export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' }
+export const PRICES = { normal: 100, area: 100, country: 100, local: 150 } as const
+/** Areas by country code or region code. US, Canada and Mexico have country packs, so areas are the groupings across them. */
+export const AREAS: Record<string, { name: string; codes: string[] }> = {
+  'central-america': { name: 'Central America', codes: ['BZ', 'GT', 'SV', 'HN', 'NI', 'CR', 'PA'] },
+  caribbean: { name: 'The Caribbean', codes: ['CU', 'DO', 'HT', 'JM', 'BS', 'US-PR', 'VI', 'VG', 'TT', 'BB', 'LC', 'VC', 'GD', 'DM', 'AG', 'KN', 'AI', 'MS', 'KY', 'TC', 'AW', 'CW', 'NL', 'FR', 'BL', 'MF'] },
+  arctic: { name: 'The Arctic', codes: ['GL', 'US-AK', 'CA-YT', 'CA-NT', 'CA-NU'] },
+}
+// The shop's featured packs rotate (developer, 2026-12-03: "not all of them available at once"): SHOWN of these each
+// day, the window moving one step at midnight UTC, so each is for sale 3 days in 6. The web's shop.ts has the same list.
+export const ROTATION: { type: 'area' | 'country'; id: string }[] = [
+  { type: 'country', id: 'US' }, { type: 'area', id: 'caribbean' }, { type: 'country', id: 'CA' },
+  { type: 'area', id: 'central-america' }, { type: 'country', id: 'MX' }, { type: 'area', id: 'arctic' },
+]
+export const SHOWN = 3
+const DAY_MS = 24 * 60 * 60 * 1000
+export function rotation(now: number): { type: 'area' | 'country'; id: string }[] {
+  const d = Math.floor(now / DAY_MS)
+  return Array.from({ length: SHOWN }, (_, i) => ROTATION[(d + i) % ROTATION.length])
+}
+/** For sale now, or ten minutes ago (a tap just before midnight still goes through). */
+export const inRotation = (spec: { type: string; id: string }, now: number) =>
+  [now, now - 10 * 60 * 1000].some((t) => rotation(t).some((r) => r.type === spec.type && r.id === spec.id))
+const inCodes = (codes: string[]) => (c: PoolCard) => codes.includes(c.region) || codes.includes(c.region.split('-')[0])
+
+export class BadPack extends Error {
+  constructor() { super('That pack is not for sale') }
+}
+
+/** The cards an area or country pack can hold, by tier. */
+export function shopPools(pool: Pool, spec: { type: 'area' | 'country'; id: string }): Record<Tier, PoolCard[]> {
+  const codes = spec.type === 'area' ? AREAS[spec.id]?.codes : /^[A-Z]{2}$/.test(spec.id) ? [spec.id] : undefined
+  if (!codes) throw new BadPack()
+  const cards = pool.cards.filter(inCodes(codes))
+  const out = {} as Record<Tier, PoolCard[]>
+  for (const t of TIERS) out[t] = cards.filter((c) => c.tier === t)
+  return out
+}
 // Local pack (Decisions 2026-11-26): cards within 50 km, widening to 150 km, then the province or state
 export const LOCAL_RADII_KM = [50, 150]
 // A new local pack each day in the player's time zone, and never two within this long (so changing the time zone
@@ -28,11 +79,17 @@ const MAX_REROLLS = 50
 export class NoPacks extends Error {
   constructor(public nextRefill: number | null) { super('No packs left') }
 }
+export class NotEnoughStamps extends Error {
+  constructor(public stamps: number, public price: number) { super('Not enough Stamps') }
+}
 export class LocalUsed extends Error {
   constructor(public nextLocal: number) { super('Local pack already opened today') }
 }
 
-export interface PackState { packs: number; nextRefill: number | null; opened: number; localDay?: string; lastLocalAt?: number }
+export interface PackState {
+  packs: number; nextRefill: number | null; opened: number; localDay?: string; lastLocalAt?: number; stamps?: number; listings?: number
+}
+export const stampsOf = (s: Partial<PackState> | undefined) => s?.stamps ?? STARTING_STAMPS
 export interface Pull {
   cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean
   breakout?: boolean; hometown?: boolean; localTown?: string
@@ -61,7 +118,7 @@ export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: numbe
   return 12742 * Math.asin(Math.sqrt(h))
 }
 
-const emptyState = (): PackState => ({ packs: MAX_PACKS, nextRefill: null, opened: 0 })
+export const emptyState = (): PackState => ({ packs: MAX_PACKS, nextRefill: null, opened: 0, stamps: STARTING_STAMPS })
 
 /** Take one timed pack from the player's stock (with refills), in a transaction. Returns how many they had opened before. */
 async function takePack(db: Firestore, uid: string, now: number): Promise<number> {
@@ -71,7 +128,24 @@ async function takePack(db: Firestore, uid: string, now: number): Promise<number
     const s = refill((snap.data() as PackState | undefined) ?? emptyState(), now)
     if (s.packs < 1) throw new NoPacks(s.nextRefill)
     const packs = s.packs - 1
-    tx.set(ref, { packs, opened: s.opened + 1, nextRefill: s.nextRefill ?? (packs < MAX_PACKS ? now + REFILL_MS : null) }, { merge: true })
+    tx.set(ref, {
+      packs, opened: s.opened + 1, nextRefill: s.nextRefill ?? (packs < MAX_PACKS ? now + REFILL_MS : null),
+      stamps: stampsOf(s) + STAMPS_PER_PACK,
+    }, { merge: true })
+    return s.opened
+  })
+}
+
+/** Pay for a pack with Stamps, in a transaction (it pays its own STAMPS_PER_PACK back, like any pack). Returns how
+ *  many packs they had opened before. */
+async function takeBought(db: Firestore, uid: string, price = PACK_PRICE): Promise<number> {
+  return db.runTransaction(async (tx) => {
+    const ref = db.doc(`pack_state/${uid}`)
+    const snap = await tx.get(ref)
+    const s = (snap.data() as PackState | undefined) ?? emptyState()
+    const stamps = stampsOf(s)
+    if (stamps < price) throw new NotEnoughStamps(stamps, price)
+    tx.set(ref, { ...(snap.exists ? {} : emptyState()), opened: s.opened + 1, stamps: stamps - price + STAMPS_PER_PACK }, { merge: true })
     return s.opened
   })
 }
@@ -94,7 +168,7 @@ async function takeLocal(db: Firestore, uid: string, now: number, offsetMin: num
       throw new LocalUsed(Math.max(midnight, (s.lastLocalAt ?? 0) + LOCAL_MIN_GAP_MS))
     }
     // A player whose very first pack is a local one also gets their timed-pack stock set up here
-    tx.set(ref, { ...(snap.exists ? {} : emptyState()), localDay: day, lastLocalAt: now }, { merge: true })
+    tx.set(ref, { ...(snap.exists ? {} : emptyState()), localDay: day, lastLocalAt: now, stamps: stampsOf(s) + STAMPS_PER_PACK }, { merge: true })
   })
 }
 
@@ -197,7 +271,9 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
     // After many re-rolls (minted-out cards, a tiny pool) fall back to a Common so a pack always fills
     let i = rerolls < MAX_REROLLS ? TIERS.indexOf(rollTier(rand)) : 0
     while (i > 0 && !o.byTier[TIERS[i]].length) i-- // nothing of this rarity nearby: one rarity down
-    await claim(pick(o.byTier[TIERS[i]].length ? o.byTier[TIERS[i]] : pool.byTier.Common))
+    // nothing at all this low (a small area with no Commons): the lowest rarity it has, before anywhere's Commons
+    const own = o.byTier[TIERS[i]].length ? o.byTier[TIERS[i]] : TIERS.map((t) => o.byTier[t]).find((cs) => cs.length)
+    await claim(pick(own ?? pool.byTier.Common))
     if (rerolls > MAX_REROLLS * 4) throw new Error('Pool too small to fill a pack')
   }
 
@@ -206,24 +282,28 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
   return pulls
 }
 
-async function save(db: Firestore, uid: string, kind: 'normal' | 'local', pulls: Pull[]): Promise<void> {
+async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'bought', pulls: Pull[]): Promise<void> {
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
   for (const p of pulls) batch.create(db.collection('pulls').doc(), { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() })
   await batch.commit()
 }
 
-/** Open one of the player's timed packs. */
-export async function openPack(db: Firestore, pool: Pool, uid: string, opts: { rand?: () => number; now?: number } = {}): Promise<Pull[]> {
+/** Open one of the player's timed packs, or with `bought`, a pack paid for with Stamps: a normal, area or country pack
+ *  (the shop's local pack is openLocalPack with `bought`). */
+export async function openPack(db: Firestore, pool: Pool, uid: string,
+  opts: { rand?: () => number; now?: number; bought?: boolean; spec?: { type: 'area' | 'country'; id: string } } = {}): Promise<Pull[]> {
   const rand = opts.rand ?? Math.random
-  const openedBefore = await takePack(db, uid, opts.now ?? Date.now())
+  if (opts.spec && !inRotation(opts.spec, opts.now ?? Date.now())) throw new BadPack() // checked before anything is paid
+  const byTier = opts.spec ? shopPools(pool, opts.spec) : pool.byTier
+  const openedBefore = opts.bought ? await takeBought(db, uid, opts.spec ? PRICES[opts.spec.type] : PRICES.normal) : await takePack(db, uid, opts.now ?? Date.now())
   let hometown: PoolCard | undefined
   if (openedBefore === 0) {
     const home = (await db.doc(`users/${uid}`).get()).data()?.hometownCard as string | undefined
     hometown = home ? pool.byId.get(home) : undefined
   }
-  const pulls = await fill(db, pool, uid, rand, { byTier: pool.byTier, hometown })
-  await save(db, uid, 'normal', pulls)
+  const pulls = await fill(db, pool, uid, rand, { byTier, hometown })
+  await save(db, uid, opts.bought ? 'bought' : 'normal', pulls)
   return pulls
 }
 
@@ -255,12 +335,14 @@ export function nearestTown(pool: Pool, lat: number, lon: number): PoolCard | nu
  *  The browser sends the rough position it was given; the server picks the nearest town and keeps only that town.
  *  The position itself is never stored. */
 export async function openLocalPack(db: Firestore, pool: Pool, uid: string, at: { lat: number; lon: number },
-  opts: { rand?: () => number; now?: number; offsetMin?: number } = {}): Promise<{ town: string; pulls: Pull[] }> {
+  opts: { rand?: () => number; now?: number; offsetMin?: number; bought?: boolean } = {}): Promise<{ town: string; pulls: Pull[] }> {
   const town = nearestTown(pool, at.lat, at.lon)
   if (!town) throw new NoTownNearby()
-  await takeLocal(db, uid, opts.now ?? Date.now(), opts.offsetMin ?? 0)
+  // bought: an extra local pack from the shop, paid in Stamps instead of using up today's free one
+  if (opts.bought) await takeBought(db, uid, PRICES.local)
+  else await takeLocal(db, uid, opts.now ?? Date.now(), opts.offsetMin ?? 0)
   const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: localPools(pool, town), localTown: town.id })
-  await save(db, uid, 'local', pulls)
+  await save(db, uid, opts.bought ? 'bought' : 'local', pulls)
   return { town: town.id, pulls }
 }
 

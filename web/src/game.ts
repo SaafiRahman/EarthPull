@@ -17,6 +17,8 @@ export interface Owned {
   foil?: boolean
   breakout?: boolean // the Breakout version (Epic and up)
   local?: string // town the local pack was opened in
+  pullId?: string // the real game: this copy's document, for selling it (market, 2026-12-03)
+  listing?: string // the real game: the open market listing this copy is locked in
 }
 export interface Hometown { id: string; label: string; lat: number; lon: number }
 

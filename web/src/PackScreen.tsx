@@ -11,7 +11,7 @@ import { Reveal } from './Reveal'
 import { useEffectsSetting } from './effects'
 import { HOP_SECONDS, TourMap, type Tour } from './TourMap'
 import { sfx } from './sfx'
-import type { LocationAccess } from './remote'
+import { PACK_PRICE, type LocationAccess } from './remote'
 import { MAX_PACKS, PACK_SIZE, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
 
 gsap.registerPlugin(useGSAP, Flip)
@@ -80,16 +80,17 @@ function countdown(ms: number): string {
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`
 }
 
-type Kind = 'normal' | 'local'
+type Kind = 'normal' | 'local' | 'bought' // bought: paid for with Stamps (real game, 2026-12-03)
 
-export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, ownedCount, onOpenCollection, onActive }: {
+export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, ownedCount, onOpenCollection, onActive, buyRequest }: {
   pool: Pool; state: GameState; onOpen: (kind: Kind) => Promise<Pulled[]>; onAddPack: () => void
   onChangeHere: () => void; onResetLocal: () => void
   ownedCount: number; onOpenCollection: () => void
   /** true while a pack is open (the app hides its own globe: the pack screen runs the tour globe) */ onActive: (open: boolean) => void
   // The real game (remote.ts): packs come from the server and the local pack uses the player's location.
   // Absent in the demo, which shows its testing buttons instead.
-  live?: { location: LocationAccess; reset?: (which: Kind) => Promise<void> } // reset: staging testing tools
+  live?: { location: LocationAccess; reset?: (which: 'normal' | 'local') => Promise<void>; stamps: number | null } // reset: staging testing tools
+  /** A pack bought in the shop (Market.tsx): a new `n` opens it here, with the usual opening */ buyRequest?: number
 }) {
   const [pulls, setPulls] = useState<Pulled[] | null>(null)
   useEffect(() => { onActive(!!pulls) }, [pulls, onActive])
@@ -399,7 +400,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact} settled={allFlipped && !compact && !growing}
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} max-sm:min-h-[100dvh] max-sm:justify-end max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
-        {kind === 'local' ? <p className="font-display text-lg font-bold text-local">Local pack · near {pulls[0].local}</p> : null}
+        {pulls[0]?.local ? <p className="font-display text-lg font-bold text-local">Local pack · near {pulls[0].local}</p> : null}
         <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
         <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-430px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
@@ -470,7 +471,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         </div>
         {!ready ? (
           <div ref={packWrap} className="absolute inset-x-0 z-20 flex justify-center max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:top-28 lg:inset-y-0 lg:top-0 lg:items-center">
-            <Pack key={openedAt} kind={kind} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
+            <Pack key={openedAt} kind={kind === 'local' ? 'local' : 'normal'} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
           </div>
         ) : null}
         {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} breakout={open.breakout} stamp={stamp(open)} onClose={() => setOpen(null)} /> : null}
@@ -492,6 +493,11 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const next = state.nextRefill ? state.nextRefill - now : null
   const here = whereAmI(state)
   const ready = localReady(state, now)
+  // A pack bought in the shop opens straight away
+  const startRef = useRef(start)
+  startRef.current = start
+  useEffect(() => { if (buyRequest) void startRef.current('bought') }, [buyRequest])
+
   // Waiting packs fan out above the button. The next to open (stackEls[packs - 1], where the opening flies from) is
   // always the front one in the middle; the others take the sides, and used-up slots fade out at the back.
   const SPOTS = [{ x: 0, r: 0 }, { x: -58, r: -11 }, { x: 58, r: 11 }]
@@ -513,11 +519,19 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               </div>
             ))}
           </div>
-          <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="a-open press btn-shine">
-            {busy === 'normal' ? 'Opening…' : state.packs ? 'Open a pack' : 'No packs yet'}
-          </button>
+          {/* Out of free packs on the real game: buy one with Stamps (it opens straight away) */}
+          {!state.packs && live && live.stamps != null && live.stamps >= PACK_PRICE ? (
+            <button disabled={!!busy} onClick={() => start('bought')} className="a-open press btn-shine">
+              {busy === 'bought' ? 'Opening…' : `Buy a pack · ${PACK_PRICE} Stamps`}
+            </button>
+          ) : (
+            <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="a-open press btn-shine">
+              {busy === 'normal' ? 'Opening…' : state.packs ? 'Open a pack' : 'No packs yet'}
+            </button>
+          )}
           <p className="a-sub">
             {state.packs} of {MAX_PACKS} ready{next != null ? <> · next pack in <span className="tabular-nums">{countdown(next)}</span></> : null}
+            {live && state.packs > 0 && live.stamps != null && live.stamps >= PACK_PRICE ? <> · <button onClick={() => start('bought')} disabled={!!busy} className="underline">buy one ({PACK_PRICE} Stamps)</button></> : null}
             {!live ? <> · <button onClick={onAddPack} className="underline">demo: add one</button></>
               : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }} className="underline">testing: refill</button></> : null}
           </p>

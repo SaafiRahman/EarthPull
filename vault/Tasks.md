@@ -7,7 +7,7 @@ Back to [[00 Home]]. Source: [[Roadmap]]. Track tasks here as they start and fin
   - [x] Research domain availability; results and recommendation in [[Decisions#Phase 0 research (2026-11-23)]] (2026-11-23)
   - [ ] Check and claim `pulltheplanet` on X, TikTok and Reddit (couldn't be checked automatically)
 - [x] Buy pulltheplanet.com: Cloudflare Registrar, $11.17/yr, auto-renew on, expires 2027-11-23 (2026-11-23)
-  - [ ] Confirm registrant contact is verified: Cloudflare → Domain Registration → Manage Domains → pulltheplanet.com shows no warning (developer got no email and saw no warning on the zone overview, 2026-11-24; the registration page is the one to check)
+  - [x] (done 2026-12-03: Active, no warning) Confirm registrant contact is verified: Cloudflare → Domain Registration → Manage Domains → pulltheplanet.com shows no warning (developer got no email and saw no warning on the zone overview, 2026-11-24; the registration page is the one to check)
   - [ ] Turn on two-factor login on the Cloudflare account
 - [x] Do a final competitor search on Product Hunt, itch.io, r/WebGames and r/incremental_games for "places gacha" or "city card pack" games. Done 2026-11-23; found CityDeck, a close match. See [[Decisions#Competitor search]].
 - ~~Paper prototype: print 30 fake cards and have 5 friends open "packs".~~ **Dropped 2026-11-23**; the Phase 3 private beta is the first real test. The materials already made stay in `prototype/out/` (card PDF) and can be reused.
@@ -181,6 +181,9 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
   - [ ] (in progress 2026-12-03) Live hometown from location, not a typed town (developer): `setHometown` takes `lat`/`lon` and uses `nearestTown`; `HometownLocate` in `Hometown.tsx`. Deployed 2026-12-03 to staging and prod (function) and prod hosting. Not yet tried with a fresh account (the developer's account had already opened its packs)
   - [x] (done 2026-12-03, developer confirmed the stacks show on pulltheplanet.com) Live site showed no card stacks on the map (developer). Cause: the release build shipped without MapLibre's worker ("Worker failed to load"; it finds the worker with a run-time `new URL`, which Vite's build doesn't copy), so the stacks' source never loaded while the globe drew. Every map check ran on the dev server. Fix: `setWorkerUrl` with the `?url` import in `main.tsx`; new `scripts/check-release-map.mjs` checks the release build (0 stacks before, 10 after). Header no longer says "Staging" on prod. Deployed to prod hosting 2026-12-03 (worker served as JavaScript); developer to reload and confirm the stacks show
   - [x] (done 2026-12-03) Developer signed in on the live site, opened packs, cards on the map
+  - [x] (done 2026-12-03) Budget alert on prod: $5 a month, alerts at 50%, 90% and 100% (email only; no spend cap)
+  - [ ] Developer: two-factor login on Cloudflare (it now holds the domain, DNS and every card file). Developer, 2026-12-03: not now, later
+  - [x] (done 2026-12-03) Registrant email: the domain page shows Active with no verification warning (the 15-day deadline would have been about 2026-12-08)
   - [ ] Before the public launch: turn on Daily scheduled backups for prod Firestore (left off for the quiet launch, 2026-11-29: billed separately, prod nearly empty)
 
 **Gate to Phase 2 (updated 2026-11-28): met 2026-11-28.** The pipeline runs end to end for any country with one command, it has been run for all of North America (the launch pool), and a random sample of 100 cards looks right. ("From a clean machine" dropped 2026-11-28 in favour of a card pool backup; see [[Decisions]].)
@@ -203,3 +206,15 @@ Proposal in [[Economy and Trading]]; open questions in [[Decisions#Open]].
 - [ ] Rocky Mountains Mythic now belongs to the US card pool (its point is in Idaho): check Mythics when the US runs
 - [x] (done 2026-11-26) Mount Uniacke (Nova Scotia): the town and the mountain share one Wikidata item; the duplicate rule kept only the mountain. Check which is right (found 2026-11-25)
 - [x] (done 2026-11-26) Caribbean Netherlands (Bonaire, Sint Eustatius, Saba) has only 8 cards (towns) and no landmarks: its items are located in the islands, not in "Caribbean Netherlands" (found 2026-11-25)
+
+## Stamps and the market (started 2026-12-03, developer)
+See [[Economy and Trading]] and [[Decisions]] 2026-12-03.
+- [x] (done 2026-12-03) Server: Stamps balance (start 100, +20 per opened pack), buy a pack for 100, listings (list, cancel, buy, 5% fee, 10-pack minimum), reports; `market.ts`, functions in `index.ts`, rules and `firestore.indexes.json`. 31/31 tests after usernames were dropped (new `market.test.ts`: 20 simultaneous buyers, exactly one wins, Stamps conserved). Tests now run one file at a time (they share the emulator)
+- [x] (done 2026-12-03) Web: Stamps in the HUD (tally line and a round Market button), buy-a-pack button, market panel (`Market.tsx`: for sale with search and rarity filters, your listings, report), Sell box in the card view (price, fee, cheapest and last sales), data in `marketData.ts`. Real game only; the demo has no market
+
+- [x] (2026-12-03) Usernames removed, listings anonymous (developer); staging redeployed, `setUsername` deleted there
+- [x] (2026-12-03) Pack shop, the Market's first tab: normal pack 100, extra local pack 150, and 3 featured packs a day at 100 from a rotation of 6 (United States, the Caribbean, Canada, Central America, Mexico, the Arctic; moves one step at midnight UTC, so each is on sale 3 days in 6) (on top of the free daily one). Bought packs open with the usual opening. Server `PRICES`/`AREAS` in `packs.ts`, web copy in `shop.ts`; 35/35 tests; on staging
+- [x] (2026-12-03) Clearer location errors: blocked vs timed out vs "your Mac/device didn't share a location" (a tester's Mac with location allowed for the site still failed), and 30 s before giving up
+- [ ] Pack photos for the Caribbean and Arctic packs (they borrow the Golden Gate and Rocky Mountains photos)
+- [ ] (in progress 2026-12-03) Deployed to staging (functions, rules, indexes). Developer tries it with two accounts on `npm run dev:staging` (http://localhost:5174); then prod
+

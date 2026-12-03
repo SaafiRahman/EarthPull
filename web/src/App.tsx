@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview } from './CardPreview'
@@ -16,6 +16,9 @@ import { PackScreen } from './PackScreen'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
+import { Market } from './Market'
+import type { PackSpec } from './shop'
+import { MarketContext, fmtStamps, type MarketCtx } from './marketData'
 
 
 export default function App() {
@@ -30,6 +33,16 @@ export default function App() {
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
   const closeColl = useCallback(() => setCollOpen(false), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
+  const [marketOpen, setMarketOpen] = useState(false)
+  // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
+  const buySpec = useRef<PackSpec>({ type: 'normal' })
+  const [buyRequest, setBuyRequest] = useState(0)
+  const buy = useCallback((spec: PackSpec) => { buySpec.current = spec; setMarketOpen(false); setBuyRequest((n) => n + 1) }, [])
+  const closeMarket = useCallback(() => setMarketOpen(false), [])
+  // The market and Stamps are real-game only (the demo has no other players)
+  const market = useMemo<MarketCtx | null>(() => LIVE && remote.user && remote.stamps != null
+    ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market } : null,
+  [remote.user, remote.stamps, remote.opened, remote.market])
 
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
   useEffect(() => { if (!LIVE) saveState(demo) }, [demo])
@@ -44,9 +57,14 @@ export default function App() {
     const seen = new Set<string>()
     return ownedCards(pool, current).filter((o) => (seen.has(o.card.id) ? false : (seen.add(o.card.id), true)))
   }, [pool, current])
-  const onOpen = useCallback(async (kind: 'normal' | 'local') => {
-    if (LIVE) return remote.open(kind)
+  const onOpen = useCallback(async (kind: 'normal' | 'local' | 'bought') => {
+    if (LIVE) {
+      const spec = kind === 'bought' ? buySpec.current : undefined
+      buySpec.current = { type: 'normal' } // the pack screen's own "buy one" is a normal pack
+      return remote.open(kind, spec)
+    }
     if (!pool) return []
+    if (kind === 'bought') return []
     const { pulls, state: next } = openPack(pool, refill(demo), Math.random, kind)
     setState(next)
     return pulls
@@ -61,6 +79,12 @@ export default function App() {
   if (error) return <p className="p-8 text-center text-muted">{error}</p>
   if (!pool) return <p className="p-8 text-center text-muted">Loading 86,000 places…</p>
   if (location.hash === '#cards') return <CardPreview pool={pool} />
+  // Dev only: the pack shop with a pretend balance, to look at without signing in (2026-12-03)
+  if (import.meta.env.DEV && location.hash === '#shop') return (
+    <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: remote.market }}>
+      <div className="dir-a atlas-root"><Market pool={pool} onClose={() => {}} onBuy={() => {}} /></div>
+    </MarketContext.Provider>
+  )
   if (LIVE && remote.user === undefined) return <p className="p-8 text-center text-muted">Checking sign-in…</p>
   if (LIVE && !remote.user) return <SignIn onSignIn={remote.signIn} />
   const state = LIVE ? remote.state : demo
@@ -73,6 +97,7 @@ export default function App() {
   const showHome = LIVE ? state.opened === 0 && !state.hometown && !skippedHome(skipKey) : askHome
 
   return (
+    <MarketContext.Provider value={market}>
     <div className="dir-a atlas-root">
       <WorldMap owned={owned} hidden={packOpen && fx !== 'full'} onOpenCard={setMapCard} />
       <div className="a-frame" />
@@ -88,8 +113,17 @@ export default function App() {
             <ul className="a-tiers">
               {TIERS.map((t) => <li key={t} style={{ '--c': TIER_HEX[t] } as CSSProperties}><i />{t}<b>{counts[t]}</b></li>)}
             </ul>
+            {market ? <button onClick={() => setMarketOpen(true)} className="a-stamps press" title="Open the market">
+              <b className="tabular-nums">{fmtStamps(market.stamps)}</b><span>Market</span>
+            </button> : null}
           </div>
           <div className="a-tools">
+            {market ? <button onClick={() => setMarketOpen(true)} className="a-round press" aria-label={`Market (${fmtStamps(market.stamps)})`} title="Market">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M4 10h16l-1.5-5h-13zM5 10v9h14v-9M9 19v-5h6v5" />
+              </svg>
+              <span className="a-round-tag tabular-nums">{market.stamps.toLocaleString('en-US')}</span>
+            </button> : null}
             <EffectsButton />
             <MuteButton />
             {LIVE ? <button onClick={() => void remote.signOut()} className="a-round press" title={`Sign out (${remote.user?.email ?? ''})`} aria-label="Sign out">
@@ -99,7 +133,7 @@ export default function App() {
         </>
       ) : null}
       <main className={`atlas-stage ${packOpen ? 'is-open' : ''}`}>
-        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined } : undefined}
+        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined, stamps: remote.stamps } : undefined} buyRequest={buyRequest}
           onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
           onChangeHere={() => setAskHere(true)}
           onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
@@ -107,7 +141,7 @@ export default function App() {
       </main>
       {collOpen ? <Album pool={pool} state={state} onClose={closeColl} /> : null}
       {mapCard ? (
-        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} breakout={mapCard.breakout} stamp={stampOf(mapCard, state)} copies={mapCard.copies} onClose={() => setMapCard(null)} />
+        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} breakout={mapCard.breakout} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)} />
       ) : null}
       {showHome && LIVE ? (
         <HometownLocate onLocate={remote.setHometown} onSkip={() => { skipHome(skipKey); setAskHome((v) => !v) }} />
@@ -123,7 +157,9 @@ export default function App() {
           onPick={(h) => { setState((s) => ({ ...s, here: h })); setAskHere(false) }}
           onSkip={() => setAskHere(false)} />
       ) : null}
+      {marketOpen && market ? <Market pool={pool} onClose={closeMarket} onBuy={buy} /> : null}
     </div>
+    </MarketContext.Provider>
   )
 }
 

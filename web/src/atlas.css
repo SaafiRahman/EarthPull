@@ -31,6 +31,11 @@
 .a-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--gold-d), var(--gold-l)); }
 .a-tiers { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; font-size: 11px; color: #cdb7a8; }
 .a-tiers li { display: flex; align-items: center; gap: 4px; }
+/* Stamps and the market (2026-12-03): the balance under the tally opens the market (phones use the round button) */
+.a-stamps { display: flex; align-items: baseline; justify-content: space-between; width: 100%; margin-top: 10px; padding: 7px 10px;
+  border-radius: 10px; border: 1px solid rgba(226,184,90,.35); background: rgba(0,0,0,.25); color: #d9c4b4; font-size: 12px; }
+.a-stamps b { font: 800 16px/1 var(--m-head); color: var(--gold-l); }
+.a-stamps:hover { border-color: var(--gold-l); color: var(--gold-l); }
 .a-tiers i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 .a-tiers b { color: #fff3dc; font-weight: 700; }
 .a-tools { position: fixed; z-index: 3; top: 30px; right: 30px; display: flex; flex-direction: column; gap: 10px; }

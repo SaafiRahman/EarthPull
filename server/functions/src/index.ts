@@ -3,7 +3,8 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { LocalUsed, NoPacks, NoTownNearby, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
+import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, reportListing as report } from './market.js'
+import { BadPack, LocalUsed, NoPacks, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
 
 initializeApp()
@@ -78,4 +79,63 @@ export const setHometown = onCall(OPTS, async (req) => {
   if (!town) throw new HttpsError('failed-precondition', 'There are no towns near you in the game yet.')
   await db.doc(`users/${uid}`).set({ hometownCard: town.id }, { merge: true })
   return { town: town.id }
+})
+
+// ---- Stamps and the market (Decisions 2026-12-03) ----
+
+const signedIn = (uid: string | undefined): string => {
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  return uid
+}
+/** The market's refusals reach the player as they are; anything else is a real error. */
+async function market<T>(run: () => Promise<T>): Promise<T> {
+  try { return await run() } catch (e) {
+    if (e instanceof MarketError) throw new HttpsError(e.code, e.message)
+    throw e
+  }
+}
+
+/** Buy a pack from the shop with Stamps; it opens straight away. `type`: normal | area | country | local; `id`: the
+ *  area or country; a local pack also sends `lat`, `lon` like openLocalPack. Returns { pulls } (and { town } for local). */
+export const buyPack = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  const type = String(req.data?.type ?? 'normal'), id = String(req.data?.id ?? '')
+  try {
+    if (type === 'local') {
+      const lat = Number(req.data?.lat), lon = Number(req.data?.lon)
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        throw new HttpsError('invalid-argument', 'Local packs need your location.')
+      }
+      return await openLocal(db, loadPool(), uid, { lat, lon }, { bought: true })
+    }
+    if (type !== 'normal' && type !== 'area' && type !== 'country') throw new BadPack()
+    return { pulls: await open(db, loadPool(), uid, { bought: true, ...(type === 'normal' ? {} : { spec: { type, id } }) }) }
+  } catch (e) {
+    if (e instanceof NotEnoughStamps) throw new HttpsError('failed-precondition', `That pack costs ${e.price} Stamps; you have ${e.stamps}.`)
+    if (e instanceof BadPack) throw new HttpsError('invalid-argument', 'That pack is not for sale.')
+    if (e instanceof NoTownNearby) throw new HttpsError('failed-precondition', 'No places near you yet.')
+    throw e
+  }
+})
+
+export const listCard = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return { listing: await market(() => list(db, uid, String(req.data?.pullId ?? ''), Number(req.data?.price))) }
+})
+
+export const cancelListing = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  await market(() => cancel(db, uid, String(req.data?.listingId ?? '')))
+  return { ok: true }
+})
+
+export const buyListing = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return market(() => buy(db, uid, String(req.data?.listingId ?? '')))
+})
+
+export const reportListing = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  await market(() => report(db, uid, String(req.data?.listingId ?? ''), String(req.data?.reason ?? '')))
+  return { ok: true }
 })

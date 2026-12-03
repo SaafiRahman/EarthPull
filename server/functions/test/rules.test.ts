@@ -20,6 +20,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'pack_state/alice'), { packs: 3 })
     await setDoc(doc(db, 'pulls/p1'), { uid: 'alice', cardId: 'wd:Q9202', serial: 1 })
     await setDoc(doc(db, 'mintCounts/wd:Q9202'), { minted: 1, cap: 1 })
+    await setDoc(doc(db, 'listings/l1'), { status: 'open', sellerUid: 'alice', price: 50 })
+    await setDoc(doc(db, 'reports/l1_bob'), { reporterUid: 'bob' })
   })
 })
 after(async () => { await env.cleanup() })
@@ -43,5 +45,15 @@ describe('security rules', () => {
   })
   it('serial counts are public', async () => {
     await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'mintCounts/wd:Q9202')))
+  })
+  it('signed-in players browse listings; nobody else, and nobody writes them', async () => {
+    await assertSucceeds(getDoc(doc(env.authenticatedContext('bob').firestore(), 'listings/l1')))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'listings/l1')))
+    await assertFails(setDoc(doc(env.authenticatedContext('alice').firestore(), 'listings/l1'), { price: 1 }))
+  })
+  it('Stamps and reports are server-only', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertFails(setDoc(doc(db, 'pack_state/alice'), { stamps: 1000000 }))
+    await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'reports/l1_bob')))
   })
 })

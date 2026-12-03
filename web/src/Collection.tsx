@@ -5,7 +5,10 @@ import type { GameState } from './game'
 export interface OwnedCard {
   key: string; card: IndexCard; serial: number | null; copies: number; at: number
   hometown: boolean; foil: boolean; breakout: boolean; local?: string
+  /** The real game: every copy in this entry, lowest serial first, for selling one (market, 2026-12-03) */
+  each: Copy[]
 }
+export interface Copy { pullId: string; serial: number | null; listing?: string }
 
 /** One entry per card and variant (plain, foil, Breakout, Local-stamped): the lowest serial owned, copies, latest pull time. */
 export function ownedCards(pool: Pool, state: GameState): OwnedCard[] {
@@ -15,12 +18,15 @@ export function ownedCards(pool: Pool, state: GameState): OwnedCard[] {
     if (!card) continue
     const key = `${o.id}|${o.foil ? 'foil' : ''}|${o.breakout ? 'bo' : ''}|${o.local ?? ''}|${o.hometown ? 'home' : ''}`
     const cur = m.get(key)
-    if (!cur) m.set(key, { key, card, serial: o.serial, copies: 1, at: o.at, hometown: !!o.hometown, foil: !!o.foil, breakout: !!o.breakout, local: o.local })
+    const copy = o.pullId ? [{ pullId: o.pullId, serial: o.serial, listing: o.listing }] : []
+    if (!cur) m.set(key, { key, card, serial: o.serial, copies: 1, at: o.at, hometown: !!o.hometown, foil: !!o.foil, breakout: !!o.breakout, local: o.local, each: copy })
     else {
+      cur.each.push(...copy)
       cur.copies += 1
       cur.at = Math.max(cur.at, o.at)
       if (o.serial != null && (cur.serial == null || o.serial < cur.serial)) cur.serial = o.serial
     }
   }
+  for (const o of m.values()) o.each.sort((a, b) => (a.serial ?? Infinity) - (b.serial ?? Infinity))
   return [...m.values()]
 }

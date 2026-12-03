@@ -12,6 +12,7 @@ import { collection, doc, getFirestore, onSnapshot, query, where, type Timestamp
 import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
 import type { Pool, Tier } from './data'
+import type { PackSpec } from './shop'
 import { MAX_PACKS, refill, type GameState, type Hometown, type Owned, type Pulled } from './game'
 
 export const LIVE = import.meta.env.VITE_BACKEND === 'firebase'
@@ -19,7 +20,7 @@ export const LIVE = import.meta.env.VITE_BACKEND === 'firebase'
 export const TESTING = LIVE && import.meta.env.VITE_FIREBASE_PROJECT_ID === 'pull-the-planet-staging'
 
 let app: FirebaseApp | null = null
-function firebase(): FirebaseApp {
+export function firebase(): FirebaseApp {
   app ??= initializeApp({
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
     authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -30,8 +31,13 @@ function firebase(): FirebaseApp {
 }
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; breakout?: boolean; hometown?: boolean; localTown?: string }
-interface PullDoc extends ServerPull { at?: Timestamp }
-interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string }
+interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string }
+interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number }
+
+// Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
+export const STARTING_STAMPS = 100
+export const PACK_PRICE = 100
+export const STAMPS_PER_PACK = 20
 
 const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
   const c = id ? pool.byId.get(id) : undefined
@@ -55,14 +61,26 @@ function message(e: unknown): string {
   return 'Something went wrong opening the pack. Try again in a moment.'
 }
 
+const MAC = /Mac/.test(navigator.platform || navigator.userAgent)
+/** Why the browser gave no position, in words the player can act on. A site can have permission and still get nothing
+ *  when the computer itself keeps location from the browser (a friend's Mac, 2026-12-03: "Could not get your location"
+ *  with location allowed for the site). */
+function locationError(e: GeolocationPositionError): string {
+  if (e.code === e.PERMISSION_DENIED) return 'Location is blocked for this site. Allow it from the icon at the left of the address bar, then try again.'
+  if (e.code === e.TIMEOUT) return 'Finding your location took too long. Try again.'
+  return MAC
+    ? "Your Mac didn't share a location with the browser. Turn it on in System Settings > Privacy & Security > Location Services (for your browser too), restart the browser, and try again."
+    : "Your device didn't share a location with the browser. Check that location is on in your system settings (on Windows: Settings > Privacy & security > Location) and that Wi-Fi is on, then try again."
+}
+
 /** The browser's position, rounded to about 1 km (only the nearest town is kept, on the server). */
 function position(): Promise<{ lat: number; lon: number }> {
   return new Promise((res, rej) => {
     if (!navigator.geolocation) { rej(new Error('This browser has no location.')); return }
     navigator.geolocation.getCurrentPosition(
       (p) => res({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 }),
-      (e) => rej(new Error(e.code === e.PERMISSION_DENIED ? 'Location is off, so there is no local pack.' : 'Could not get your location. Try again.')),
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 },
+      (e) => rej(new Error(locationError(e))),
+      { enableHighAccuracy: false, timeout: 30000, maximumAge: 10 * 60 * 1000 },
     )
   })
 }
@@ -75,9 +93,38 @@ export interface Remote {
   location: LocationAccess
   signIn: () => Promise<void>
   signOut: () => Promise<void>
-  open: (kind: 'normal' | 'local') => Promise<Pulled[]>
+  open: (kind: 'normal' | 'local' | 'bought', spec?: PackSpec) => Promise<Pulled[]> // spec: which pack a bought one is
+  stamps: number | null // null until the first read arrives
+  opened: number // packs opened, ever (selling needs MIN_PACKS_TO_SELL)
+  market: MarketCalls
   setHometown: () => Promise<string> // from the player's location; resolves with the town's name
   resetForTesting: (which: 'normal' | 'local') => Promise<void>
+}
+
+/** The market's server calls (functions/src/market.ts). Each throws an Error with a sentence for the player. */
+export interface MarketCalls {
+  list: (pullId: string, price: number) => Promise<void>
+  cancel: (listingId: string) => Promise<void>
+  buy: (listingId: string) => Promise<void>
+  report: (listingId: string, reason: 'price' | 'other') => Promise<void>
+}
+
+async function call<T = unknown>(name: string, data: object): Promise<T> {
+  try {
+    return (await httpsCallable<object, T>(getFunctions(firebase(), 'us-central1'), name)(data)).data
+  } catch (e) {
+    const code = (e as FunctionsError).code ?? ''
+    // The server's refusals are already sentences for the player
+    if (/invalid-argument|failed-precondition|not-found|already-exists|resource-exhausted|permission-denied/.test(code)) throw new Error((e as Error).message)
+    if (code === 'functions/unauthenticated') throw new Error('Sign in again first.')
+    throw new Error('Something went wrong. Try again in a moment.')
+  }
+}
+const MARKET: MarketCalls = {
+  list: async (pullId, price) => { await call('listCard', { pullId, price }) },
+  cancel: async (listingId) => { await call('cancelListing', { listingId }) },
+  buy: async (listingId) => { await call('buyListing', { listingId }) },
+  report: async (listingId, reason) => { await call('reportListing', { listingId, reason }) },
 }
 
 export function useRemote(pool: Pool | null): Remote {
@@ -97,7 +144,8 @@ export function useRemote(pool: Pool | null): Remote {
     const offs = [
       onSnapshot(doc(db, 'pack_state', user.uid), (s) => setPack((s.data() as PackDoc | undefined) ?? {})),
       onSnapshot(doc(db, 'users', user.uid), (s) => setHome(s.data()?.hometownCard as string | undefined)),
-      onSnapshot(query(collection(db, 'pulls'), where('uid', '==', user.uid)), (s) => setPulls(s.docs.map((d) => d.data() as PullDoc))),
+      // Cards you buy arrive here and cards you sell leave (a sale moves the pull's uid)
+      onSnapshot(query(collection(db, 'pulls'), where('uid', '==', user.uid)), (s) => setPulls(s.docs.map((d) => ({ ...(d.data() as PullDoc), id: d.id })))),
     ]
     return () => offs.forEach((f) => f())
   }, [user])
@@ -119,6 +167,7 @@ export function useRemote(pool: Pool | null): Remote {
     const owned: Owned[] = pulls.map((p) => ({
       id: p.cardId, serial: p.serial, at: p.at?.toMillis() ?? Date.now(),
       hometown: p.hometown || undefined, foil: p.foil || undefined, breakout: p.breakout || undefined, local: townOf(pool, p.localTown)?.label,
+      pullId: p.id, listing: p.listing,
     })).sort((a, b) => a.at - b.at)
     // A brand-new player has no pack_state yet: the server starts them with a full stock
     const s: GameState = {
@@ -132,10 +181,12 @@ export function useRemote(pool: Pool | null): Remote {
   }, [pool, pack, pulls, home, location, lastTown])
 
   return {
-    user, state, location,
+    user, state, location, market: MARKET,
+    stamps: pack ? pack.stamps ?? STARTING_STAMPS : null,
+    opened: pack?.opened ?? 0,
     signIn: async () => { await signInWithPopup(getAuth(firebase()), new GoogleAuthProvider()) },
     signOut: () => signOut(getAuth(firebase())),
-    open: async (kind) => {
+    open: async (kind, spec = { type: 'normal' }) => {
       if (!pool) return []
       const fns = getFunctions(firebase(), 'us-central1')
       try {
@@ -143,6 +194,12 @@ export function useRemote(pool: Pool | null): Remote {
           const at = await position()
           const res = await httpsCallable<object, { town: string; pulls: ServerPull[] }>(fns, 'openLocalPack')({ ...at, offsetMin: -new Date().getTimezoneOffset() })
           setLastTown(res.data.town)
+          return res.data.pulls.map((p) => toPulled(pool, p)).filter((p): p is Pulled => !!p)
+        }
+        if (kind === 'bought') {
+          const at = spec.type === 'local' ? await position() : {}
+          const res = await httpsCallable<object, { town?: string; pulls: ServerPull[] }>(fns, 'buyPack')({ ...spec, ...at })
+          if (res.data.town) setLastTown(res.data.town)
           return res.data.pulls.map((p) => toPulled(pool, p)).filter((p): p is Pulled => !!p)
         }
         const res = await httpsCallable<object, { pulls: ServerPull[] }>(fns, 'openPack')({})

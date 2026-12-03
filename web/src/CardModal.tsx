@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CardFace, type Stamp } from './Card'
 import { TIERS, countryName, loadDetail, type CardDetail, type IndexCard, type Pool } from './data'
+import type { Copy } from './Collection'
+import { SellBox } from './Market'
 
 const FACTS: [string, string, (v: number) => string][] = [
   ['population', 'Population', (v) => Math.round(v).toLocaleString('en-US')],
@@ -25,9 +27,12 @@ function useWide() {
   return wide
 }
 
-type Props = { pool: Pool; card: IndexCard; serial: number | null; foil?: boolean; breakout?: boolean; stamp?: Stamp; copies?: number; onClose: () => void }
+type Props = {
+  pool: Pool; card: IndexCard; serial: number | null; foil?: boolean; breakout?: boolean; stamp?: Stamp; copies?: number; onClose: () => void
+  /** The real game: the player's copies of this card, so they can sell one (market, 2026-12-03) */ each?: Copy[]
+}
 
-export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, onClose }: Props) {
+export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, onClose, each }: Props) {
   const [detail, setDetail] = useState<CardDetail | undefined>()
   useEffect(() => {
     let live = true
@@ -37,7 +42,10 @@ export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, o
     return () => { live = false; window.removeEventListener('keydown', esc) }
   }, [pool, card.id, onClose])
   const wide = useWide()
-  const info = <Info pool={pool} card={card} foil={foil} breakout={breakout} stamp={stamp} copies={copies} detail={detail} big={wide} />
+  const info = <>
+    <Info pool={pool} card={card} foil={foil} breakout={breakout} stamp={stamp} copies={copies} detail={detail} big={wide} />
+    {each?.length ? <SellBox cardId={card.id} copies={each} /> : null}
+  </>
 
   if (wide) {
     return (

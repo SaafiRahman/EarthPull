@@ -26,7 +26,7 @@ Back to [[00 Home]]. Ideas from the developer, 2026-12-02; **not scheduled**, fo
 **Region packs.** Same odds as a normal pack, but every card comes from the chosen continent, country or region. A smaller area could cost more. This needs the pool past North America first ([[Bulk Data Plan]]).
 
 **Market.**
-- Fixed-price listings first; auctions maybe later.
+- Fixed-price listings first; auctions maybe later. **Built 2026-12-03:** Stamps, 20 per pack, 100 a bought pack, 5% fee, selling after 10 packs, anonymous listings (see [[Decisions]]).
 - A listed card is locked (in escrow) until it sells or the listing is cancelled.
 - A purchase is one server transaction: the buyer pays, the seller gets the price minus the fee, and the card changes owner. It's the same "only one person can win" problem as minting (see [[Architecture#Minting a numbered copy]]), so one listing can sell only once.
 - Price history per card and variant (last sales, lowest listing) makes prices readable.

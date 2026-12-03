@@ -360,7 +360,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
         <button className="a-round a-close press" aria-label="Close" onClick={close}><Icon i="close" /></button>
       </section>
       {open ? (
-        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} breakout={open.breakout} stamp={stampOf(open, state)} copies={open.copies} onClose={() => setOpen(null)} />
+        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} breakout={open.breakout} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)} />
       ) : null}
     </div>
   )
