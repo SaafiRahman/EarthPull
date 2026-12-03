@@ -1,5 +1,5 @@
 // Runs against the Firestore emulator (npm test starts it). The headline tests: many players pulling the same card at
-// the same moment never get the same serial, a Mythic is only ever owned once, and the local pack is once a day.
+// the same moment never get the same serial, Mythics are numbered like every other tier, and the local pack is once a day.
 import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
@@ -28,9 +28,9 @@ describe('minting', () => {
     assert.equal((await db.doc('mintCounts/test:rare').get()).data()?.minted, 100)
   })
 
-  it('a Mythic (1 of 1) can only be claimed once, even by 200 players at once', async () => {
+  it('a Mythic is not limited: 200 simultaneous claims give serials 1-200 exactly once', async () => {
     const results = await Promise.all(Array.from({ length: 200 }, () => mint(db, card('test:mythic', 'Mythic'))))
-    assert.deepEqual(results.filter((s) => s != null), [1])
+    assert.deepEqual([...results].sort((a, b) => a! - b!), Array.from({ length: 200 }, (_, i) => i + 1))
   })
 
   it('foils are numbered as their own run', async () => {
@@ -42,9 +42,10 @@ describe('minting', () => {
     assert.equal((await db.doc('mintCounts/test:epic~foil').get()).data()?.minted, 2)
   })
 
-  it('Commons are never numbered and Mythics never foil', async () => {
+  it('Commons are never numbered; Mythics can be foil, in their own run', async () => {
     await assert.rejects(mint(db, card('test:common', 'Common')))
-    await assert.rejects(mint(db, card('test:mythic', 'Mythic'), { foil: true }))
+    const m = card('test:mythic', 'Mythic')
+    assert.deepEqual([await mint(db, m), await mint(db, m, { foil: true }), await mint(db, m, { foil: true })], [1, 1, 2])
   })
 })
 
@@ -57,7 +58,6 @@ describe('opening packs', () => {
     assert.equal(all.length, 500 * 5)
     for (const p of all) {
       assert.equal(p.serial == null, p.tier === 'Common', `${p.tier} ${p.cardId} serial ${p.serial}`)
-      assert.ok(!(p.foil && p.tier === 'Mythic'), 'a foil Mythic')
       assert.ok(!(p.breakout && (p.tier === 'Common' || p.tier === 'Rare')), `a ${p.tier} Breakout`)
     }
     const numbered = all.filter((p) => p.serial != null)
@@ -69,22 +69,25 @@ describe('opening packs', () => {
       assert.equal((await db.doc(`mintCounts/${key}`).get()).data()?.minted, serials.length, `counter for ${key}`)
       assert.deepEqual([...serials].sort((a, b) => a - b), serials.map((_, i) => i + 1), `${key} has a gap or repeat`)
     }
-    const mythics = all.filter((p) => p.tier === 'Mythic').map((p) => p.cardId)
-    assert.equal(new Set(mythics).size, mythics.length, 'a Mythic was pulled twice')
-    // About 1 in 20 non-Mythic cards is foil
-    const rate = all.filter((p) => p.foil).length / all.filter((p) => p.tier !== 'Mythic').length
+    // About 1 in 20 cards is foil
+    const rate = all.filter((p) => p.foil).length / all.length
     assert.ok(rate > 0.035 && rate < 0.065, `foil rate ${(rate * 100).toFixed(1)}%`)
     assert.equal((await db.collection('pulls').count().get()).data().count, 2500)
   })
 
-  it('a claimed Mythic re-rolls its slot: the next player gets a full pack without it', async () => {
+  it('a Mythic someone owns can still drop for the next player, with the next number', async () => {
     const tiny = makePool([...['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => card(id, 'Common')), card('m1', 'Mythic')])
-    // Every tier roll comes out Mythic (0), card picks vary: the first pack gets the only Mythic, the second can't.
+    // Every tier roll comes out Mythic (0), card picks vary: both packs start with the one Mythic.
     const mythicRolls = () => { let i = 0; return () => (i++ % 3 === 0 ? 0 : (i * 0.37) % 1) }
     const first = await openPack(db, tiny, 'a', { rand: mythicRolls() })
     const second = await openPack(db, tiny, 'b', { rand: mythicRolls() })
-    assert.equal(first.filter((p) => p.cardId === 'm1').length, 1)
-    assert.equal(second.filter((p) => p.cardId === 'm1').length, 0)
+    const m = [...first, ...second].filter((p) => p.cardId === 'm1')
+    assert.equal(m.length, 2)
+    // Numbered in pull order within each run (plain and foil count separately)
+    for (const foil of [false, true]) {
+      const run = m.filter((p) => p.foil === foil).map((p) => p.serial)
+      assert.deepEqual(run, run.map((_, i) => i + 1))
+    }
     assert.equal(second.length, 5)
   })
 

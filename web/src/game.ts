@@ -86,8 +86,8 @@ function hash01(id: string): number {
 }
 
 // Simulated copies other players pulled before you, so numbers look like a shared world.
-const OTHERS: Record<Tier, number> = { Common: 0, Rare: 6000, Epic: 900, Legendary: 120, Mythic: 0 }
-const OTHERS_FOIL: Record<Tier, number> = { Common: 0, Rare: 300, Epic: 45, Legendary: 6, Mythic: 0 }
+const OTHERS: Record<Tier, number> = { Common: 0, Rare: 6000, Epic: 900, Legendary: 120, Mythic: 8 }
+const OTHERS_FOIL: Record<Tier, number> = { Common: 0, Rare: 300, Epic: 45, Legendary: 6, Mythic: 1 }
 function alreadyClaimed(card: IndexCard, foil = false): number {
   const f = hash01(foil ? `${card.id}~foil` : card.id)
   return Math.floor(f * (foil ? OTHERS_FOIL : OTHERS)[card.tier])
@@ -141,14 +141,14 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
 
   const claim = (card: IndexCard, hometown = false): boolean => {
     if (taken.has(card.id)) return false
-    let foil = card.tier !== 'Mythic' && rand() < FOIL_ODDS
+    let foil = rand() < FOIL_ODDS
     let serial: number | null = null
     let cap: number | null = null
     if (CAPS[card.tier] != null) {
-      // Capped card (only Mythics now): if the rolled run is all claimed, try the other.
+      // Capped card (none since 2026-12-02): if the rolled run is all claimed, try the other.
       const left = (f: boolean) => (mints[f ? `${card.id}~foil` : card.id] ?? alreadyClaimed(card, f)) < ((f ? FOIL_CAPS : CAPS)[card.tier] ?? 0)
       if (!left(foil)) {
-        if (card.tier === 'Mythic' || !left(!foil)) return false // minted out: this card can't drop any more
+        if (!left(!foil)) return false // minted out: this card can't drop any more
         foil = !foil
       }
       const key = foil ? `${card.id}~foil` : card.id

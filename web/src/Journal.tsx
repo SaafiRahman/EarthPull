@@ -3,7 +3,7 @@
 // chart, Legendary gold codex, Mythic black holographic page. Foil adds a holographic layer to the page (the photo stays
 // clean); Breakout (Epic and up) lifts the whole photo out of the card. Styles in journal.css; mock-ups in web/mock/.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { RaritySymbol, StampSticker, factValue, kindLabel, serialText, type Stamp } from './Card'
+import { RaritySymbol, StampSticker, factValue, fmtInt, kindLabel, serialText, type Stamp } from './Card'
 import { LogoMark } from './CardBack'
 import { countryName, imageUrl, loadDetail, regionName, type Fact, type IndexCard, type Pool, type Tier } from './data'
 import './journal.css'
@@ -103,11 +103,11 @@ export function JournalFace({ pool, card, serial, stamp, foil: foilAsked = false
   pool: Pool; card: IndexCard; serial: number | null; stamp?: Stamp; foil?: boolean
   size?: 'sm' | 'md' | 'lg'; showSerial?: boolean; breakout?: boolean
 }) {
-  const foil = foilAsked && card.tier !== 'Mythic' // a Mythic is one copy, with no foil version
+  const foil = foilAsked
   const bo = breakout && RANK_C[card.tier] >= 2
   const flavour = useFlavour(pool, card.id, size !== 'sm')
   const set = setLine(pool, card)
-  const serialLabel = showSerial && (card.tier === 'Mythic' || serial != null) ? serialText(serial, card.tier) : ''
+  const serialLabel = showSerial && serial != null ? serialText(serial, card.tier) : ''
   const arcId = `arc-${card.id.replace(/[^a-z0-9]/gi, '')}`
   return (
     <Tilt className={`cc cc-${card.tier.toLowerCase()} kind-${card.type} cc-${size} ${bo ? 'cc-breakout cc-bofull' : ''} ${foil ? 'cc-foil' : ''}`} style={{ '--tier': TIER_HEX[card.tier] } as CSSProperties}>
@@ -122,7 +122,7 @@ export function JournalFace({ pool, card, serial, stamp, foil: foilAsked = false
         <div className="cc-spine" />
         <div className="cc-body">
           <div className={`cc-print ${hasPhoto(card) ? '' : 'is-map'}`}>
-            {card.image ? <img src={imageUrl(card.image)} alt="" loading="lazy" /> : null}
+            {card.image ? <img src={imageUrl(card.image)} alt="" loading="lazy" decoding="async" /> : null}
             {card.tier === 'Rare' ? <><i className="tape t1" /><i className="tape t2" /></>
               : <><i className="pc tl" /><i className="pc tr" /><i className="pc bl" /><i className="pc br" /></>}
             {stamp ? <StampSticker stamp={stamp} /> : null}
@@ -146,7 +146,7 @@ export function JournalFace({ pool, card, serial, stamp, foil: foilAsked = false
           <p className="cc-note">{flavour}</p>
           {card.tier === 'Mythic' ? <HoloSticker /> : null}
           <footer className="cc-foot">
-            <span>No. {set.num} / {set.total.toLocaleString('en-US')} · {set.code}{foil ? <b className="cc-foiltag">Foil</b> : null}</span>
+            <span>No. {set.num} / {fmtInt(set.total)} · {set.code}{foil ? <b className="cc-foiltag">Foil</b> : null}</span>
             {serialLabel ? <span className="cc-serial">{serialLabel}</span> : null}
           </footer>
         </div>
@@ -213,15 +213,15 @@ function CompassRose() {
     </svg>
   )
 }
-/** Mythic: a round holographic security sticker, "1 of 1". */
+/** Mythic: a round holographic security sticker with the Mythic crown (it said "1 of 1" until 2026-12-02). */
 function HoloSticker() {
   return (
     <div className="cc-holo-sticker">
       <svg viewBox="0 0 100 100" aria-hidden>
         <defs><path id="holo-arc" d="M50 50 m-36 0 a36 36 0 1 1 72 0 a36 36 0 1 1 -72 0" /></defs>
-        <text><textPath href="#holo-arc">AUTHENTIC · ONE OF ONE · AUTHENTIC · ONE OF ONE ·</textPath></text>
+        <text><textPath href="#holo-arc">AUTHENTIC · MYTHIC · AUTHENTIC · MYTHIC ·</textPath></text>
       </svg>
-      <b>1<small>of</small>1</b>
+      <RaritySymbol tier="Mythic" className="cc-holo-sym" />
     </div>
   )
 }

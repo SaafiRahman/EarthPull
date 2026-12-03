@@ -165,7 +165,7 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
     else onDone()
   }
 
-  const serial = mythic ? 'One of one' : `${pull.breakout ? 'Breakout ' : ''}${pull.foil ? 'Foil ' : ''}${card.tier} #${pull.serial?.toLocaleString('en-US')}${pull.cap ? ` of ${pull.cap.toLocaleString('en-US')}` : ''}`
+  const serial = `${pull.breakout ? 'Breakout ' : ''}${pull.foil ? 'Foil ' : ''}${card.tier} #${pull.serial?.toLocaleString('en-US')}${pull.cap ? ` of ${pull.cap.toLocaleString('en-US')}` : ''}`
   // Rendered on the page body: a transformed ancestor (the pack screen shakes) would otherwise become its frame
   return createPortal(
     <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden" onClick={tap} role="dialog" aria-modal="true" aria-label={`${card.tier} reveal`}>

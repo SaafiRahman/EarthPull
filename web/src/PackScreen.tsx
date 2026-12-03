@@ -443,11 +443,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             ))}
           </div>
         ) : null}
-        {ready && flipped[pulls.length - 1] && (!phone || current === pulls.length - 1) && (best.serial != null || best.card.tier === 'Mythic') ? (
+        {ready && flipped[pulls.length - 1] && (!phone || current === pulls.length - 1) && best.serial != null ? (
           <p className="serial-in font-display text-lg font-semibold" style={{ color: TIER_COLOR[best.card.tier] }}>
-            {best.card.tier === 'Mythic'
-              ? `You pulled the only ${best.card.label} card in the world.`
-              : best.cap ? `${foil}${best.card.label}: copy #${best.serial} of ${best.cap.toLocaleString('en-US')}`
+            {best.cap ? `${foil}${best.card.label}: copy #${best.serial} of ${best.cap.toLocaleString('en-US')}`
                 : `${foil}${best.card.label}: ${best.card.tier} #${best.serial?.toLocaleString('en-US')}`}
           </p>
         ) : null}

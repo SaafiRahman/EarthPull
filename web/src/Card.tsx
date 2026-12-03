@@ -18,19 +18,22 @@ export function kindLabel(card: IndexCard): string {
   return k.charAt(0).toUpperCase() + k.slice(1)
 }
 
+// One shared formatter: toLocaleString builds a new one on every call, which showed up in the Atlas profile (2026-12-02)
+const NF = new Intl.NumberFormat('en-US')
+export const fmtInt = (v: number) => NF.format(v)
+
 export function serialText(serial: number | null, tier: Tier): string {
-  if (tier === 'Mythic') return '1 of 1'
-  return serial == null ? tier : `#${serial.toLocaleString('en-US')}`
+  return serial == null ? tier : `#${fmtInt(serial)}`
 }
 
 export function capText(tier: Tier, foil = false): string {
   const cap = (foil ? FOIL_CAPS : CAPS)[tier]
-  return cap && tier !== 'Mythic' ? `/${cap.toLocaleString('en-US')}` : ''
+  return cap ? `/${fmtInt(cap)}` : ''
 }
 
 function fmtNum(v: number): string {
   if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`
-  return Math.round(v).toLocaleString('en-US')
+  return fmtInt(Math.round(v))
 }
 
 export function factValue(f: Fact): string {

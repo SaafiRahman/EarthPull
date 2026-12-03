@@ -28,7 +28,6 @@ try {
         cards++
         if (p.foil) foils++
         if (p.foil && p.card.tier === 'Common') foilCommons++
-        if (p.foil && p.card.tier === 'Mythic') badFoilSerial++
         // Commons never numbered; numbered tiers within the run they came from
         const cap = (p.foil ? FOIL_CAPS : CAPS)[p.card.tier]
         if (p.card.tier === 'Common' ? p.serial != null
@@ -36,7 +35,7 @@ try {
             : (p.serial == null || p.serial > cap || p.cap !== cap)) badFoilSerial++
       }
     }
-    // Only Mythics are limited: one Mythic drops once, then never again; a Legendary keeps dropping
+    // Nothing is limited (2026-12-02): a Mythic keeps dropping like a Legendary, foils included
     const myth = pool.byTier.Mythic[0], leg = pool.byTier.Legendary[0]
     const only = { ...pool, byTier: { Common: [], Rare: [], Epic: [], Legendary: [leg], Mythic: [myth] } }
     let st = g.newState(), mythics = 0, legs = 0, mythFoil = 0
@@ -45,7 +44,7 @@ try {
       st = r.state
       for (const p of r.pulls) { if (p.card.id === myth.id) { mythics++; if (p.foil) mythFoil++ } else if (p.card.id === leg.id) legs++ }
     }
-    out.sellOut = { mythicCopies: mythics, mythicFoils: mythFoil, legendaryCopies: legs, expected: 'Mythic 1, foils 0, Legendary keeps dropping' }
+    out.sellOut = { mythicCopies: mythics, mythicFoils: mythFoil, legendaryCopies: legs, expected: 'Mythic and Legendary both keep dropping; ~5% of Mythics foil' }
     out.normal = { cards, foilRate: +(foils / cards).toFixed(4), foilCommons, badFoilSerial, dupPacks }
 
     // Local packs: a city and a rural town; distances, tiers, stamps, one a day

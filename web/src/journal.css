@@ -230,6 +230,7 @@
 .cc-holo-sticker text { font: 800 9px "Figtree", sans-serif; letter-spacing: 1px; fill: rgba(40,10,40,.75); }
 .cc-holo-sticker b { position: relative; font: 800 6.4cqw/1 "Fraunces", serif; color: #1a0612; text-shadow: 0 .3cqw 0 rgba(255,255,255,.6); }
 .cc-holo-sticker small { font: 700 2.6cqw "Figtree"; margin: 0 .6cqw; }
+.cc-holo-sticker .cc-holo-sym { position: relative; width: 8.5cqw; height: 8.5cqw; filter: drop-shadow(0 .3cqw 0 rgba(255,255,255,.6)); }
 .cc-mythic .cc-note { padding-right: 20cqw; }
 .cc-mythic { filter: drop-shadow(0 2cqw 4cqw rgba(0,0,0,.6)); }
 @media (prefers-reduced-motion: reduce) { .cc-aura, .cc-rays, .cc-rose, .cc-nebula, .cc-edge, .cc-holo-sticker, .cc-legendary .foil { animation: none !important; } .cc-parallax { transform: none; } }
@@ -316,6 +317,7 @@
 .cc-rare.cc-foil .cc-foilfx { opacity: .5; }
 .cc-epic.cc-foil .cc-foilfx { mix-blend-mode: screen; opacity: .32; }
 .cc-legendary.cc-foil .cc-foilfx { mix-blend-mode: overlay; opacity: .75; }
+.cc-mythic.cc-foil .cc-foilfx { mix-blend-mode: screen; opacity: .4; } /* Foil Mythics since 2026-12-02 */
 .cc-foil .cc-spine { background-blend-mode: overlay; }
 .cc-foil .cc-print { box-shadow: 0 0 0 .6cqw rgba(255,255,255,.9), 0 0 3cqw rgba(190,160,255,.6), 0 .8cqw 2cqw rgba(0,0,0,.35); }
 .cc-foiltag { margin-left: 1.6cqw; padding: .2cqw 1.4cqw; border-radius: .6cqw; font: 800 2.6cqw "Figtree"; letter-spacing: .12em; text-transform: uppercase; color: #1a0612;

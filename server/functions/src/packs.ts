@@ -10,7 +10,7 @@
 //   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, breakout?, hometown?, localTown?, at }
 //   users/{uid}            { hometownCard? }                      the town picked for the first (hometown) pack
 //
-// Minting: see mint(). A Mythic that is already claimed re-rolls its slot. Commons have no serial.
+// Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { BREAKOUT_ODDS, CAPS, FOIL_ODDS, NUMBERED, ODDS, TIERS, canBeFoil, canBreakout, type Pool, type PoolCard, type Tier } from './pool.js'
 
@@ -102,7 +102,7 @@ const ALREADY_EXISTS = 6 // gRPC status for create() on a document that exists
 const RECHECK_EVERY = 8 // conflicts before re-reading the counter to jump ahead
 
 /** Claim the next copy of a numbered card (plain or foil run) for `uid`. Returns the serial, or null if the card is
- *  capped and fully claimed (only Mythics have a cap).
+ *  capped and fully claimed (no tier has a cap since 2026-12-02; Mythics were 1 of 1).
  *
  *  Each copy is its own document, serials/{key}_{n}, claimed with create(). Firestore lets exactly one create() of a
  *  document succeed, so a serial can never be handed out twice, and no claim ever waits on a lock. A claim that loses
@@ -169,10 +169,10 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
     let serial: number | null = null
     if (NUMBERED[card.tier]) {
       serial = await mint(db, card, { uid, foil })
-      if (serial == null) return false // a Mythic someone already owns: re-roll this slot
+      if (serial == null) return false // a capped card that is minted out: re-roll this slot
     }
     taken.add(card.id)
-    // rolled after the serial, so a re-rolled slot (a claimed Mythic) doesn't spend it
+    // rolled after the serial, so a re-rolled slot (a minted-out card) doesn't spend it
     const breakout = canBreakout(card.tier) && rand() < BREAKOUT_ODDS
     pulls.push({
       cardId: card.id, tier: card.tier, serial, cap: foil ? null : CAPS[card.tier], foil, ...(breakout ? { breakout } : {}),
@@ -194,7 +194,7 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
   }
 
   for (let rerolls = 0; pulls.length < PACK_SIZE; rerolls++) {
-    // After many re-rolls (a claimed Mythic, a tiny pool) fall back to a Common so a pack always fills
+    // After many re-rolls (minted-out cards, a tiny pool) fall back to a Common so a pack always fills
     let i = rerolls < MAX_REROLLS ? TIERS.indexOf(rollTier(rand)) : 0
     while (i > 0 && !o.byTier[TIERS[i]].length) i-- // nothing of this rarity nearby: one rarity down
     await claim(pick(o.byTier[TIERS[i]].length ? o.byTier[TIERS[i]] : pool.byTier.Common))
