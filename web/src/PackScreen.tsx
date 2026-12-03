@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { flushSync } from 'react-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { CardBack, CardFace, StampSticker, TIER_COLOR } from './Card'
+import { CardBack, CardFace, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
 import { TIERS, regionName, type Pool, type Tier } from './data'
 import { PACK_ARTS, Pack, PackFace, preloadPackArt } from './Pack'
@@ -12,7 +12,7 @@ import { useEffectsSetting } from './effects'
 import { HOP_SECONDS, TourMap, type Tour } from './TourMap'
 import { sfx } from './sfx'
 import { PACK_PRICE, type LocationAccess } from './remote'
-import { MAX_PACKS, PACK_SIZE, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
+import { MAX_PACKS, PACK_SIZE, REFILL_MS, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
 
 gsap.registerPlugin(useGSAP, Flip)
 
@@ -82,10 +82,9 @@ function countdown(ms: number): string {
 
 type Kind = 'normal' | 'local' | 'bought' // bought: paid for with Stamps (real game, 2026-12-03)
 
-export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, ownedCount, onOpenCollection, onActive, buyRequest }: {
+export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, onActive, buyRequest }: {
   pool: Pool; state: GameState; onOpen: (kind: Kind) => Promise<Pulled[]>; onAddPack: () => void
   onChangeHere: () => void; onResetLocal: () => void
-  ownedCount: number; onOpenCollection: () => void
   /** true while a pack is open (the app hides its own globe: the pack screen runs the tour globe) */ onActive: (open: boolean) => void
   // The real game (remote.ts): packs come from the server and the local pack uses the player's location.
   // Absent in the demo, which shows its testing buttons instead.
@@ -119,7 +118,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const summonFrom = useRef<DOMRect | null>(null)
   const stackEls = useRef<(HTMLDivElement | null)[]>([])
   const localIcon = useRef<HTMLSpanElement>(null)
-  const [localOpen, setLocalOpen] = useState(false)
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   // Effects "full": the globe tour behind the pack (TourMap.tsx). Null when off, or when the browser has no WebGL.
   const fx = useEffectsSetting()
@@ -391,6 +389,12 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   }
   const goTo = (i: number) => cardEls.current[i]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
 
+  // A pack bought in the shop opens straight away. Above the early return: hooks after it crashed every pack
+  // opening ("Rendered fewer hooks than expected", found 2026-12-03)
+  const startRef = useRef(start)
+  startRef.current = start
+  useEffect(() => { if (buyRequest) void startRef.current('bought') }, [buyRequest])
+
   if (pulls) {
     const best = pulls[pulls.length - 1]
     const foil = `${best.breakout ? 'Breakout ' : ''}${best.foil ? 'Foil ' : ''}`
@@ -493,92 +497,94 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const next = state.nextRefill ? state.nextRefill - now : null
   const here = whereAmI(state)
   const ready = localReady(state, now)
-  // A pack bought in the shop opens straight away
-  const startRef = useRef(start)
-  startRef.current = start
-  useEffect(() => { if (buyRequest) void startRef.current('bought') }, [buyRequest])
 
-  // Waiting packs fan out above the button. The next to open (stackEls[packs - 1], where the opening flies from) is
-  // always the front one in the middle; the others take the sides, and used-up slots fade out at the back.
-  const SPOTS = [{ x: 0, r: 0 }, { x: -58, r: -11 }, { x: 58, r: 11 }]
+  // Waiting packs fan out in the free pack panel. The next to open (stackEls[packs - 1], where the opening flies from)
+  // is always the front one; the others lean behind it, and used-up slots fade out (redesign 2026-12-03, mock "B2").
+  const SPOTS = [{ x: 0, r: 0 }, { x: -22, r: -7 }, { x: 22, r: 7 }]
   const FAN = Array.from({ length: MAX_PACKS }, (_, i) => SPOTS[i < state.packs ? state.packs - 1 - i : i])
+  const refillPart = next != null ? 1 - Math.max(0, Math.min(1, next / REFILL_MS)) : 0
+  const localLeft = nextLocalAt(now) - now
+  const canBuy = live && live.stamps != null && live.stamps >= PACK_PRICE
   return (
     <>
-      <nav className="a-dock" aria-label="Main">
-        <button className="a-tab press" onClick={onOpenCollection}>
-          <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="7" y="3" width="12" height="16" rx="2" /><path d="M4 7v12a2 2 0 0 0 2 2h9" /></svg>
-          <span>Atlas<small>{ownedCount.toLocaleString('en-US')} places</small></span>
-        </button>
-        <div className="a-centre">
-          <div className="a-stack" aria-label={`${state.packs} of ${MAX_PACKS} packs`}>
+      <section className="h-packs" aria-label="Packs">
+        <div className="h-title"><h1>Pull the Planet</h1><p>North America, series 1</p></div>
+        <div className="h-panel h-free">
+          <div className="h-free-head">
+            <div><b>Free packs</b><span className="tabular-nums">{state.packs} of {MAX_PACKS} ready{next != null ? <span className="h-phone-only">, next in {countdown(next)}</span> : null}</span></div>
+            <span className="h-slots" aria-hidden>
+              {Array.from({ length: MAX_PACKS }, (_, i) => <i key={i} className={i < state.packs ? 'is-on' : ''}>{i === state.packs ? <i style={{ height: `${refillPart * 100}%` }} /> : null}</i>)}
+            </span>
+          </div>
+          <div className="h-stack" aria-label={`${state.packs} of ${MAX_PACKS} packs`}>
             {Array.from({ length: MAX_PACKS }, (_, i) => (
-              <div key={i} ref={(el) => { stackEls.current[i] = el }} className={`mini-pack ${i < state.packs ? '' : 'mini-pack-empty'}`}
-                data-fan={FAN[i].x < 0 ? -1 : FAN[i].x > 0 ? 1 : 0}
-                style={{ transform: `translate(${FAN[i].x}%, ${Math.abs(FAN[i].x) ? 8 : 0}%) rotate(${FAN[i].r}deg)`, zIndex: FAN[i].x === 0 ? 2 : 1 }}>
+              <div key={i} ref={(el) => { stackEls.current[i] = el }} className={`mini-pack ${i < state.packs ? '' : 'mini-pack-empty'}`} data-fan={FAN[i].x === 0 ? 0 : 1}
+                style={{ transform: `translateX(${FAN[i].x}%) rotate(${FAN[i].r}deg)`, zIndex: FAN[i].x === 0 ? 2 : 1 }}>
                 <div className="mini-pack-float"><PackFace art={i % PACK_ARTS.length} /></div>
               </div>
             ))}
           </div>
           {/* Out of free packs on the real game: buy one with Stamps (it opens straight away) */}
-          {!state.packs && live && live.stamps != null && live.stamps >= PACK_PRICE ? (
-            <button disabled={!!busy} onClick={() => start('bought')} className="a-open press btn-shine">
+          {!state.packs && canBuy ? (
+            <button disabled={!!busy} onClick={() => start('bought')} className="h-cta press">
               {busy === 'bought' ? 'Opening…' : `Buy a pack · ${PACK_PRICE} Stamps`}
             </button>
           ) : (
-            <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="a-open press btn-shine">
-              {busy === 'normal' ? 'Opening…' : state.packs ? 'Open a pack' : 'No packs yet'}
+            <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="h-cta press">
+              {busy === 'normal' ? 'Opening…' : state.packs ? 'Open a pack' : 'No packs ready'}
             </button>
           )}
-          <p className="a-sub">
-            {state.packs} of {MAX_PACKS} ready{next != null ? <> · next pack in <span className="tabular-nums">{countdown(next)}</span></> : null}
-            {live && state.packs > 0 && live.stamps != null && live.stamps >= PACK_PRICE ? <> · <button onClick={() => start('bought')} disabled={!!busy} className="underline">buy one ({PACK_PRICE} Stamps)</button></> : null}
-            {!live ? <> · <button onClick={onAddPack} className="underline">demo: add one</button></>
-              : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }} className="underline">testing: refill</button></> : null}
+          <p className="h-sub">
+            <span className="h-wide-only">{next != null ? <>Next free pack in <span className="tabular-nums">{countdown(next)}</span></> : 'All packs ready'}</span>
+            {state.packs > 0 && canBuy ? <> · <button onClick={() => start('bought')} disabled={!!busy}>buy one ({PACK_PRICE} Stamps)</button></> : null}
+            {!live ? <> · <button onClick={onAddPack}>demo: add one</button></>
+              : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }}>testing: refill</button></> : null}
           </p>
         </div>
-        <button className="a-tab a-local press" onClick={() => setLocalOpen((v) => !v)} aria-expanded={localOpen}>
-          <span ref={localIcon} className="a-seal-wrap"><StampSticker stamp={{ kind: 'local', place: here?.label ?? 'Near you', date: now }} inline /></span>
-          <span>Local pack<small>{ready ? (here ? `Near ${here.label}` : live ? 'Near you' : 'Pick where you are') : <>Next in <span className="tabular-nums">{countdown(nextLocalAt(now) - now)}</span></>}</small></span>
-        </button>
-      </nav>
-      {state.opened === 0 && state.hometown ? <p className="a-hint">Your first pack holds a place near {state.hometown.label}.</p> : null}
-      {notice ? <p className="a-hint a-hint-error" role="alert">{notice}</p> : null}
 
-      {localOpen ? (
-      <section className="a-local-panel" aria-label="Local pack">
-        <button className="a-local-x" aria-label="Close" onClick={() => setLocalOpen(false)}>×</button>
-        <h2>Today's local pack</h2>
-        {live && live.location === 'denied' ? (
-          // Developer, 2026-11-28: no location, no local pack; just say how to turn it on
-          <p>Local packs use your location, which is off for this site. Turn it on in your browser's site settings to get one a day.</p>
-        ) : (
-        <>
-          {live ? (
-            <p>{PACK_SIZE} places near {here?.label ?? 'you'}, every card stamped Local. One a day. Uses your location once; only the nearest town is kept.</p>
-          ) : here ? (
-            <p>{PACK_SIZE} places near {here.label}, every card stamped Local. One a day.</p>
-          ) : (
-            <p>Pick where you are to get a pack of places near you, stamped Local.</p>
-          )}
-          <div className="a-local-actions">
-            {!here && !live ? (
-              <button onClick={onChangeHere} className="a-local-go press">Pick where you are</button>
+        <div className={`h-panel h-local ${ready ? 'is-ready' : ''}`}>
+          <span ref={localIcon} className="h-topo" aria-hidden><TopoMap /></span>
+          <div>
+            <b>Local pack</b>
+            <span>{live && live.location === 'denied'
+              ? 'Turn on location for this site in your browser to get one a day'
+              : here ? `${PACK_SIZE} places within 50 km of ${here.label}` : live ? `${PACK_SIZE} places near you, one a day` : 'Pick where you are'}</span>
+            {live && live.location === 'denied' ? null : !here && !live ? (
+              <button onClick={onChangeHere} className="h-local-go press">Pick where you are</button>
             ) : ready ? (
-              <button onClick={() => { setLocalOpen(false); void start('local') }} disabled={!!busy} className="a-local-go press">
+              <button onClick={() => void start('local')} disabled={!!busy} className="h-local-go press">
                 {busy === 'local' ? 'Finding places near you…' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open local pack'}
               </button>
             ) : (
-              <span>Next local pack in <span className="tabular-nums font-semibold">{countdown(nextLocalAt(now) - now)}</span></span>
+              <>
+                <i className="h-local-bar" aria-hidden><i style={{ width: `${(1 - localLeft / 86400000) * 100}%` }} /></i>
+                <span className="tabular-nums">Ready in {countdown(localLeft)}, one a day</span>
+              </>
             )}
-            {here && !live ? <button onClick={onChangeHere} className="underline">Demo: I'm somewhere else</button> : null}
-            {here && !ready && !live ? <button onClick={onResetLocal} className="underline">Demo: new local pack now</button> : null}
-            {!ready && live?.reset ? <button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }} className="underline">Testing: new local pack now</button> : null}
+            <p className="h-sub">
+              {here && !live ? <button onClick={onChangeHere}>demo: I'm somewhere else</button> : null}
+              {here && !ready && !live ? <> · <button onClick={onResetLocal}>demo: new one now</button></> : null}
+              {!ready && live?.reset ? <button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }}>testing: new local pack now</button> : null}
+            </p>
           </div>
-        </>
-        )}
+        </div>
       </section>
-      ) : null}
+      {state.opened === 0 && state.hometown ? <p className="h-hint">Your first pack holds a place near {state.hometown.label}.</p> : null}
+      {notice ? <p className="h-hint h-hint-error" role="alert">{notice}</p> : null}
     </>
+  )
+}
+
+/** The local pack's mark: a scrap of topographic map with your 50 km circle (mock "B2"). */
+function TopoMap() {
+  return (
+    <svg viewBox="0 0 88 88">
+      <rect width="88" height="88" fill="#9fb6c1" />
+      <path d="M0 0H88V34C78 38 70 50 58 48C48 46 44 58 34 62C24 66 16 60 0 66Z" fill="#d9cfb0" />
+      <path d="M30 0C34 10 30 20 38 26M60 0C58 12 66 18 64 30" fill="none" stroke="#b9a37a" />
+      <circle cx="44" cy="44" r="30" fill="rgba(208,87,78,.12)" stroke="#d0574e" strokeWidth="1.5" strokeDasharray="3 3" />
+      <path d="M38 49L44 38L50 49Z" fill="#1c1d20" /><circle cx="44" cy="46" r="1.6" fill="#eef1ea" />
+    </svg>
   )
 }
 

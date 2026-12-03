@@ -118,6 +118,11 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
     WORLD = g.map
     ;(window as unknown as { __world: maplibregl.Map }).__world = g.map // for test scripts
     const m = g.map
+    // Wide screens: the side rail and pack panels take the left, so the globe centres in the space to their right
+    // (redesign 2026-12-03, mock "B2")
+    const fit = () => m.setPadding({ left: window.innerWidth >= 900 ? 474 : 0, top: 0, right: 0, bottom: window.innerWidth >= 900 ? 0 : 200 })
+    fit()
+    window.addEventListener('resize', fit)
     gsap.set(box.current, { autoAlpha: 0 })
 
     // Stacks: a clustered source, and DOM markers only for the groups and places the source has on screen.
@@ -211,7 +216,7 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
       m.setMinZoom(1.2); m.setMaxZoom(14)
       m.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     })
-    return () => { cancelAnimationFrame(growing); markers.forEach((st) => st.marker.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null }
+    return () => { window.removeEventListener("resize", fit); cancelAnimationFrame(growing); markers.forEach((st) => st.marker.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null }
   }, [])
 
   // New places: refresh the source; the stacks redraw from it

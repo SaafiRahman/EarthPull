@@ -227,10 +227,10 @@ The developer wants every part redone for a more modern look, cards and logo inc
 - [x] (2026-12-03) Mock-ups: pack opening, card view, Atlas, Market and shop, first run, phone
 - [x] (2026-12-03) Research and mock the new card, variants and pack designs ([[Redesign]]). **Developer approved all mock-ups 2026-12-03** ("ok these are all good")
 - [ ] Build the redesign (mock-ups: https://claude.ai/artifact/SCpa5tRY2FXiaboF4hTkoV), in stages:
-  - [ ] Charcoal theme and side rail (Map, Atlas, Packs, Market, Profile) with the free pack and local pack panels
+  - [x] (done 2026-12-03) Charcoal theme and side rail (Map, Atlas, Packs, Market, Profile) with the free pack and local pack panels. `Hud.tsx`, `hud.css`; rail becomes a tab bar under 900px; Packs and Market hidden in the demo (no Stamps); globe centred right of the panels; checked with `scripts/check-hud.mjs` and `check-hud-open.mjs`. Atlas, Market, card view and pack screen still wear the old leather until their stages
   - [ ] New card face with the rarity frames and papers (mini cards on the globe already done locally, uncommitted)
   - [ ] Variants: Reverse foil, Etched, Starlight, Full art, Glitched, Gold, Obsidian 1 of 1 (server rolls and a one-time Obsidian mint); retire Breakout; settle the odds
   - [ ] New packs: foil wrapper, five arts, local copper pack with the player's map, region packs with the Today only strip; Collector pack is still only an idea
   - [ ] Pages: pack opening, card view, Atlas, Packs shop (Today only band, Coming up), Market, first run, phone; show the odds in the shop
-  - [ ] Profile page (developer, 2026-12-03: "make a profile page too"; mocked): home with Move, stats, by rarity, best three cards, milestones, Stamps history, settings (sound, effects, reduce motion), account (sign out, delete)
+  - [ ] (first part done 2026-12-03: stats, by rarity, 6 milestones worked out from the cards owned, sound and effects, account) Profile page (developer, 2026-12-03: "make a profile page too"; mocked). Still to do: best three, moving home, Stamps history, reduce motion, delete account: home with Move, stats, by rarity, best three cards, milestones, Stamps history, settings (sound, effects, reduce motion), account (sign out, delete)
 

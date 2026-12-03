@@ -1,24 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview } from './CardPreview'
 import { Album } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
-import { TIERS, loadPool, type Pool, type Tier } from './data'
+import { loadPool, type Pool, type Tier } from './data'
 import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
 import { HometownLocate, HometownPicker } from './Hometown'
-import { TIER_HEX } from './Journal'
+import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
+import { Profile } from './Profile'
+import './hud.css'
 import { WorldMap } from './WorldMap'
 import './atlas.css'
 import './expedition.css'
 import { PackScreen } from './PackScreen'
-import { isMuted, onMuteChange, setMuted } from './sfx'
-import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
+import { useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
 import type { PackSpec } from './shop'
-import { MarketContext, fmtStamps, type MarketCtx } from './marketData'
+import { MarketContext, type MarketCtx } from './marketData'
 
 
 export default function App() {
@@ -27,18 +28,18 @@ export default function App() {
   // The demo's state lives in this browser; the real game's (LIVE, `npm run dev:staging`) comes from the server
   const [demo, setState] = useState<GameState>(() => refill(loadState()))
   const remote = useRemote(pool)
-  const [collOpen, setCollOpen] = useState(false)
+  // Which section is open over the globe (side rail, redesign 2026-12-03)
+  const [section, setSection] = useState<Section>('map')
+  const collOpen = section === 'atlas'
   const [packOpen, setPackOpen] = useState(false)
   const fx = useEffectsSetting() // "full": a pack plays on the home globe (TourMap), so it stays visible
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
-  const closeColl = useCallback(() => setCollOpen(false), [])
+  const toMap = useCallback(() => setSection('map'), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
-  const [marketOpen, setMarketOpen] = useState(false)
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [buyRequest, setBuyRequest] = useState(0)
-  const buy = useCallback((spec: PackSpec) => { buySpec.current = spec; setMarketOpen(false); setBuyRequest((n) => n + 1) }, [])
-  const closeMarket = useCallback(() => setMarketOpen(false), [])
+  const buy = useCallback((spec: PackSpec) => { buySpec.current = spec; setSection('map'); setBuyRequest((n) => n + 1) }, [])
   // The market and Stamps are real-game only (the demo has no other players)
   const market = useMemo<MarketCtx | null>(() => LIVE && remote.user && remote.stamps != null
     ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market } : null,
@@ -100,36 +101,15 @@ export default function App() {
     <MarketContext.Provider value={market}>
     <div className="dir-a atlas-root">
       <WorldMap owned={owned} hidden={packOpen && fx !== 'full'} onOpenCard={setMapCard} />
-      <div className="a-frame" />
       {!packOpen ? (
         <>
-          <header className="a-plaque">
-            <LogoMark className="a-logo" />
-            <div><h1>Pull the Planet</h1><p>{!LIVE ? 'North America · Demo' : import.meta.env.MODE === 'prod' ? 'North America' : 'Staging'}</p></div>
-          </header>
-          <div className="a-tally">
-            <div className="a-tally-row"><b>{total.toLocaleString('en-US')}</b><span>of 86,371 places found</span></div>
-            <div className="a-bar"><i style={{ width: `${Math.max(1.5, Math.min(100, (owned.length / 86371) * 100 * 40))}%` }} /></div>
-            <ul className="a-tiers">
-              {TIERS.map((t) => <li key={t} style={{ '--c': TIER_HEX[t] } as CSSProperties}><i />{t}<b>{counts[t]}</b></li>)}
-            </ul>
-            {market ? <button onClick={() => setMarketOpen(true)} className="a-stamps press" title="Open the market">
-              <b className="tabular-nums">{fmtStamps(market.stamps)}</b><span>Market</span>
-            </button> : null}
+          <SideRail active={section} go={setSection} hide={market ? [] : ['packs', 'market']} />
+          <div className="h-top">
+            <Progress found={total} counts={counts} />
+            {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div>
-          <div className="a-tools">
-            {market ? <button onClick={() => setMarketOpen(true)} className="a-round press" aria-label={`Market (${fmtStamps(market.stamps)})`} title="Market">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M4 10h16l-1.5-5h-13zM5 10v9h14v-9M9 19v-5h6v5" />
-              </svg>
-              <span className="a-round-tag tabular-nums">{market.stamps.toLocaleString('en-US')}</span>
-            </button> : null}
-            <EffectsButton />
-            <MuteButton />
-            {LIVE ? <button onClick={() => void remote.signOut()} className="a-round press" title={`Sign out (${remote.user?.email ?? ''})`} aria-label="Sign out">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" /></svg>
-            </button> : <ResetButton onReset={reset} />}
-          </div>
+          {section === 'map' ? <LatestFinds owned={owned} onOpen={setMapCard} onAtlas={() => setSection('atlas')} /> : null}
+          {!LIVE ? <p className="h-demo">Demo</p> : import.meta.env.MODE !== 'prod' ? <p className="h-demo">Staging</p> : null}
         </>
       ) : null}
       <main className={`atlas-stage ${packOpen ? 'is-open' : ''}`}>
@@ -137,9 +117,9 @@ export default function App() {
           onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
           onChangeHere={() => setAskHere(true)}
           onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
-          ownedCount={total} onOpenCollection={() => setCollOpen(true)} onActive={setPackOpen} />
+          onActive={setPackOpen} />
       </main>
-      {collOpen ? <Album pool={pool} state={state} onClose={closeColl} /> : null}
+      {collOpen ? <Album pool={pool} state={state} onClose={toMap} /> : null}
       {mapCard ? (
         <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} breakout={mapCard.breakout} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)} />
       ) : null}
@@ -157,7 +137,15 @@ export default function App() {
           onPick={(h) => { setState((s) => ({ ...s, here: h })); setAskHere(false) }}
           onSkip={() => setAskHere(false)} />
       ) : null}
-      {marketOpen && market ? <Market pool={pool} onClose={closeMarket} onBuy={buy} /> : null}
+      {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} /> : null}
+      {section === 'profile' ? (
+        <Profile pool={pool} state={state} owned={owned} onClose={toMap} account={LIVE ? (
+          <div className="h-row"><span>Signed in with Google<small>Nobody else sees your name or email</small></span>
+            <button className="h-ghost press" onClick={() => void remote.signOut()}>Sign out</button></div>
+        ) : (
+          <div className="h-row"><span>Demo collection<small>Kept in this browser only</small></span><ResetButton onReset={reset} /></div>
+        )} />
+      ) : null}
     </div>
     </MarketContext.Provider>
   )
@@ -201,36 +189,4 @@ function ResetButton({ onReset }: { onReset: () => void }) {
   return sure
     ? <button className="font-semibold text-mythic underline" onClick={() => { setSure(false); onReset() }}>Tap again to erase your collection</button>
     : <button className="underline" onClick={() => setSure(true)}>Start over</button>
-}
-
-/** Pack-opening effects: Full (globe tour), Light (only the big dives), Off. Tapping cycles through them. */
-function EffectsButton() {
-  const fx = useEffectsSetting()
-  const next = EFFECTS[(EFFECTS.indexOf(fx) + 1) % EFFECTS.length]
-  return (
-    <button onClick={() => setEffects(next)} title={`Effects: ${EFFECTS_LABEL[fx]} (tap for ${EFFECTS_LABEL[next]})`}
-      aria-label={`Effects: ${EFFECTS_LABEL[fx]}. Switch to ${EFFECTS_LABEL[next]}`}
-      className={`a-round press ${fx === 'off' ? 'is-off' : ''}`}>
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-        <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-        {fx === 'off' ? <path d="m4 4 16 16" /> : null}
-      </svg>
-      <span className="a-round-tag">{EFFECTS_LABEL[fx]}</span>
-    </button>
-  )
-}
-
-/** Sound on or off (remembered in this browser). */
-function MuteButton() {
-  const [muted, set] = useState(isMuted)
-  useEffect(() => onMuteChange(set), [])
-  return (
-    <button onClick={() => setMuted(!muted)} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={!muted}
-      className="a-round press">
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M11 5 6 9H3v6h3l5 4z" />
-        {muted ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
-      </svg>
-    </button>
-  )
 }

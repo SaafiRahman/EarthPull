@@ -90,9 +90,9 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
 }
 
 /** The market panel: the pack shop, everyone's cards for sale, and yours. `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void }) {
+export function Market({ pool, onClose, onBuy, start = 'packs' }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; start?: 'packs' | 'buy' | 'mine' }) {
   const m = useMarket()
-  const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>('packs')
+  const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>(start)
   const [tier, setTier] = useState<Tier | null>(null)
   const [q, setQ] = useState('')
   const [notice, setNotice] = useState('')
