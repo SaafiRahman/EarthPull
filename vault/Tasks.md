@@ -218,3 +218,9 @@ See [[Economy and Trading]] and [[Decisions]] 2026-12-03.
 - [ ] Pack photos for the Caribbean and Arctic packs (they borrow the Golden Gate and Rocky Mountains photos)
 - [ ] (in progress 2026-12-03) Deployed to staging (functions, rules, indexes). Developer tries it with two accounts on `npm run dev:staging` (http://localhost:5174); then prod
 
+## Full redesign (started 2026-12-03)
+The developer wants every part redone for a more modern look, cards and logo included: "it still looks really AI generated and generic".
+- [ ] (in progress 2026-12-03) Research skills for mocking up redesigns (installed ones, plus Anthropic's frontend-design, canvas-design and theme-factory, and third-party logo skills to read before installing)
+- [ ] Pick a design direction from 2-3 mock-ups
+- [ ] Logo, cards, packs, then every screen
+
