@@ -1,0 +1,84 @@
+/* Survey-sheet cards (Survey.tsx). Sizes are in cqw: the .jc wrapper is an inline-size container exactly as wide as
+   the card, so 1cqw is 1% of the card's width wherever it is shown. Ported from the approved mock (design canvas,
+   "Cards and packs"). */
+.tilt.sv {
+  --fw: 0cqw; --frame: #eef1ea; --paper: #eef1ea; --band: #d9d0c0; --bline: #1c1d20; --tick: #1c1d20; --edge: #1c1d20; --e: 1px;
+  --glow: 0 0 0 transparent; --phl: 1px; --phc: #1c1d20; --pedge: transparent; --cor: transparent;
+  display: flex; flex-direction: column; box-sizing: border-box; padding: 0 var(--fw) var(--fw); border-radius: 0;
+  background: var(--frame); color: #1c1d20; font-family: "Public Sans", "Segoe UI", system-ui, sans-serif; text-align: left;
+  box-shadow: 0 0 0 var(--e) var(--edge), var(--glow), 0 4cqw 7cqw -3cqw rgba(0,0,0,.8);
+}
+.tilt.sv-rare { --fw: 1.2cqw; --frame: #4f8ef7; --band: transparent; --bline: transparent; --tick: #fff; --edge: #4f8ef7; --e: 2px;
+  --glow: 0 0 6cqw rgba(79,142,247,.4); --phl: .6cqw; --phc: #4f8ef7; --pedge: rgba(28,29,32,.35); }
+.tilt.sv-epic { --fw: 1.4cqw; --frame: linear-gradient(160deg, #cfb0ff, #a970f7 40%, #7a3fd6 75%, #b48cff); --paper: #efedf3; --band: transparent; --bline: transparent;
+  --tick: #fff; --edge: #a970f7; --e: 2px; --glow: 0 0 8cqw rgba(169,112,247,.5); --phl: .8cqw; --phc: #a970f7; --pedge: rgba(28,29,32,.35); --cor: #a970f7; --pat: #a970f7; --pato: .35; }
+.tilt.sv-legendary { --fw: 1.6cqw; --frame: linear-gradient(150deg, #fbe7a6, #e2b85a 30%, #fff3c4 50%, #b8801f 75%, #e2b85a); --paper: #f5eedb; --band: transparent;
+  --bline: transparent; --edge: #f3b63f; --e: 3px; --glow: 0 0 10cqw rgba(243,182,63,.6); --phl: 1cqw; --phc: #e2b85a; --pedge: rgba(28,29,32,.35); --cor: #b8801f; --pat: #c9962e; --pato: .45; }
+.tilt.sv-mythic { --fw: 1.8cqw; --frame: conic-gradient(from var(--sv-ang), #ff8fb1, #ffd66b, #7fe6d6, #8fb8ff, #b48cff, #ff8fb1);
+  --paper: linear-gradient(150deg, #fde9f0, #fdf6df 30%, #e3f8f3 55%, #e6ecfd 75%, #f1e8fd); --band: transparent; --bline: transparent; --edge: #ff5f8f; --e: 3px;
+  --glow: 0 0 12cqw rgba(255,95,143,.6); --phl: 1cqw; --phc: #fff; --pedge: rgba(28,29,32,.35); --cor: #ff5f8f; --pat: #ff5f8f; --pato: .35;
+  animation: sv-spin 6s linear infinite; }
+@property --sv-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes sv-spin { to { --sv-ang: 360deg; } }
+
+.sv-in { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sv-in > * { position: relative; z-index: 1; }
+.sv-in > .sv-paper { position: absolute; z-index: 0; left: 0; right: 0; top: 9cqw; bottom: 0; overflow: hidden; background: var(--paper); box-shadow: inset 0 0 0 1px var(--pedge); }
+.sv-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(30,36,32,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(30,36,32,.06) 1px, transparent 1px); background-size: 6cqw 6cqw; }
+.sv-pat { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: var(--pato); }
+.sv-pat path { fill: none; stroke: var(--pat); stroke-width: .8; }
+.sv-cor { position: absolute; z-index: 2; width: 7cqw; height: 7cqw; border: 0 solid var(--cor); }
+.sv-cor.tl { left: 1.6cqw; top: 1.6cqw; border-left-width: .8cqw; border-top-width: .8cqw; }
+.sv-cor.tr { right: 1.6cqw; top: 1.6cqw; border-right-width: .8cqw; border-top-width: .8cqw; }
+.sv-cor.bl { left: 1.6cqw; bottom: 1.6cqw; border-left-width: .8cqw; border-bottom-width: .8cqw; }
+.sv-cor.br { right: 1.6cqw; bottom: 1.6cqw; border-right-width: .8cqw; border-bottom-width: .8cqw; }
+.sv-spark { position: absolute; z-index: 2; width: 3cqw; height: 3cqw; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 1px #ff8fb1); animation: sv-tw 2.4s ease-in-out infinite; }
+@keyframes sv-tw { 0%, 100% { opacity: .2; transform: scale(.6); } 50% { opacity: 1; transform: scale(1); } }
+
+/* The top band: on Common a cream strip, from Rare up the frame's own metal */
+.sv-top { height: 9cqw; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 1.6cqw; padding: 0 3.6cqw;
+  background: var(--band); border-bottom: 1px solid var(--bline); font-weight: 800; font-size: 3.5cqw; color: var(--tick); white-space: nowrap; }
+.sv-top svg { width: 3.8cqw; height: 3.8cqw; flex: none; }
+.sv-top span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+.sv-tier { margin-left: auto; }
+
+.sv-phw { flex: none; position: relative; margin: 3.6cqw 3.6cqw 0; height: 80cqw; background: #1c1d20; box-shadow: inset 0 1.5cqw 3cqw rgba(0,0,0,.8); }
+.sv-ph { position: absolute; inset: 0; overflow: hidden; outline: var(--phl) solid var(--phc); }
+.sv-ph img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.sv-ph.is-map { background: #eef1ea; }
+.sv-ph.is-map img { object-position: 50% 40%; }
+.sv-co { position: absolute; z-index: 3; left: 1.6cqw; bottom: 1.6cqw; padding: .5cqw 1.4cqw; font-size: 2.9cqw; font-weight: 800; color: #eef1ea; background: rgba(28,29,32,.6); }
+.sv-x { position: absolute; z-index: 3; left: 50%; top: 50%; width: 6cqw; height: 6cqw; margin: -3cqw; opacity: .55; }
+.sv-x path { stroke: #d0574e; stroke-width: 2; }
+.sv-stamp { position: absolute; z-index: 3; right: 2cqw; top: 2cqw; width: 22cqw; transform: rotate(10deg); filter: drop-shadow(0 .6cqw .8cqw rgba(0,0,0,.4)); }
+
+.sv-nm { margin: 3cqw 3.6cqw 0; font-weight: 900; font-size: 7.4cqw; line-height: 1; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sv-nm.is-long { font-size: 6.2cqw; }
+.sv-nm.is-xlong { font-size: 5.2cqw; }
+.sv-sub { margin: .8cqw 3.6cqw 0; font: italic 500 4.2cqw/1.15 "Source Serif 4", Georgia, serif; color: #4a4d52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-facts { margin: 2.2cqw 3.6cqw 0; padding-top: 1.6cqw; border-top: 1px solid rgba(28,29,32,.25); display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw; }
+.sv-facts dt { font-size: 2.7cqw; font-weight: 600; color: #5a5e63; }
+.sv-facts dd { margin: 0; font-size: 3.6cqw; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-ft { margin-top: auto; height: 9.5cqw; flex: none; box-sizing: border-box; padding: 0 3.6cqw; display: flex; align-items: center; gap: 1.6cqw; font-size: 3.1cqw; font-weight: 800; white-space: nowrap; }
+.sv-set { width: 4.4cqw; height: 4.4cqw; flex: none; }
+.sv-var { opacity: .7; }
+.sv-ser { margin-left: auto; padding: .4cqw 1.4cqw; border: 1px solid currentColor; }
+.sv-ser.is-none { border: 0; padding: 0; }
+.sv-mark { display: inline-block; flex: none; width: 3.6cqw; height: 3.6cqw; }
+.sv-mark-common { width: 3.2cqw; height: 3.2cqw; border-radius: 50%; background: #d9d0c0; box-shadow: 0 0 0 1px #1c1d20; }
+.sv-mark-rare { width: 3.2cqw; height: 3.2cqw; background: #4f8ef7; transform: rotate(45deg); box-shadow: 0 0 0 1px #1c1d20; }
+.sv-mark-mythic { width: 3.8cqw; height: 3.8cqw; border-radius: 50%; background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); box-shadow: 0 0 0 1px #1c1d20; }
+
+/* Light: a sheen across the gold and rainbow frames, and a rainbow over a foil photo that follows the pointer */
+.sv-fsheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.75) 45%, transparent 60%) 0 0 / 260% 100%;
+  mix-blend-mode: overlay; animation: sv-sheen 4s ease-in-out infinite alternate; }
+.sv-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none; mix-blend-mode: color-dodge; background-size: 260% 100%;
+  background-image: linear-gradient(115deg, transparent 18%, rgba(255,143,177,.6) 32%, rgba(255,214,107,.6) 42%, rgba(127,230,214,.6) 52%, rgba(143,184,255,.6) 62%, rgba(180,140,255,.6) 70%, transparent 84%);
+  animation: sv-sheen 5s ease-in-out infinite alternate; }
+.tilt.sv[data-on] .sv-sheen, .motion-tilt .jc > .tilt.sv .sv-sheen { animation: none; background-position: calc(var(--mx) * 1.2 - 10%) 0; }
+@keyframes sv-sheen { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+
+/* Grids show many cards at once: keep them still */
+.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen { animation: none !important; } }

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { JournalFace } from './Journal'
+import { SurveyFace } from './Survey'
 import { CAPS, FOIL_CAPS, type Fact, type IndexCard, type Pool, type Tier } from './data'
 
 export const TIER_COLOR: Record<Tier, string> = {
@@ -124,7 +124,8 @@ export function CardFace(props: {
   pool: Pool; card: IndexCard; serial: number | null; stamp?: Stamp; foil?: boolean
   size?: 'sm' | 'md' | 'lg'; showSerial?: boolean; breakout?: boolean
 }) {
-  return <JournalFace {...props} />
+  // The survey-sheet face (full redesign 2026-12-03); the Field Journal face (Journal.tsx) before it
+  return <SurveyFace {...props} />
 }
 
 export { CardBack } from './CardBack'

@@ -10,7 +10,7 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 **Gate to Phase 2: met 2026-11-28.** The pipeline runs for any country with one command, has been run for all of North America (86,371 cards), and the 100-card sample looks right. The "clean machine" part was dropped for a card pool backup (developer: solo dev, only live matters; see [[Decisions]]). Phase 1 is done; next is **Phase 2, the MVP build**, which the web demo and the `server/` logic have already started.
 
 ## What to do next
-**Full redesign, mock-ups approved 2026-12-03** (charcoal, side rail, new cards, variants and packs; [[Redesign]], canvas https://claude.ai/artifact/SCpa5tRY2FXiaboF4hTkoV). Stage 1 built 2026-12-03 (side rail, pack panels, Profile with milestones). Next: stage 2, the new card face; see [[Tasks]].
+**Full redesign, mock-ups approved 2026-12-03** (charcoal, side rail, new cards, variants and packs; [[Redesign]], canvas https://claude.ai/artifact/SCpa5tRY2FXiaboF4hTkoV). Stages 1-2 built 2026-12-03 (side rail, pack panels, Profile with milestones; the new card face). Next: stage 3, variants (retire Breakout, add the Obsidian mint); see [[Tasks]].
 
 **Live 2026-12-03: https://pulltheplanet.com, quiet launch for friends** (card files on Cloudflare R2 at `img.pulltheplanet.com`, site on Firebase Hosting, see [[Dev Log/2026-12-03]]). Next: try the location hometown with a fresh account, then share with friends; before the public launch, Firestore backups and age and username rules.
 
