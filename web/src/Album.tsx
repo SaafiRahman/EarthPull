@@ -8,8 +8,8 @@
 // Scale: a card face is only drawn once its cell comes near the screen, so 1,500 places open as fast as 30.
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CardFace } from './Card'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
 import { TIERS, type Pool, type Tier } from './data'
@@ -21,7 +21,8 @@ gsap.registerPlugin(useGSAP)
 const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const EASE_IN = 'power3.out', EASE_OUT = 'power2.in'
 const DEAL_MAX = 24 // only the first screenful is dealt; cards further down are already in place
-const fmt = (v: number) => v.toLocaleString('en-US')
+const DRAW_PER_FRAME = 6 // card faces drawn per frame (see `want`)
+const fmt = fmtInt
 
 const I = {
   close: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>,
@@ -112,24 +113,43 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const pages = Math.max(1, Math.ceil(shown.length / PER_SPREAD))
   const spread = shown.slice(page * PER_SPREAD, page * PER_SPREAD + PER_SPREAD)
 
-  // Cards are drawn once their cell nears the screen, and stay drawn
+  // Cards are drawn once their cell nears the screen, and stay drawn. They are drawn a few per frame, not all at once:
+  // a card face is detailed (charts, foils, photo), and drawing 30-40 of them in one frame stalled opening the album
+  // for ~0.6 s (2026-12-02). Until drawn, a cell shows a plain placeholder, and the deal hides the swap.
   const [seen, setSeen] = useState<Set<string>>(() => new Set())
+  const queue = useRef<{ keys: string[]; queued: Set<string>; raf: number }>({ keys: [], queued: new Set(), raf: 0 })
+  // Newest requests go first (what you are looking at now), and a new view or filter drops requests nobody waits for
+  const want = useCallback((keys: string[], reset = false) => {
+    const q = queue.current
+    if (reset) { q.keys = []; q.queued.clear() }
+    const fresh = keys.filter((k) => !q.queued.has(k))
+    fresh.forEach((k) => q.queued.add(k))
+    q.keys.unshift(...fresh)
+    if (q.raf || !q.keys.length) return
+    const step = () => {
+      const batch = q.keys.splice(0, DRAW_PER_FRAME)
+      batch.forEach((k) => q.queued.delete(k))
+      setSeen((s) => { if (batch.every((k) => s.has(k))) return s; const n = new Set(s); batch.forEach((k) => n.add(k)); return n })
+      q.raf = q.keys.length ? requestAnimationFrame(step) : 0
+    }
+    q.raf = requestAnimationFrame(step)
+  }, [])
+  useEffect(() => () => cancelAnimationFrame(queue.current.raf), [])
   useEffect(() => {
     const root = scroller.current
     if (!root || view !== 'scroll') return
-    let pending: string[] = [], raf = 0
+    want([], true)
     const io = new IntersectionObserver((es) => {
-      for (const e of es) if (e.isIntersecting) { pending.push((e.target as HTMLElement).dataset.k!); io.unobserve(e.target) }
-      if (pending.length && !raf) raf = requestAnimationFrame(() => {
-        const add = pending; pending = []; raf = 0
-        setSeen((s) => { const n = new Set(s); add.forEach((k) => n.add(k)); return n })
-      })
+      const keys: string[] = []
+      for (const e of es) if (e.isIntersecting) { keys.push((e.target as HTMLElement).dataset.k!); io.unobserve(e.target) }
+      want(keys)
     }, { root, rootMargin: '600px 0px' })
-    root.querySelectorAll<HTMLElement>('.a-cell[data-k]').forEach((el) => { if (!seen.has(el.dataset.k!)) io.observe(el) })
-    return () => { io.disconnect(); cancelAnimationFrame(raf) }
-    // seen is read only to skip cells already drawn; re-observing on every addition would loop
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, view, size])
+    root.querySelectorAll<HTMLElement>('.a-cell[data-k]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [groups, view, size, want])
+  // Pages: the spread's cards, the same way
+  const spreadKeys = JSON.stringify(spread.map((o) => o.key)) // a string, so the effect runs only when the spread changes (keys contain '|')
+  useEffect(() => { if (view === 'pages') want(JSON.parse(spreadKeys) as string[], true) }, [view, spreadKeys, want])
 
   // Open: the scrim darkens, the window arrives, the contents rows run down and the first cards are dealt
   useGSAP(() => {
@@ -139,8 +159,8 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
     const tl = gsap.timeline({ defaults: { ease: EASE_IN } })
     tl.from(scrim, { autoAlpha: 0, duration: 0.3, ease: 'power1.out' })
       .from(panel, { y: 40, scale: 0.97, autoAlpha: 0, duration: 0.55 }, 0.05)
-      .from(root.querySelectorAll('.row-in'), { x: -14, autoAlpha: 0, duration: 0.4, stagger: 0.02 }, 0.3)
-    deal(tl, root.querySelectorAll('.deal'), 0.35)
+    runIn(root.querySelectorAll('.row-in'), { x: -14, duration: 400, stagger: 20, at: 300 })
+    deal(root.querySelectorAll('.deal'), 350)
   }, { scope: box })
 
   const close = contextSafe(() => {
@@ -160,19 +180,23 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
 
   // Any filter or page change: the current cards slide out quickly, then the new ones are dealt
   const change = contextSafe((apply: () => void, dir = 1) => {
-    const cards = box.current!.querySelectorAll('.deal')
+    const cards = [...box.current!.querySelectorAll('.deal')]
     if (REDUCE || !cards.length) { apply(); return }
-    // The change must happen even if this exit is cut short (another tween on the same cards, or a slow frame)
+    // The change must happen even if this exit is cut short (cancelled by another change, or a slow frame)
     let done = false
     const go = () => { if (!done) { done = true; apply() } }
-    gsap.to(cards, { x: -30 * dir, autoAlpha: 0, duration: 0.16, ease: EASE_OUT, stagger: 0.006, overwrite: true, onComplete: go, onInterrupt: go })
+    stopMotion(box.current!)
+    const out = cards.map((el, i) => motion(el, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-30 * dir}px)`, opacity: 0 }],
+      { duration: 160, delay: i * 6, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' }))
+    out[out.length - 1].finished.then(go, go)
     setTimeout(go, 450)
   })
   const first = useRef(true)
   useGSAP(() => {
     if (first.current) { first.current = false; return } // the first deal is part of the open animation
     scroller.current?.scrollTo({ top: 0 })
-    deal(gsap.timeline(), box.current!.querySelectorAll('.deal'), 0)
+    stopMotion(box.current!) // the exit's hidden end state, on every card React kept (dealt again or not)
+    deal(box.current!.querySelectorAll('.deal'), 0)
   }, { scope: box, dependencies: [country, region, tier, version, sort, page, view, size] })
   // A country opening: its regions unroll and run down one by one
   useGSAP(() => {
@@ -180,12 +204,13 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
     const list = box.current!.querySelector(`[data-regions="${expanded}"]`)
     if (!list) return
     gsap.from(list, { height: 0, duration: 0.35, ease: 'power2.out', clearProps: 'height' })
-    gsap.from(list.children, { x: -10, autoAlpha: 0, duration: 0.3, stagger: 0.025, ease: EASE_IN, delay: 0.05 })
+    runIn(list.children, { x: -10, duration: 300, stagger: 25, at: 50 })
   }, { scope: box, dependencies: [expanded] })
   // The view switch's gold thumb slides to the chosen side
   useGSAP(() => {
     const thumb = box.current!.querySelector('.a-seg-thumb'), on = box.current!.querySelector('.a-seg button.on') as HTMLElement | null
-    if (thumb && on) gsap.to(thumb, { x: on.offsetLeft - 4, width: on.offsetWidth, duration: REDUCE ? 0 : 0.35, ease: 'back.out(1.6)' })
+    // Width set once, only the position animates: tweening width re-laid out the whole album on every frame (2026-12-02)
+    if (thumb && on) { gsap.set(thumb, { width: on.offsetWidth }); gsap.to(thumb, { x: on.offsetLeft - 4, duration: REDUCE ? 0 : 0.35, ease: 'back.out(1.6)' }) }
   }, { scope: box, dependencies: [view] })
 
   const pick = (c: string | null, r: string | null) => {
@@ -213,16 +238,9 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const scope = region ? pool.regions[region]?.name ?? region : cur?.name ?? 'all places'
 
   let dealt = 0
-  const card = (o: OwnedCard, cls: string, lazy: boolean) => {
-    const drawn = !lazy || seen.has(o.key)
-    return (
-      <button key={o.key} data-k={lazy ? o.key : undefined} className={`${cls} lift ${dealt++ < DEAL_MAX ? 'deal' : ''}`} onClick={() => setOpen(o)}
-        aria-label={`${o.card.label}, ${o.card.tier}${o.breakout ? ', Breakout' : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
-        {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} breakout={o.breakout} stamp={stampOf(o, state)} size="sm" /> : <i className="a-ph" />}
-        {o.copies > 1 ? <span className="a-copies">×{o.copies}</span> : null}
-      </button>
-    )
-  }
+  const card = (o: OwnedCard, cls: string, lazy: boolean) => (
+    <Cell key={o.key} pool={pool} o={o} cls={cls} lazy={lazy} drawn={seen.has(o.key)} deal={dealt++ < DEAL_MAX} stamp={stampOf(o, state)} onOpen={setOpen} />
+  )
 
   return (
     <div ref={box} className="a-albumbox">
@@ -348,12 +366,49 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   )
 }
 
+/** One card in the album. Memoised (2026-12-02, the Atlas lagged): a cell re-renders only when its own card changes,
+ *  not every time more cards scroll into view or a filter elsewhere changes. */
+const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen }: {
+  pool: Pool; o: OwnedCard; cls: string; lazy: boolean; drawn: boolean; deal: boolean; stamp: Stamp | undefined; onOpen: (o: OwnedCard) => void
+}) {
+  return (
+    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''}`} onClick={() => onOpen(o)}
+      aria-label={`${o.card.label}, ${o.card.tier}${o.breakout ? ', Breakout' : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
+      {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} breakout={o.breakout} stamp={stamp} size="sm" /> : <i className="a-ph" />}
+      {o.copies > 1 ? <span className="a-copies">×{o.copies}</span> : null}
+    </button>
+  )
+}, (a, b) => a.o === b.o && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool
+  && a.stamp?.kind === b.stamp?.kind && a.stamp?.place === b.stamp?.place && a.stamp?.date === b.stamp?.date)
+
+// Card and row motion uses the browser's Web Animations API, not GSAP (2026-12-02, the Atlas lagged): GSAP reads each
+// element's current transform before animating it, and with writes in between every read forced a full layout of the
+// album (380 forced layouts in one profile, ~45 ms each). element.animate() reads nothing, and its transform and
+// opacity run off the main thread. Only our own animations are tagged and stopped (cards also tilt).
+// Kept in a list (root.getAnimations() would also walk every card's own CSS animations).
+const running = new Set<Animation>()
+function motion(el: Element, frames: Keyframe[], o: KeyframeAnimationOptions): Animation {
+  const a = el.animate(frames, o)
+  running.add(a)
+  // a finished deal or slide-in has nothing left to undo; an exit keeps its hidden end state until stopped
+  if (o.fill !== 'forwards') a.finished.then(() => running.delete(a), () => running.delete(a))
+  return a
+}
+function stopMotion(root: Element) {
+  for (const a of running) if (root.contains((a.effect as KeyframeEffect | null)?.target ?? null)) { a.cancel(); running.delete(a) }
+}
+/** Rows slide in from the left one after another (the contents list). */
+function runIn(els: ArrayLike<Element>, o: { x: number; duration: number; stagger: number; at: number }) {
+  Array.from(els).forEach((el, i) => motion(el, REDUCE ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: `translateX(${o.x}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: REDUCE ? 150 : o.duration, delay: o.at + i * o.stagger, easing: 'cubic-bezier(.215,.61,.355,1)', fill: 'backwards' }))
+}
+
 /** Cards land one by one, as if dealt: from slightly below with a small tilt, settling with a soft overshoot. */
-function deal(tl: gsap.core.Timeline, cards: ArrayLike<Element>, at: number) {
-  // fromTo, not from: React keeps the same elements across filters, and they may still be hidden from the exit
-  const shown = { x: 0, y: 0, rotation: 0, scale: 1, autoAlpha: 1 }
-  if (REDUCE) { tl.fromTo(cards, { autoAlpha: 0 }, { ...shown, duration: 0.15 }, at); return }
-  tl.fromTo(cards, { x: 0, y: 26, rotation: () => gsap.utils.random(-5, 5), scale: 0.94, autoAlpha: 0 }, {
-    ...shown, duration: 0.5, ease: 'back.out(1.4)', stagger: 0.035, clearProps: 'transform',
-  }, at)
+function deal(cards: ArrayLike<Element>, at: number) {
+  Array.from(cards).forEach((el, i) => {
+    if (REDUCE) { motion(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: at, fill: 'backwards' }); return }
+    const r = (Math.random() * 10 - 5).toFixed(1)
+    motion(el, [{ transform: `translateY(26px) rotate(${r}deg) scale(.94)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: 500, delay: at + i * 35, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' })
+  })
 }

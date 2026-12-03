@@ -20,14 +20,14 @@ try {
   await sleep(7000)
   const before = await p.$$eval('.st', (els) => els.length)
   // a single place
-  const single = await p.$('.st:not(:has(b))')
+  const single = await p.$('.st:not(:has(b:not([hidden])))')
   const name = await single.evaluate((e) => e.getAttribute('aria-label'))
   await single.click(); await sleep(900)
   const opened = await p.$eval('[role="dialog"]', (e) => e.getAttribute('aria-label')).catch(() => null)
   await p.screenshot({ path: `${OUT}/single-open.png` })
   await p.keyboard.press('Escape'); await sleep(500)
   // the biggest group
-  const groups = await p.$$('.st:has(b)')
+  const groups = await p.$$('.st:has(b:not([hidden]))')
   let big = groups[0], n = 0
   for (const g of groups) { const k = +(await g.$eval('b', (e) => e.textContent)); if (k > n) { n = k; big = g } }
   const z0 = await p.evaluate(() => window.__world.getZoom())

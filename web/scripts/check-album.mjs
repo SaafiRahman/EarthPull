@@ -39,7 +39,8 @@ try {
   console.log('open', openMs, 'ms', JSON.stringify(stats))
   await p.screenshot({ path: `${OUT}/1-scroll.png` })
   // scroll down: more cards get drawn
-  await p.evaluate(() => document.querySelector('.a-scroll').scrollBy(0, 2500)); await sleep(800)
+  // faces are drawn a few per frame (Album.tsx, 2026-12-02); this software-rendered browser needs longer than a real one
+  await p.evaluate(() => document.querySelector('.a-scroll').scrollBy(0, 2500)); await sleep(2500)
   console.log('after scroll drawn', await p.evaluate(() => document.querySelectorAll('.a-cell .a-ph').length), 'placeholders left')
   await p.screenshot({ path: `${OUT}/2-scrolled.png` })
   // a country, then a region

@@ -67,18 +67,29 @@ export function mini(tier: Tier, face = '') {
 }
 function cardStack(o: OwnedCard, count: number, counts: number[]) {
   const el = document.createElement('button')
+  el.style.setProperty('--d', `${(Math.random() * 0.25).toFixed(2)}s`)
+  const face = hasPhoto(o) ? `<img src="${imageUrl(o.card.image)}" alt="" loading="lazy" decoding="async">` : '<img class="mc-logo" src="/favicon.svg" alt="">'
+  el.innerHTML = `<span class="st-wrap"><span class="st-unders"></span><span class="st-top">${mini(o.card.tier, face)}</span></span><b hidden></b><span class="st-pips" hidden></span>`
+  fillStack(el, o, count, counts)
+  return el
+}
+/** The parts of a stack that change when its group grows or shrinks (count, cards underneath, rarity dots). The top
+ *  card and its photo stay, so a regrouped stack is updated in place instead of rebuilt (developer, 2026-12-02: the
+ *  map lagged when zooming swapped between more and fewer stacks). */
+function fillStack(el: HTMLElement, o: OwnedCard, count: number, counts: number[]) {
   const size = count >= 100 ? 4 : count >= 10 ? 3 : count >= 2 ? 2 : 1
   el.className = `st st-${o.card.tier.toLowerCase()} st-n${size}`
-  el.style.setProperty('--d', `${(Math.random() * 0.25).toFixed(2)}s`)
   const present = TIERS.filter((_, i) => counts[i] > 0).reverse() // best first
   el.setAttribute('aria-label', count > 1 ? `${count} places around ${o.card.label}: ${present.map((t) => `${counts[TIERS.indexOf(t)]} ${t}`).join(', ')}` : `${o.card.label} (${o.card.tier})`)
   // the cards underneath: the group's other rarities first, then more of the top card's
   const others = present.filter((t) => t !== o.card.tier)
-  const under = Array.from({ length: size - 1 }, (_, k) => `<span class="st-under st-u${k + 1}">${mini(others[k] ?? o.card.tier)}</span>`).join('')
-  const face = hasPhoto(o) ? `<img src="${imageUrl(o.card.image)}" alt="" loading="lazy">` : '<img class="mc-logo" src="/favicon.svg" alt="">'
-  const pips = count > 1 && present.length > 1 ? `<span class="st-pips">${present.map((t) => `<i class="pip pip-${t.toLowerCase()}"></i>`).join('')}</span>` : ''
-  el.innerHTML = `<span class="st-wrap">${under}<span class="st-top">${mini(o.card.tier, face)}</span></span>${count > 1 ? `<b>${count > 999 ? Math.round(count / 100) / 10 + 'k' : count}</b>` : ''}${pips}`
-  return el
+  el.querySelector('.st-unders')!.innerHTML = Array.from({ length: size - 1 }, (_, k) => `<span class="st-under st-u${k + 1}">${mini(others[k] ?? o.card.tier)}</span>`).join('')
+  const badge = el.querySelector('b')!
+  badge.hidden = count <= 1
+  badge.textContent = count > 999 ? `${Math.round(count / 100) / 10}k` : String(count)
+  const pips = el.querySelector<HTMLElement>('.st-pips')!
+  pips.hidden = !(count > 1 && present.length > 1)
+  pips.innerHTML = pips.hidden ? '' : present.map((t) => `<i class="pip pip-${t.toLowerCase()}"></i>`).join('')
 }
 
 export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hidden: boolean; onOpenCard: (o: OwnedCard) => void }) {
@@ -107,43 +118,63 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
     const m = g.map
     gsap.set(box.current, { autoAlpha: 0 })
 
-    // Stacks: a clustered source, and DOM markers only for the groups and places the source has on screen
-    const markers = new Map<string, maplibregl.Marker>()
+    // Stacks: a clustered source, and DOM markers only for the groups and places the source has on screen.
+    // Each marker is keyed by its top card, which belongs to one group at a time: when zooming regroups the places,
+    // a stack whose top card stays on top is moved and updated in place (no new element, photo or drop-in), and only
+    // groups with a new top card are built. Before 2026-12-02 every regroup rebuilt every stack (1,084 stacks built
+    // over six zooms with 25 on screen; scripts/map-zoom-perf.mjs).
+    type Stack = { marker: maplibregl.Marker; node: HTMLElement; sig: string; at: [number, number]; cluster?: number; o: OwnedCard }
+    const markers = new Map<string, Stack>()
     const update = () => {
-      if (!m.getSource('owned')) return
+      if (!m.getSource('owned') || !m.isSourceLoaded('owned')) return
       const keep = new Set<string>()
+      // Only places on screen or near it (a third of a screen around it): loaded tiles reach well past the edges, and
+      // at zoom 5 half the stacks built were off screen. A pan brings the rest in when it ends.
+      const cv = m.getCanvas(), w = cv.clientWidth, h = cv.clientHeight, mx = w / 3, my = h / 3
       for (const f of m.querySourceFeatures('owned')) {
         const p = f.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; best: number; pbest: number; ix?: number } & Record<string, number>
         const face = p.pbest >= 0 ? p.pbest : p.best
         const ix = p.cluster ? 99999 - (face % 100000) : p.ix!
         const o = list.current[ix]
         if (!o) continue
-        // the key carries what the marker shows, so a group that changes gets a new one
-        const key = p.cluster ? `c${p.cluster_id}:${p.point_count}:${o.card.id}:${TIERS.map((_, i) => p[`n${i}`] ?? 0).join('.')}` : `p${o.card.id}`
-        if (keep.has(key)) continue
-        keep.add(key)
-        if (markers.has(key)) continue
+        const key = o.card.id
+        if (keep.has(key)) continue // the same group again, from a neighbouring tile
         const at = (f.geometry as { coordinates: [number, number] }).coordinates
+        const xy = m.project(at)
+        if (xy.x < -mx || xy.y < -my || xy.x > w + mx || xy.y > h + my) continue
+        keep.add(key)
+        const count = p.cluster ? p.point_count! : 1
         const counts = TIERS.map((_, i) => p[`n${i}`] ?? 0)
-        const node = cardStack(o, p.cluster ? p.point_count! : 1, counts)
+        const sig = `${count}:${counts.join('.')}`
+        const had = markers.get(key)
+        if (had) {
+          if (had.at[0] !== at[0] || had.at[1] !== at[1]) { had.marker.setLngLat(at); had.at = at }
+          if (had.sig !== sig) { fillStack(had.node, o, count, counts); had.sig = sig }
+          had.cluster = p.cluster ? p.cluster_id : undefined
+          had.o = o
+          continue
+        }
+        const node = cardStack(o, count, counts)
+        const st: Stack = { marker: null as unknown as maplibregl.Marker, node, sig, at, cluster: p.cluster ? p.cluster_id : undefined, o }
         node.addEventListener('click', (e) => {
           e.stopPropagation()
-          if (p.cluster) {
+          if (st.cluster != null) {
             // a group: zoom in until it splits
-            void (m.getSource('owned') as maplibregl.GeoJSONSource).getClusterExpansionZoom(p.cluster_id!).then((z) => {
-              const to = { center: at, zoom: Math.min(z + 0.3, 12) }
+            void (m.getSource('owned') as maplibregl.GeoJSONSource).getClusterExpansionZoom(st.cluster).then((z) => {
+              const to = { center: st.at, zoom: Math.min(z + 0.3, 12) }
               if (REDUCE) m.jumpTo(to); else m.easeTo({ ...to, duration: 900 })
             })
-          } else open.current(o)
+          } else open.current(st.o)
         })
         // MapLibre owns the marker element's position and transform: the stack (which animates and is position:
         // relative) goes inside a plain wrapper, or the stacks drift and push each other along
         const wrap = document.createElement('div')
         wrap.className = 'st-marker' // hidden while a pack plays on this globe (TourMap), so new places don't give themselves away
         wrap.appendChild(node)
-        markers.set(key, new maplibregl.Marker({ element: wrap }).setLngLat(at).addTo(m))
+        st.marker = new maplibregl.Marker({ element: wrap }).setLngLat(at).addTo(m)
+        markers.set(key, st)
       }
-      for (const [k, mk] of markers) if (!keep.has(k)) { mk.remove(); markers.delete(k) }
+      for (const [k, st] of markers) if (!keep.has(k)) { st.marker.remove(); markers.delete(k) }
     }
     refresh.current = update
 
@@ -156,11 +187,20 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
       m.addLayer({ id: 'owned-hidden', type: 'circle', source: 'owned', paint: { 'circle-opacity': 0, 'circle-radius': 1 } })
     })
     m.on('moveend', update)
-    // Cards grow as you zoom in, so close up you can see the photos: 1x at zoom 3 and below, up to 2.5x by zoom 9
-    const grow = () => { const z = m.getZoom(); box.current?.style.setProperty('--zs', String(1 + 1.5 * Math.min(1, Math.max(0, (z - 3) / 6)))) }
-    m.on('zoom', grow)
+    // Cards grow as you zoom in, so close up you can see the photos: 1x at zoom 3 and below, up to 2.5x by zoom 9.
+    // Set at most once a frame, in small steps. The card art is drawn once at its largest size and only shrunk by the
+    // GPU (atlas.css, "Zoom growth"); until 2026-12-02 every zoom frame redrew every stack (scripts/map-zoom-perf.mjs).
+    let zs = '', growing = 0
+    const grow = () => {
+      growing = 0
+      const z = m.getZoom()
+      const next = (1 + 1.5 * Math.min(1, Math.max(0, (z - 3) / 6))).toFixed(2)
+      if (next !== zs) { zs = next; box.current?.style.setProperty('--zscale', next) }
+    }
+    m.on('zoom', () => { if (!growing) growing = requestAnimationFrame(grow) })
     grow()
-    m.on('sourcedata', (e) => { if (e.sourceId === 'owned' && m.isSourceLoaded('owned')) update() })
+    // The source re-clusters as tiles load: regroup then, but not in the middle of a zoom or pan (moveend does it)
+    m.on('sourcedata', (e) => { if (e.sourceId === 'owned' && !m.isMoving()) update() })
 
     g.ready.then(() => {
       gsap.to(box.current, { autoAlpha: 1, duration: REDUCE ? 0.2 : 0.9, ease: 'power1.out' })
@@ -169,7 +209,7 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
       m.setMinZoom(1.2); m.setMaxZoom(14)
       m.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     })
-    return () => { markers.forEach((mk) => mk.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null }
+    return () => { cancelAnimationFrame(growing); markers.forEach((st) => st.marker.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null }
   }, [])
 
   // New places: refresh the source; the stacks redraw from it

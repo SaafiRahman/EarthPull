@@ -181,9 +181,7 @@
 .world-map .maplibregl-ctrl-group button + button { border-top: 1px solid rgba(226,184,90,.3); }
 .world-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(84%) sepia(40%) saturate(500%) hue-rotate(350deg); }
 .world-map .maplibregl-ctrl-group button:hover { background: rgba(226,184,90,.15); }
-/* stacks grow with the zoom (--zs, set by WorldMap) */
-.world-map .st { --w: calc(26px * var(--zs, 1)); }
-.world-map .st-n2 { --w: calc(30px * var(--zs, 1)); } .world-map .st-n3 { --w: calc(34px * var(--zs, 1)); } .world-map .st-n4 { --w: calc(40px * var(--zs, 1)); }
+/* sizes inside the card art follow --zs (2.5 on the home globe: drawn at the largest size, see "Zoom growth" below) */
 .world-map .st-card { border-radius: calc(4px * var(--zs, 1)); padding: calc(2px * var(--zs, 1)); }
 
 /* ---- mini rarity cards on the globe (developer, 2026-11-29), replacing the plain photo stacks above */
@@ -232,6 +230,25 @@
 @keyframes mc-spin { to { --ang: 360deg; } }
 /* the group's rarities, as a row of dots under the stack */
 .st-pips { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: flex; gap: 2px; padding: 2px 4px; border-radius: 99px; background: rgba(20,4,8,.75); }
+.st-pips[hidden], .st b[hidden] { display: none; }
+/* Zoom growth on the home globe (--zscale, 1 to 2.5, set by WorldMap; rewritten 2026-12-02, the map lagged).
+   The card art (.st-wrap) is laid out and drawn once at its largest size (--zs 2.5) on its own GPU layer, then shrunk
+   by the GPU to the current zoom: a layer that is only resized is never redrawn. Redrawing the gradients and photos at
+   every new size cost up to ~150 ms when a zoom ended. The stack box (.st) takes the shrunk size, so the count badge
+   and rarity dots keep their size and sit at its corner as before. */
+.world-map { --zs: 2.5; }
+.world-map .st { --w0: 26px; --w: calc(var(--w0) * var(--zscale, 1)); }
+.world-map .st-n2 { --w0: 30px; } .world-map .st-n3 { --w0: 34px; } .world-map .st-n4 { --w0: 40px; }
+.world-map .st-wrap { inset: auto; left: 0; top: 0; width: calc(var(--w0) * 2.5); aspect-ratio: 5/7; transform-origin: 0 0;
+  scale: calc(var(--zscale, 1) / 2.5); will-change: transform; }
+/* the offsets inside the art are at the large size too */
+.world-map .st:hover .st-wrap { transform: translate(-6%, calc(-6% - 10px)) scale(1.12); }
+.world-map .st-u1 { transform: translate(7.5px, 5px) rotate(7deg); }
+.world-map .st-u2 { transform: translate(-7.5px, 7.5px) rotate(-8deg); }
+.world-map .st-u3 { transform: translate(12.5px, 12.5px) rotate(13deg); }
+.world-map .st:hover .st-u1 { transform: translate(22.5px, 2.5px) rotate(16deg); }
+.world-map .st:hover .st-u2 { transform: translate(-22.5px, 5px) rotate(-16deg); }
+.world-map .st:hover .st-u3 { transform: translate(35px, 12.5px) rotate(28deg); }
 .pip { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 0 .5px rgba(255,255,255,.5); }
 .pip-common { background: #d9d0c0; } .pip-rare { background: #4f8ef7; } .pip-epic { background: #a970f7; } .pip-legendary { background: #f3b63f; box-shadow: 0 0 4px #f3b63f; }
 .pip-mythic { background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); box-shadow: 0 0 4px #ff5f8f; }
@@ -241,6 +258,12 @@
 .ico { display: inline-flex; width: 20px; height: 20px; flex: none; }
 .ico svg { width: 100%; height: 100%; }
 .a-albumbox button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+/* Looping card effects (spinning holo borders, foil sweeps, pulsing auras, twinkles) repaint every frame. The album's
+   thumbnails hold still and come alive under the pointer, and everything behind the open album (map stacks, the pack
+   in the dock) pauses (developer, 2026-12-02: the Atlas lagged; an idle open album spent ~35% of its time painting).
+   Deal and slide-in motion uses element.animate (Album.tsx), which this doesn't touch. */
+.a-albumbox :is(.a-cell, .a-slot):not(:hover) * { animation-play-state: paused !important; }
+body:has(.a-albumbox) *:not(.a-albumbox, .a-albumbox *) { animation-play-state: paused !important; }
 .a-scrim { position: fixed; inset: 0; z-index: 8; background: radial-gradient(ellipse at center, rgba(30,6,12,.35), rgba(20,4,8,.72)); }
 .a-album { position: fixed; z-index: 9; left: 50%; top: 50%; translate: -50% -50%; border-radius: 22px; color: #f7efe4; }
 .a-album2 { width: min(1500px, calc(100vw - 80px)); height: min(840px, calc(100vh - 70px)); padding: 22px 26px; display: flex; gap: 22px; }
@@ -312,6 +335,10 @@
 .a-group > h3 b { font: 800 15px var(--m-body); color: #4a0f1d; }
 .a-group > h3 small { font: 500 12px var(--m-body); color: #8a6f4b; }
 .a-group > h3 i { position: absolute; left: 20px; bottom: 6px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, #a8731f, #e2b85a); max-width: calc(100% - 40px); }
+/* Region groups off screen skip style, layout and paint (developer, 2026-12-02: the Atlas lagged; laying out every
+   card of a 400-place sheet took ~0.5 s on each view switch). The group spans the sheet's side padding so the cards'
+   tilt and shadows are not clipped by its paint containment. */
+.a-group { content-visibility: auto; contain-intrinsic-size: auto 600px; margin: 0 -20px; padding: 0 20px; }
 .a-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cw), 1fr)); gap: 14px; padding: 8px 0 10px; }
 .a-cell, .a-slot { position: relative; display: block; aspect-ratio: 5/7; padding: 0; text-align: left; }
 /* a card not drawn yet: a faint page in its place */
@@ -376,6 +403,7 @@
   .a-find-cards { flex: 1 0 100%; }
   .a-sort { height: 38px; flex: 1; }
   .a-scroll { padding: 0 10px 18px; }
+  .a-group { margin: 0 -10px; padding: 0 10px; }
   .a-group > h3 { margin: 0 -10px; padding: 12px 10px 8px; font-size: 15px; flex-wrap: wrap; }
   .a-scroll-S { --cw: 92px; } .a-scroll-M { --cw: 136px; } .a-scroll-L { --cw: 100%; }
   .a-grid { gap: 10px; }
