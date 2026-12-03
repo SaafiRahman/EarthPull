@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 public/data/
 dist
+
+# Firebase CLI deploy cache
+.firebase/
