@@ -171,8 +171,8 @@
 .st:hover .st-u3 { transform: translate(14px, 5px) rotate(28deg); }
 .st-legendary .st-card { box-shadow: 0 0 0 1.5px var(--c), 0 0 12px 2px rgba(243,182,63,.7), 0 3px 8px rgba(20,4,8,.5); }
 .st-mythic .st-card { background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); box-shadow: 0 0 14px 3px rgba(255,95,143,.6), 0 3px 8px rgba(20,4,8,.5); }
-.st b { position: absolute; z-index: 2; top: -8px; right: -12px; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 9px; font: 800 11px/18px "Figtree", sans-serif; text-align: center;
-  color: #3a0b17; background: linear-gradient(180deg, #fbe7ae, #e2b85a); box-shadow: 0 0 0 1.5px #3a0b17, 0 2px 4px rgba(0,0,0,.35); }
+.st b { position: absolute; z-index: 2; top: -8px; right: -12px; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 3px; font: 800 11px/18px "Figtree", sans-serif; text-align: center;
+  font-variant-numeric: tabular-nums; color: #eef1ea; background: #1e2420; box-shadow: 0 0 0 1.5px #eef1ea, 0 2px 4px rgba(0,0,0,.35); }
 @keyframes st-drop { from { opacity: 0; transform: translateY(-14px) scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .st { animation: none; } .st-wrap, .st-under { transition: none; } }
 /* the waiting packs are pictures: clicks go through them to the map stacks underneath */
@@ -193,48 +193,45 @@
 .world-map .st-card { display: none; }
 .st-top, .st-under { position: absolute; inset: 0; }
 .st-under { box-shadow: none; background: none; }
-.mc { position: absolute; inset: 0; display: block; border-radius: calc(3.5px * var(--zs, 1)); overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 calc(3px * var(--zs, 1)) calc(7px * var(--zs, 1)) rgba(20,4,8,.55); }
-.mc-spine { position: absolute; left: 0; top: 0; bottom: 0; width: 13%; }
-.mc-photo { position: absolute; left: 21%; right: 8%; top: 8%; height: 52%; overflow: hidden; border-radius: 1px; background: #fff; box-shadow: 0 0 0 calc(1.2px * var(--zs, 1)) #fff, 0 1px 2px rgba(0,0,0,.35); }
+.mc { position: absolute; inset: 0; display: block; border-radius: calc(1.5px * var(--zs, 1)); overflow: hidden; background: #eef1ea; color: #1e2420;
+  box-shadow: 0 0 0 calc(.6px * var(--zs, 1)) var(--edge, #1e2420), 0 calc(3px * var(--zs, 1)) calc(6px * var(--zs, 1)) rgba(14,20,17,.5); }
+/* Survey-sheet mini cards (developer, 2026-12-03: survey-map redesign, "just change the design of the mini cards").
+   The collar is the strip along the top of a map sheet; here it is a solid band in the rarity's colour, with two ink
+   ticks for the corner coordinates. Rarity keeps the game's established colours (developer, 2026-12-03: "almost
+   every game uses these colours for rarities. dont change that part"): Common grey, Rare blue, Epic purple,
+   Legendary gold, Mythic pink and rainbow. */
+.mc-collar { position: absolute; left: 0; right: 0; top: 0; height: 15%; background: var(--collar, #d9d0c0);
+  border-bottom: calc(.5px * var(--zs, 1)) solid #1e2420; }
+.mc-collar::before, .mc-collar::after { content: ''; position: absolute; top: 38%; width: 22%; height: 24%; background: var(--tick, #1e2420); opacity: .7; }
+.mc-collar::before { left: 7%; } .mc-collar::after { right: 7%; }
+.mc-photo { position: absolute; left: 8%; right: 8%; top: 21%; height: 50%; overflow: hidden; background: #c9cec4; outline: calc(.5px * var(--zs, 1)) solid #1e2420; }
 .mc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.mc-photo .mc-logo { object-fit: contain; padding: 14%; box-sizing: border-box; background: radial-gradient(circle at 50% 40%, #6b1a2b, #3a0b17); }
-/* two "text lines" under the photo, like the card's name and facts */
-.mc-lines { position: absolute; left: 21%; right: 14%; top: 68%; height: 18%;
-  background: linear-gradient(currentColor 0 0) 0 0 / 80% 22% no-repeat, linear-gradient(currentColor 0 0) 0 100% / 55% 14% no-repeat; opacity: .55; }
-.mc-seal { position: absolute; right: 5%; top: 4%; width: 26%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-/* Common: cream notebook, burgundy spine */
-.mc-common { background: radial-gradient(circle, rgba(90,60,40,.18) .5px, transparent .8px) 0 0 / 4px 4px, linear-gradient(170deg, #fbf5e8, #efe4cc); color: #4a2a1a; }
-.mc-common .mc-spine { background: linear-gradient(90deg, #3a0b17, #6b1a2b); }
-/* Rare: pale sea chart, navy spine, blue tape on the photo */
-.mc-rare { background: repeating-conic-gradient(from 0deg at 80% 85%, rgba(47,95,176,.18) 0 1deg, transparent 1deg 11deg), radial-gradient(120% 90% at 30% 15%, #f4f8fc, #c9daec); color: #163a7a;
-  box-shadow: 0 0 0 1px #4f8ef7, 0 0 calc(5px * var(--zs, 1)) rgba(79,142,247,.6), 0 calc(3px * var(--zs, 1)) calc(7px * var(--zs, 1)) rgba(20,4,8,.5); }
-.mc-rare .mc-spine { background: linear-gradient(90deg, #0d1f40, #23488a); }
-.mc-rare .mc-photo::after { content: ''; position: absolute; left: -10%; top: -6%; width: 45%; height: 22%; background: rgba(110,165,245,.85); transform: rotate(-30deg); }
-/* Epic: violet night sky with stars, a purple seal */
-.mc-epic { background: radial-gradient(circle at 30% 80%, #fff 0 .6px, transparent 1px), radial-gradient(circle at 70% 88%, #fff 0 .5px, transparent .9px), radial-gradient(circle at 55% 72%, #e9e0ff 0 .5px, transparent .9px), radial-gradient(120% 90% at 60% 30%, #3b1d63, #1c0d33 60%, #0f0820); color: #e9e0ff;
-  box-shadow: 0 0 0 1px #a970f7, 0 0 calc(7px * var(--zs, 1)) rgba(169,112,247,.75), 0 calc(3px * var(--zs, 1)) calc(7px * var(--zs, 1)) rgba(20,4,8,.5); }
-.mc-epic .mc-spine { background: linear-gradient(90deg, #1a0b2e, #3f2170); }
-.mc-epic .mc-photo { box-shadow: 0 0 0 calc(1.2px * var(--zs, 1)) #c9a8ff, 0 1px 2px rgba(0,0,0,.5); }
-.mc-epic .mc-seal { background: radial-gradient(circle at 35% 30%, #e2ccff, #a970f7 50%, #5b2f99); }
-/* Legendary: gold leaf, black spine with gold bands, a gold coin, a glow */
-.mc-legendary { background: radial-gradient(circle at 22% 12%, rgba(255,255,240,.7), transparent 30%), linear-gradient(150deg, #fbe7a6 0%, #dca84a 25%, #f7dc90 45%, #b8801f 68%, #ecc767 88%); color: #4a0f1d;
-  box-shadow: 0 0 0 1px #fff3c4, 0 0 calc(10px * var(--zs, 1)) rgba(255,200,90,.9), 0 calc(3px * var(--zs, 1)) calc(7px * var(--zs, 1)) rgba(20,4,8,.5); }
-.mc-legendary .mc-spine { background: repeating-linear-gradient(0deg, transparent 0 18%, #e2b85a 18% 22%, transparent 22% 40%), linear-gradient(90deg, #0d0507, #2a1410); }
-.mc-legendary .mc-photo { box-shadow: 0 0 0 calc(1.2px * var(--zs, 1)) #f6dc95, 0 0 0 calc(2px * var(--zs, 1)) #8a5a12; }
-.mc-legendary .mc-seal { background: radial-gradient(circle at 35% 30%, #fff6d8, #e2b85a 45%, #8a5a12); box-shadow: 0 0 0 1px #6a4008; }
-/* Mythic: black page, turning rainbow border, rainbow spine and seal */
-.mc-mythic { background: radial-gradient(circle at 40% 82%, #fff 0 .6px, transparent 1px), radial-gradient(circle at 75% 75%, #fff 0 .5px, transparent .9px), radial-gradient(120% 90% at 50% 20%, #2a1a36, #07040b 75%); color: #ffd6ec; }
-.mc-mythic::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: calc(1.6px * var(--zs, 1));
-  background: conic-gradient(from var(--ang, 0deg), #ff8fb1, #ffd66b, #7fe6d6, #8fb8ff, #b48cff, #ff8fb1); animation: mc-spin 4s linear infinite;
-  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.mc-photo .mc-logo { object-fit: contain; padding: 16%; box-sizing: border-box; background: #2b3a33; }
+/* the place's name (bold) and its region (thin), under the photo */
+.mc-lines { position: absolute; left: 8%; right: 8%; top: 76%; height: 15%;
+  background: linear-gradient(currentColor 0 0) 0 0 / 78% 38% no-repeat, linear-gradient(currentColor 0 0) 0 100% / 50% 18% no-repeat; opacity: .8; }
+/* Epic and up: the survey mark in the corner */
+.mc-mark { position: absolute; right: 7%; bottom: 7%; width: 20%; aspect-ratio: 1; }
+.mc-common { --edge: #1e2420; --collar: #d9d0c0; }
+.mc-rare { --edge: #2f6fd6; --collar: #4f8ef7; --tick: #eef1ea;
+  box-shadow: 0 0 0 calc(.8px * var(--zs, 1)) #4f8ef7, 0 0 calc(4px * var(--zs, 1)) rgba(79,142,247,.55), 0 calc(3px * var(--zs, 1)) calc(6px * var(--zs, 1)) rgba(14,20,17,.5); }
+.mc-epic { --edge: #8a4fe0; --collar: #a970f7; --tick: #eef1ea;
+  box-shadow: 0 0 0 calc(.9px * var(--zs, 1)) #a970f7, 0 0 calc(6px * var(--zs, 1)) rgba(169,112,247,.7), 0 calc(3px * var(--zs, 1)) calc(6px * var(--zs, 1)) rgba(14,20,17,.5); }
+.mc-epic .mc-mark { background: #1e2420; clip-path: polygon(50% 8%, 96% 92%, 4% 92%); }
+.mc-legendary { --edge: #b8801f; --collar: linear-gradient(150deg, #fbe7a6, #e2b85a 45%, #f7dc90 70%, #b8801f);
+  box-shadow: 0 0 0 calc(1.2px * var(--zs, 1)) #f3b63f, 0 0 calc(8px * var(--zs, 1)) rgba(243,182,63,.85), 0 calc(3px * var(--zs, 1)) calc(6px * var(--zs, 1)) rgba(14,20,17,.5); }
+.mc-legendary .mc-mark { border-radius: 50%; background: radial-gradient(circle, transparent 34%, #8a5a12 36% 44%, transparent 46%), radial-gradient(circle at 35% 30%, #fff6d8, #e2b85a 50%, #8a5a12);
+  box-shadow: 0 0 0 calc(.4px * var(--zs, 1)) #6a4008; }
+/* Mythic: a rainbow collar and mark, a pink edge and glow, and a faint rainbow sheen over the photo */
+.mc-mythic { color: #6b1f3f; --collar: linear-gradient(90deg, #ff8fb1, #ffd66b, #7fe6d6, #8fb8ff, #b48cff); --tick: #1e2420;
+  box-shadow: 0 0 0 calc(1.2px * var(--zs, 1)) #ff5f8f, 0 0 calc(8px * var(--zs, 1)) rgba(255,95,143,.85), 0 calc(3px * var(--zs, 1)) calc(6px * var(--zs, 1)) rgba(14,20,17,.5); }
+.mc-mythic .mc-photo { outline-color: #ff5f8f; }
+.mc-mythic .mc-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,143,177,.35), rgba(255,214,107,.2) 30%, rgba(127,230,214,.25) 55%, rgba(180,140,255,.35)); mix-blend-mode: screen; }
+.mc-mythic .mc-mark { border-radius: 50%; background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); box-shadow: 0 0 0 calc(.5px * var(--zs, 1)) #1e2420; }
+.st-legendary .st-top { filter: drop-shadow(0 0 calc(5px * var(--zs, 1)) rgba(243,182,63,.6)); }
 .st-mythic .st-top { filter: drop-shadow(0 0 calc(7px * var(--zs, 1)) rgba(255,95,143,.8)); }
-.mc-mythic .mc-spine { background: linear-gradient(180deg, #ff8fb1, #ffd66b, #7fe6d6, #8fb8ff, #b48cff); }
-.mc-mythic .mc-seal { background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); }
-@property --ang { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
-@keyframes mc-spin { to { --ang: 360deg; } }
 /* the group's rarities, as a row of dots under the stack */
-.st-pips { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: flex; gap: 2px; padding: 2px 4px; border-radius: 99px; background: rgba(20,4,8,.75); }
+.st-pips { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: flex; gap: 2px; padding: 2px 4px; border-radius: 2px; background: rgba(30,36,32,.85); }
 .st-pips[hidden], .st b[hidden] { display: none; }
 /* Zoom growth on the home globe (--zscale, 1 to 2.5, set by WorldMap; rewritten 2026-12-02, the map lagged).
    The card art (.st-wrap) is laid out and drawn once at its largest size (--zs 2.5) on its own GPU layer, then shrunk
@@ -257,7 +254,6 @@
 .pip { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 0 .5px rgba(255,255,255,.5); }
 .pip-common { background: #d9d0c0; } .pip-rare { background: #4f8ef7; } .pip-epic { background: #a970f7; } .pip-legendary { background: #f3b63f; box-shadow: 0 0 4px #f3b63f; }
 .pip-mythic { background: conic-gradient(#ff8fb1, #ffd66b, #7fe6d6, #b48cff, #ff8fb1); box-shadow: 0 0 4px #ff5f8f; }
-@media (prefers-reduced-motion: reduce) { .mc-mythic::before { animation: none; } }
 
 /* ---- stage 4: the Atlas album (from web/mock, direction A collection v3) */
 .ico { display: inline-flex; width: 20px; height: 20px; flex: none; }

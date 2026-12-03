@@ -57,13 +57,15 @@ function geojson(list: OwnedCard[]) {
 }
 
 /** A stack of mini cards (developer, 2026-11-29: "mini version cards for each rarity... so you can see what rarity
- *  cards you have where"). Each mini card is a tiny Field Journal page in its rarity's material: Common cream, Rare sea
- *  chart, Epic night sky, Legendary gold leaf, Mythic black holo, with the photo (or the compass back) and a spine. The
- *  top card is the group's best card with a photo; the cards under it show the group's other rarities, best first;
- *  a row of dots under a group names every rarity in it. More cards make a taller stack (1, 2-9, 10-99, 100+). */
+ *  cards you have where"). Since the survey-map redesign (developer, 2026-12-03) each mini card is a tiny survey sheet:
+ *  map paper with an ink edge, a collar strip along the top, the photo (or the logo) and a name line. The edge and collar
+ *  carry the rarity in the game's established colours (Common grey, Rare blue, Epic purple, Legendary gold, Mythic
+ *  pink and rainbow; developer, 2026-12-03: "dont change that part"); Epic and up add a mark in the corner. The top card is the group's best card with a photo; the cards under it show
+ *  the group's other rarities, best first; a row of dots under a group names every rarity in it. More cards make a
+ *  taller stack (1, 2-9, 10-99, 100+). */
 export function mini(tier: Tier, face = '') {
   const t = tier.toLowerCase()
-  return `<span class="mc mc-${t}"><i class="mc-spine"></i><span class="mc-photo">${face}</span><i class="mc-lines"></i>${RANK(tier) >= 2 ? '<i class="mc-seal"></i>' : ''}</span>`
+  return `<span class="mc mc-${t}"><i class="mc-collar"></i><span class="mc-photo">${face}</span><i class="mc-lines"></i>${RANK(tier) >= 2 ? '<i class="mc-mark"></i>' : ''}</span>`
 }
 function cardStack(o: OwnedCard, count: number, counts: number[]) {
   const el = document.createElement('button')
