@@ -3,7 +3,7 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { LocalUsed, NoPacks, NoTownNearby, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
+import { LocalUsed, NoPacks, NoTownNearby, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
 
 initializeApp()
@@ -61,15 +61,21 @@ export const resetPacksForTesting = onCall(OPTS, async (req) => {
   return { ok: true }
 })
 
+/** The hometown comes from the player's location, not a typed town (developer, 2026-12-03), so nobody can pick a town
+ *  for the rare cards near it. `lat`, `lon`: the rough position the browser was given (rounded to about 1 km); the
+ *  server picks the nearest town the same way the local pack does and stores only that town, never the position.
+ *  Returns { town }. */
 export const setHometown = onCall(OPTS, async (req) => {
   const uid = req.auth?.uid
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
-  const cardId = String(req.data?.cardId ?? '')
-  const card = loadPool().byId.get(cardId)
-  if (!card || !cardId.startsWith('gn:')) throw new HttpsError('invalid-argument', 'Pick a town from the list.')
+  const lat = Number(req.data?.lat), lon = Number(req.data?.lon)
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    throw new HttpsError('invalid-argument', 'Your hometown needs your location.')
+  }
   const state = await db.doc(`pack_state/${uid}`).get()
   if ((state.data()?.opened ?? 0) > 0) throw new HttpsError('failed-precondition', 'The hometown pack has already been opened.')
-  // Only the town is stored (Game Design privacy rules), never an exact location.
-  await db.doc(`users/${uid}`).set({ hometownCard: cardId }, { merge: true })
-  return { ok: true }
+  const town = nearestTown(loadPool(), lat, lon)
+  if (!town) throw new HttpsError('failed-precondition', 'There are no towns near you in the game yet.')
+  await db.doc(`users/${uid}`).set({ hometownCard: town.id }, { merge: true })
+  return { town: town.id }
 })

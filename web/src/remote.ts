@@ -76,7 +76,7 @@ export interface Remote {
   signIn: () => Promise<void>
   signOut: () => Promise<void>
   open: (kind: 'normal' | 'local') => Promise<Pulled[]>
-  setHometown: (h: Hometown) => Promise<void>
+  setHometown: () => Promise<string> // from the player's location; resolves with the town's name
   resetForTesting: (which: 'normal' | 'local') => Promise<void>
 }
 
@@ -151,8 +151,14 @@ export function useRemote(pool: Pool | null): Remote {
         throw new Error(e instanceof Error && !(e as FunctionsError).code ? e.message : message(e))
       }
     },
-    setHometown: async (h) => {
-      await httpsCallable(getFunctions(firebase(), 'us-central1'), 'setHometown')({ cardId: h.id })
+    setHometown: async () => {
+      try {
+        const at = await position()
+        const res = await httpsCallable<object, { town: string }>(getFunctions(firebase(), 'us-central1'), 'setHometown')(at)
+        return (pool && townOf(pool, res.data.town)?.label) ?? 'your town'
+      } catch (e) {
+        throw new Error(e instanceof Error && !(e as FunctionsError).code ? e.message : (e as FunctionsError).message)
+      }
     },
     resetForTesting: async (which) => {
       await httpsCallable(getFunctions(firebase(), 'us-central1'), 'resetPacksForTesting')({ which })

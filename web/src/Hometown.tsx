@@ -50,3 +50,34 @@ export function HometownPicker({ pool, onPick, onSkip, title = "Where's home?", 
     </div>
   )
 }
+
+/** Live game (developer, 2026-12-03): home comes from the browser's location, so nobody can pick a town for the rare
+ *  cards near it. The server finds the nearest town and stores only that town, never the position. */
+export function HometownLocate({ onLocate, onSkip }: { onLocate: () => Promise<string>; onSkip: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [found, setFound] = useState('')
+  const go = () => {
+    setBusy(true); setError('')
+    onLocate().then(setFound, (e: unknown) => setError(e instanceof Error ? e.message : 'Could not find your town. Try again.')).finally(() => setBusy(false))
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ground/85 p-4 backdrop-blur-sm">
+      <div className="rise w-full max-w-md rounded-2xl border border-line bg-panel p-6" role="dialog" aria-modal="true" aria-labelledby="ht-title">
+        <h2 id="ht-title" className="font-display text-2xl font-extrabold text-balance">Where's home?</h2>
+        <p className="mt-1 text-sm text-muted">
+          Your first pack always holds a place within 50 km of home. Do this at home and allow location: we find your
+          nearest town and save only the town, never where you are.
+        </p>
+        {found ? <p className="mt-4 text-sm" role="status">Home is <b>{found}</b>. Open your first pack!</p> : (
+          <button onClick={go} disabled={busy}
+            className="btn-gold mt-4 w-full rounded-xl px-4 py-2.5 font-display font-extrabold disabled:opacity-60">
+            {busy ? 'Finding your town…' : 'Use my location'}
+          </button>
+        )}
+        {error ? <p className="mt-2 text-sm text-mythic" role="alert">{error}</p> : null}
+        {found ? null : <button onClick={onSkip} className="mt-4 text-sm text-muted underline">Skip, give me a random first pack</button>}
+      </div>
+    </div>
+  )
+}
