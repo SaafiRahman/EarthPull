@@ -3,7 +3,7 @@
 // server/firestore.indexes.json.
 import { createContext, useContext, useEffect, useState } from 'react'
 import { collection, getFirestore, limit, onSnapshot, orderBy, query, where, type QueryConstraint, type Timestamp } from 'firebase/firestore'
-import type { Tier } from './data'
+import type { Tier, Variant } from './data'
 import { firebase, type MarketCalls } from './remote'
 
 export const FEE_RATE = 0.05 // the server's market.ts has the same numbers and is the one that counts
@@ -14,7 +14,7 @@ export const fee = (price: number) => Math.ceil(price * FEE_RATE)
 
 export interface Listing {
   id: string; status: 'open' | 'sold' | 'cancelled'; pullId: string; cardId: string; tier: Tier; serial: number | null
-  foil: boolean; breakout: boolean; hometown: boolean; localTown: string | null; price: number; fee?: number
+  foil: boolean; variant?: Variant; hometown: boolean; localTown: string | null; price: number; fee?: number
   sellerUid: string; listedAt?: Timestamp; endedAt?: Timestamp // anonymous: no seller name (developer, 2026-12-03)
 }
 

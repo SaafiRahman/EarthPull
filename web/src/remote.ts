@@ -11,7 +11,7 @@ import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signO
 import { collection, doc, getFirestore, onSnapshot, query, where, type Timestamp } from 'firebase/firestore'
 import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
-import type { Pool, Tier } from './data'
+import type { Pool, Tier, Variant } from './data'
 import type { PackSpec } from './shop'
 import { MAX_PACKS, refill, type GameState, type Hometown, type Owned, type Pulled } from './game'
 
@@ -30,7 +30,7 @@ export function firebase(): FirebaseApp {
   return app
 }
 
-interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; breakout?: boolean; hometown?: boolean; localTown?: string }
+interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string }
 interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number }
 
@@ -47,7 +47,7 @@ const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
 function toPulled(pool: Pool, p: ServerPull): Pulled | null {
   const card = pool.byId.get(p.cardId)
   if (!card) return null // a card the server has but this browser's pool doesn't (shouldn't happen: same index)
-  return { card, serial: p.serial, cap: p.cap, foil: p.foil, breakout: !!p.breakout, hometown: p.hometown, local: townOf(pool, p.localTown)?.label }
+  return { card, serial: p.serial, cap: p.cap, foil: p.foil, variant: p.variant, hometown: p.hometown, local: townOf(pool, p.localTown)?.label }
 }
 
 /** Turn a function error into a sentence for the player. */
@@ -166,7 +166,7 @@ export function useRemote(pool: Pool | null): Remote {
     if (!pool || !pack || !pulls) return null
     const owned: Owned[] = pulls.map((p) => ({
       id: p.cardId, serial: p.serial, at: p.at?.toMillis() ?? Date.now(),
-      hometown: p.hometown || undefined, foil: p.foil || undefined, breakout: p.breakout || undefined, local: townOf(pool, p.localTown)?.label,
+      hometown: p.hometown || undefined, foil: p.foil || undefined, variant: p.variant, local: townOf(pool, p.localTown)?.label,
       pullId: p.id, listing: p.listing,
     })).sort((a, b) => a.at - b.at)
     // A brand-new player has no pack_state yet: the server starts them with a full stock

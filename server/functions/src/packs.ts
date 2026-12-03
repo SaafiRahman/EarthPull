@@ -8,14 +8,15 @@
 //   serials/{key}_{n}      { cardId, foil, serial, uid, at }      one document per numbered copy (the source of truth)
 //   mintCounts/{key}       { minted, cap }                        running total of numbered copies (public)
 //                          key = cardId for plain copies, cardId~foil for foils (a separate run)
-//   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, breakout?, hometown?, localTown?, at,
+//   oneOfOne/{cardId}      { uid, at }                            the one Obsidian copy of a place (server only)
+//   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, variant?, breakout? (old), hometown?, localTown?, at,
 //                            listing?, prevOwners?, boughtAt?, boughtFor? }   kind: normal | local | bought;
 //                          uid is the current owner (a market sale moves it, see market.ts)
 //   users/{uid}            { hometownCard? }                      the town picked for the first (hometown) pack
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
-import { BREAKOUT_ODDS, CAPS, FOIL_ODDS, NUMBERED, ODDS, TIERS, canBeFoil, canBreakout, type Pool, type PoolCard, type Tier } from './pool.js'
+import { CAPS, NUMBERED, ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -92,7 +93,20 @@ export interface PackState {
 export const stampsOf = (s: Partial<PackState> | undefined) => s?.stamps ?? STARTING_STAMPS
 export interface Pull {
   cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean
-  breakout?: boolean; hometown?: boolean; localTown?: string
+  variant?: Variant // any variant but foil (foil keeps its own flag and run); see pool.ts
+  breakout?: boolean // retired 2026-12-03, only on old pulls
+  hometown?: boolean; localTown?: string
+}
+
+/** Claim the one Obsidian copy of a place for `uid`. False if someone already has it. */
+export async function claimOneOfOne(db: Firestore, cardId: string, uid: string): Promise<boolean> {
+  try {
+    await db.doc(`oneOfOne/${cardId}`).create({ uid, at: FieldValue.serverTimestamp() })
+    return true
+  } catch (e) {
+    if ((e as { code?: number }).code === 6) return false // ALREADY_EXISTS
+    throw e
+  }
 }
 
 export function refill(s: PackState, now: number): PackState {
@@ -239,17 +253,23 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
 
   const claim = async (card: PoolCard | undefined, hometown = false): Promise<boolean> => {
     if (!card || taken.has(card.id)) return false
-    const foil = canBeFoil(card.tier) && rand() < FOIL_ODDS
+    let v = rollVariant(card.tier, rand)
+    if (v === 'foil' && !canBeFoil(card.tier)) v = null
+    const foil = v === 'foil'
     let serial: number | null = null
-    if (NUMBERED[card.tier]) {
+    if (NUMBERED[card.tier] && v !== 'obsidian') {
       serial = await mint(db, card, { uid, foil })
       if (serial == null) return false // a capped card that is minted out: re-roll this slot
     }
+    // Obsidian: the one copy of this place, if nobody has it yet; otherwise a plain card (numbered as usual)
+    if (v === 'obsidian' && !(await claimOneOfOne(db, card.id, uid))) {
+      v = null
+      if (NUMBERED[card.tier]) { serial = await mint(db, card, { uid }); if (serial == null) return false }
+    }
     taken.add(card.id)
-    // rolled after the serial, so a re-rolled slot (a minted-out card) doesn't spend it
-    const breakout = canBreakout(card.tier) && rand() < BREAKOUT_ODDS
+    const variant = v && v !== 'foil' ? v : undefined
     pulls.push({
-      cardId: card.id, tier: card.tier, serial, cap: foil ? null : CAPS[card.tier], foil, ...(breakout ? { breakout } : {}),
+      cardId: card.id, tier: card.tier, serial, cap: foil || variant === 'obsidian' ? null : CAPS[card.tier], foil, ...(variant ? { variant } : {}),
       ...(hometown ? { hometown } : {}), ...(o.localTown ? { localTown: o.localTown } : {}),
     })
     return true
@@ -277,7 +297,7 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
     if (rerolls > MAX_REROLLS * 4) throw new Error('Pool too small to fill a pack')
   }
 
-  const rank = (p: Pull) => TIERS.indexOf(p.tier) * 4 + (p.breakout ? 2 : 0) + (p.foil ? 1 : 0) // worst first, best last
+  const rank = (p: Pull) => TIERS.indexOf(p.tier) * 10 + variantRank(p.foil ? 'foil' : p.variant) // worst first, best last
   pulls.sort((a, b) => rank(a) - rank(b))
   return pulls
 }

@@ -12,15 +12,36 @@ export type Tier = (typeof TIERS)[number]
 // - Rare, Epic, Legendary and Mythic copies are numbered in pull order; foils are numbered as their own run.
 //   Commons (plain or foil) are not numbered.
 // - Any card can come out foil, 1 in 20 (Mythics too since 2026-12-02).
-// - Epic, Legendary and Mythic cards can come out in the Breakout version (the photo lifts off the page), 1 in 50
-//   (developer, 2026-11-29). A separate roll from foil, so a card can be both; it shares its run's numbering.
+// - Variants (full redesign, 2026-12-03): one roll per card, at most one variant, odds below. Foil keeps its own
+//   numbered run; the others share the plain run. Obsidian is 1 of 1: one copy of each place ever (oneOfOne/{cardId}),
+//   unnumbered. Breakout was retired 2026-12-03; old Breakout pulls keep their flag and show as plain cards.
 export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: null }
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
-export const FOIL_ODDS = 0.05
 export const canBeFoil = (_t: Tier) => true
-export const BREAKOUT_ODDS = 0.02
-export const canBreakout = (t: Tier) => t === 'Epic' || t === 'Legendary' || t === 'Mythic'
+export type Variant = 'foil' | 'reverse' | 'etched' | 'starlight' | 'fullart' | 'glitch' | 'gold' | 'obsidian'
+const ALL: Tier[] = [...TIERS], EPIC_UP: Tier[] = ['Epic', 'Legendary', 'Mythic']
+/** Rarest first (also their rank in a pack). Same table as web/src/data.ts. */
+export const VARIANTS: { v: Variant; odds: number; tiers: Tier[] }[] = [
+  { v: 'obsidian', odds: 1 / 20000, tiers: ALL },
+  { v: 'gold', odds: 1 / 10000, tiers: ['Legendary', 'Mythic'] },
+  { v: 'glitch', odds: 1 / 2000, tiers: ALL },
+  { v: 'starlight', odds: 1 / 400, tiers: ALL },
+  { v: 'etched', odds: 1 / 200, tiers: EPIC_UP },
+  { v: 'fullart', odds: 1 / 150, tiers: EPIC_UP },
+  { v: 'foil', odds: 1 / 20, tiers: ALL },
+  { v: 'reverse', odds: 1 / 8, tiers: ['Common', 'Rare', 'Epic'] },
+]
+export const variantRank = (v?: Variant | null) => (v ? VARIANTS.length - VARIANTS.findIndex((x) => x.v === v) : 0)
+export function rollVariant(tier: Tier, rand: () => number): Variant | null {
+  let x = rand()
+  for (const { v, odds, tiers } of VARIANTS) {
+    if (!tiers.includes(tier)) continue
+    if (x < odds) return v
+    x -= odds
+  }
+  return null
+}
 
 export interface PoolCard {
   id: string; tier: Tier; lat: number; lon: number; region: string

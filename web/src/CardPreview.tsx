@@ -1,7 +1,7 @@
 import { CardBack, CardFace, type Stamp } from './Card'
 import { PACK_ARTS, Pack } from './Pack'
 import type { ReactNode } from 'react'
-import { TIERS, type IndexCard, type Pool, type Tier } from './data'
+import { TIERS, VARIANTS, type IndexCard, type Pool, type Tier } from './data'
 
 // Dev view at /#cards: every tier plain and foil, the Local and Hometown stickers, cards without photos, and the
 // small size used in the collection grid. For screenshots and design work.
@@ -36,6 +36,12 @@ export function CardPreview({ pool }: { pool: Pool }) {
       </Row>
       <Row title="Foil (about 1 in 20, every rarity; nothing is limited; Rare and up numbered in pull order)">
         {tiers.map((t) => <div key={t} className="aspect-[5/7]"><CardFace pool={pool} card={byTier(t)} serial={t === 'Common' ? null : FOIL_SERIAL[t]} foil /></div>)}
+      </Row>
+      <Row title="Variants (odds in data.ts VARIANTS)" cols={4}>
+        {VARIANTS.map(({ v, label, tiers: ok }) => {
+          const t = ok.includes('Legendary') ? (v === 'reverse' ? 'Rare' : 'Legendary') : ok[ok.length - 1]
+          return <div key={v} className="flex flex-col gap-2"><div className="aspect-[5/7]"><CardFace pool={pool} card={byTier(t)} serial={SERIAL[t]} variant={v === 'foil' ? undefined : v} foil={v === 'foil'} /></div><p className="text-sm text-muted">{label}</p></div>
+        })}
       </Row>
       <Row title="Stickers and cards without a photo">
         <div className="aspect-[5/7]"><CardFace pool={pool} card={common} serial={null} stamp={local('Halifax')} /></div>

@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
-import { TIERS, type Pool, type Tier } from './data'
+import { TIERS, VARIANT_LABEL, variantRank, type Pool, type Tier } from './data'
 import { stampOf, type GameState } from './game'
 import { fitTo } from './WorldMap'
 
@@ -71,7 +71,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const [allRegions, setAllRegions] = useState<string | null>(null)
   const [where, setWhere] = useState('') // contents search: countries and regions
   const [tier, setTier] = useState<Tier | null>(null)
-  const [version, setVersion] = useState<'foil' | 'breakout' | 'local' | null>(null) // only foils, Breakouts or Local-stamped cards
+  const [version, setVersion] = useState<'foil' | 'special' | 'local' | null>(null) // only foils, other variants or Local-stamped cards
   const [sort, setSort] = useState<Sort>('rarity')
   const [find, setFind] = useState('') // card search
   const [view, setView] = useState<'scroll' | 'pages'>(() => (localStorage.getItem('ptp-album-view') === 'pages' ? 'pages' : 'scroll'))
@@ -96,10 +96,10 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const needle = find.trim().toLowerCase()
   const shown = useMemo(() => owned
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'breakout' ? o.breakout : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
+      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
-        : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || Number(b.breakout) - Number(a.breakout) || Number(b.foil) - Number(a.foil) || b.at - a.at),
+        : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at),
   [owned, pool, country, region, tier, version, needle, sort])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
@@ -295,8 +295,8 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
               {[null, ...TIERS].map((t) => (
                 <button key={t ?? 'all'} aria-pressed={tier === t} className={`press ${tier === t ? 'on' : ''}`} onClick={() => tier !== t && change(() => { setTier(t); setPage(0) })}>{t ?? 'All'}</button>
               ))}
-              {(['foil', 'breakout', 'local'] as const).map((v) => (
-                <button key={v} aria-pressed={version === v} className={`press a-chip-${v} ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'foil' ? 'Foil' : v === 'breakout' ? 'Breakout' : 'Local'}</button>
+              {(['foil', 'special', 'local'] as const).map((v) => (
+                <button key={v} aria-pressed={version === v} className={`press a-chip-${v} ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : 'Local'}</button>
               ))}
             </div>
           </header>
@@ -360,7 +360,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
         <button className="a-round a-close press" aria-label="Close" onClick={close}><Icon i="close" /></button>
       </section>
       {open ? (
-        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} breakout={open.breakout} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)} />
+        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)} />
       ) : null}
     </div>
   )
@@ -373,8 +373,8 @@ const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen
 }) {
   return (
     <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''}`} onClick={() => onOpen(o)}
-      aria-label={`${o.card.label}, ${o.card.tier}${o.breakout ? ', Breakout' : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
-      {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} breakout={o.breakout} stamp={stamp} size="sm" /> : <i className="a-ph" />}
+      aria-label={`${o.card.label}, ${o.card.tier}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
+      {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="a-ph" />}
       {o.copies > 1 ? <span className="a-copies">×{o.copies}</span> : null}
     </button>
   )

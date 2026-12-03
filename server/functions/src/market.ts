@@ -2,7 +2,7 @@
 // no quick-sell; the only way to turn a card into Stamps is another player buying it (Economy and Trading).
 //
 // Firestore layout (on top of packs.ts)
-//   listings/{autoId}      { status: open | sold | cancelled, pullId, cardId, tier, serial, foil, breakout, hometown,
+//   listings/{autoId}      { status: open | sold | cancelled, pullId, cardId, tier, serial, foil, variant?, hometown,
 //                            localTown, price, fee?, sellerUid, listedAt, endedAt?, buyerUid? }
 //                          readable by every signed-in player; sold ones are the price history. Listings are
 //                          anonymous (developer, 2026-12-03: no usernames for now); sellerUid is an opaque id
@@ -51,7 +51,7 @@ export async function listCard(db: Firestore, uid: string, pullId: string, price
     }
     if ((s?.listings ?? 0) >= MAX_OPEN_LISTINGS) throw new MarketError('resource-exhausted', `You can have ${MAX_OPEN_LISTINGS} cards listed at once.`)
     tx.create(listing, {
-      status: 'open', pullId, cardId: p.cardId, tier: p.tier, serial: p.serial ?? null, foil: !!p.foil, breakout: !!p.breakout,
+      status: 'open', pullId, cardId: p.cardId, tier: p.tier, serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}),
       hometown: !!p.hometown, localTown: p.localTown ?? null, price, sellerUid: uid, listedAt: FieldValue.serverTimestamp(),
     })
     tx.update(pull.ref, { listing: listing.id })

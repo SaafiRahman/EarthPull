@@ -12,7 +12,7 @@ import gsap from 'gsap'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CardBack, CardFace, kindLabel, type Stamp } from './Card'
-import { countryName, regionName, type Pool } from './data'
+import { VARIANT_LABEL, countryName, regionName, type Pool } from './data'
 import type { Pulled } from './game'
 import { closeZoom, createGlobe, starShadows, wholeGlobeZoom, type Cam, type Globe } from './Globe'
 import { getEffects } from './effects'
@@ -165,7 +165,7 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
     else onDone()
   }
 
-  const serial = `${pull.breakout ? 'Breakout ' : ''}${pull.foil ? 'Foil ' : ''}${card.tier} #${pull.serial?.toLocaleString('en-US')}${pull.cap ? ` of ${pull.cap.toLocaleString('en-US')}` : ''}`
+  const serial = `${pull.variant ? `${VARIANT_LABEL[pull.variant]} ` : ''}${pull.foil ? 'Foil ' : ''}${card.tier} #${pull.serial?.toLocaleString('en-US')}${pull.cap ? ` of ${pull.cap.toLocaleString('en-US')}` : ''}`
   // Rendered on the page body: a transformed ancestor (the pack screen shakes) would otherwise become its frame
   return createPortal(
     <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden" onClick={tap} role="dialog" aria-modal="true" aria-label={`${card.tier} reveal`}>
@@ -208,7 +208,7 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
         <div className={`rv-card aspect-[5/7] w-[min(68vw,300px,calc((100dvh-290px)/1.4))] lg:w-[min(36vw,440px,calc((100dvh-350px)/1.4))] ${finished ? '' : 'rv-still'}`}>
           <div className="rv-turn relative h-full w-full">
             {/* The face is built while the backdrop fades in (one hitch, hidden) and sits under the back, so it is already drawn when the back is taken away */}
-            <div className="absolute inset-0"><CardFace pool={pool} card={card} serial={pull.serial} foil={pull.foil} breakout={pull.breakout} stamp={stamp} size="lg" /></div>
+            <div className="absolute inset-0"><CardFace pool={pool} card={card} serial={pull.serial} foil={pull.foil} variant={pull.variant} stamp={stamp} size="lg" /></div>
             <div className={`absolute inset-0 ${flipped ? 'invisible' : ''}`}><CardBack tier={card.tier} /></div>
             {mythic ? (
               <div className="rv-shards">

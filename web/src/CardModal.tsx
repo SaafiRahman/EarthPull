@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CardFace, type Stamp } from './Card'
-import { TIERS, countryName, loadDetail, type CardDetail, type IndexCard, type Pool } from './data'
+import { VARIANT_LABEL, countryName, loadDetail, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
 import type { Copy } from './Collection'
 import { SellBox } from './Market'
 
@@ -28,11 +28,11 @@ function useWide() {
 }
 
 type Props = {
-  pool: Pool; card: IndexCard; serial: number | null; foil?: boolean; breakout?: boolean; stamp?: Stamp; copies?: number; onClose: () => void
+  pool: Pool; card: IndexCard; serial: number | null; foil?: boolean; variant?: Variant; stamp?: Stamp; copies?: number; onClose: () => void
   /** The real game: the player's copies of this card, so they can sell one (market, 2026-12-03) */ each?: Copy[]
 }
 
-export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, onClose, each }: Props) {
+export function CardModal({ pool, card, serial, foil, variant, stamp, copies, onClose, each }: Props) {
   const [detail, setDetail] = useState<CardDetail | undefined>()
   useEffect(() => {
     let live = true
@@ -43,16 +43,16 @@ export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, o
   }, [pool, card.id, onClose])
   const wide = useWide()
   const info = <>
-    <Info pool={pool} card={card} foil={foil} breakout={breakout} stamp={stamp} copies={copies} detail={detail} big={wide} />
+    <Info pool={pool} card={card} foil={foil} variant={variant} stamp={stamp} copies={copies} detail={detail} big={wide} />
     {each?.length ? <SellBox cardId={card.id} copies={each} /> : null}
   </>
 
   if (wide) {
     return (
-      <div className={`cm-full ${breakout && TIERS.indexOf(card.tier) >= 2 ? 'cm-bo' : ''} fixed inset-0 z-50 flex items-center justify-center bg-ground/90 backdrop-blur-md`} onClick={onClose}
+      <div className={`cm-full fixed inset-0 z-50 flex items-center justify-center bg-ground/90 backdrop-blur-md`} onClick={onClose}
         role="dialog" aria-modal="true" aria-label={card.label}>
         <div className="cm-card rise aspect-[5/7]" onClick={(e) => e.stopPropagation()}>
-          <CardFace pool={pool} card={card} serial={serial} foil={foil} breakout={breakout} stamp={stamp} size="lg" />
+          <CardFace pool={pool} card={card} serial={serial} foil={foil} variant={variant} stamp={stamp} size="lg" />
         </div>
         <div className="cm-info rise" onClick={(e) => e.stopPropagation()}>{info}</div>
         <button onClick={onClose} aria-label="Close"
@@ -73,7 +73,7 @@ export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, o
       >
         <div className="flex min-h-0 flex-col gap-6 overflow-y-auto p-5 max-sm:px-3 max-sm:pt-[max(.75rem,env(safe-area-inset-top))] max-sm:pb-4 sm:flex-row lg:gap-8 lg:p-8">
           <div className="mx-auto aspect-[5/7] w-[min(94vw,(100dvh-110px)*5/7)] shrink-0 sm:w-64 lg:w-[min(26rem,calc((92vh-200px)*5/7))]">
-            <CardFace pool={pool} card={card} serial={serial} foil={foil} breakout={breakout} stamp={stamp} size="lg" />
+            <CardFace pool={pool} card={card} serial={serial} foil={foil} variant={variant} stamp={stamp} size="lg" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-6 lg:py-2">{info}</div>
         </div>
@@ -86,7 +86,7 @@ export function CardModal({ pool, card, serial, foil, breakout, stamp, copies, o
 }
 
 /** Name, country, variants, the Wikipedia line, facts and credits. `big` for the full-screen view. */
-function Info({ pool, card, foil, breakout, stamp, copies, detail, big }: Omit<Props, 'serial' | 'onClose'> & { detail?: CardDetail; big: boolean }) {
+function Info({ pool, card, foil, variant, stamp, copies, detail, big }: Omit<Props, 'serial' | 'onClose'> & { detail?: CardDetail; big: boolean }) {
   const facts = detail ? FACTS.filter(([k]) => detail.facts?.[k] != null) : []
   const img = detail?.image
   return (
@@ -96,9 +96,9 @@ function Info({ pool, card, foil, breakout, stamp, copies, detail, big }: Omit<P
         <p className={`text-muted ${big ? 'mt-2 text-xl' : 'text-sm lg:mt-1 lg:text-lg'}`}>
           {countryName(pool, card.region)}{copies && copies > 1 ? ` · you own ${copies} copies` : ''}
         </p>
-        {foil || breakout || stamp ? (
+        {foil || variant || stamp ? (
           <p className={`mt-1 font-semibold ${big ? 'text-lg' : 'text-sm lg:text-base'}`}>
-            {breakout ? <span className="mr-3 text-[#f6dc95]">Breakout</span> : null}
+            {variant ? <span className="mr-3 text-[#f6dc95]">{VARIANT_LABEL[variant]}</span> : null}
             {foil ? <span className="mr-3 bg-[linear-gradient(115deg,#ff7ac6,#ffd36e,#6effd8,#7aa8ff)] bg-clip-text text-transparent">Foil</span> : null}
             {stamp ? <span className={stamp.kind === 'local' ? 'text-local' : 'text-teal'}>
               {stamp.kind === 'local' ? `Local pull in ${stamp.place}` : `Hometown card (${stamp.place})`}, {new Date(stamp.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' })}

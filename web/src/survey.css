@@ -79,6 +79,71 @@
 .tilt.sv[data-on] .sv-sheen, .motion-tilt .jc > .tilt.sv .sv-sheen { animation: none; background-position: calc(var(--mx) * 1.2 - 10%) 0; }
 @keyframes sv-sheen { from { background-position: 0% 0; } to { background-position: 100% 0; } }
 
+/* The name, facts and footer (a box of their own so a full art can lay them over the photo) */
+.sv-low { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ── Variants (data.ts VARIANTS) ── */
+/* Reverse foil: the paper shines, the photo stays plain */
+.sv-rev { position: absolute; inset: 0; pointer-events: none; background-size: auto, 260% 100%; animation: sv-sheen 6s ease-in-out infinite alternate;
+  background-image: repeating-linear-gradient(135deg, transparent 0 1.2cqw, rgba(255,255,255,.55) 1.2cqw 1.6cqw), linear-gradient(115deg, #ffd0de, #fff0b8 30%, #c8f5ec 55%, #d3e2ff 75%, #e6d6ff); }
+.sv-rev::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.8) 45%, transparent 60%) 0 0 / 260% 100%; animation: sv-sheen 4s ease-in-out infinite alternate; }
+/* Etched: silver foil paper with fine rings */
+.sv-etch { position: absolute; inset: 0; pointer-events: none; background-size: auto, 260% 100%; animation: sv-sheen 5s ease-in-out infinite alternate;
+  background-image: repeating-radial-gradient(circle at 70% 25%, rgba(30,34,40,.32) 0 .45cqw, transparent .45cqw 1.5cqw), linear-gradient(120deg, #a9b0b8, #f4f6f8 28%, #8d949c 50%, #e6e9ec 70%, #9fa6ae); }
+.sv-etch::after { content: ''; position: absolute; inset: 0; mix-blend-mode: overlay; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.9) 48%, transparent 60%) 0 0 / 260% 100%; animation: sv-sheen 3.5s ease-in-out infinite alternate; }
+.sv-v-etched .sv-ph img { filter: saturate(.85) contrast(1.05); }
+.sv-v-etched .sv-sheen { mix-blend-mode: soft-light; background-image: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 46%, transparent 60%); }
+/* Starlight: night paper, stars over the photo and the page */
+.tilt.sv-v-starlight { --paper: radial-gradient(120% 80% at 30% 0%, #2a2f52, #12152a 60%, #0b0d1a); }
+.sv-v-starlight .sv-low { color: #eef1ea; }
+.sv-v-starlight .sv-sub { color: #b9bfe0; }
+.sv-v-starlight .sv-facts { border-top-color: rgba(238,241,234,.25); }
+.sv-v-starlight .sv-facts dt { color: #9aa0c8; }
+.sv-v-starlight .sv-ph img { filter: brightness(.62) saturate(1.2) hue-rotate(10deg); }
+.sv-v-starlight .sv-ph::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(30,26,80,.55), rgba(10,12,30,.2)); }
+.sv-stars { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+/* Full art and Gold: the photo fills the card, the words sit on a dark fade */
+.sv-full .sv-phw { position: absolute; z-index: 0; inset: 0; margin: 0; height: auto; box-shadow: none; }
+.sv-full .sv-ph { outline: 0; }
+.sv-full .sv-top { position: absolute; left: 0; right: 0; top: 0; z-index: 3; opacity: .94; background: var(--band-full, #d9d0c0); color: #1c1d20; border-bottom: 0; }
+.sv-full .sv-low { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; flex: none; padding-top: 26cqw; color: #eef1ea;
+  background: linear-gradient(180deg, transparent, rgba(20,21,23,.72) 40%, rgba(20,21,23,.94)); }
+.sv-full .sv-sub { color: #c9ccd0; }
+.sv-full .sv-facts { border-top-color: rgba(238,241,234,.3); }
+.sv-full .sv-facts dt { color: #a3a6ab; }
+.sv-full-sheen { z-index: 4; opacity: .55; }
+.tilt.sv-rare.sv-full { --band-full: #4f8ef7; }
+.tilt.sv-epic.sv-full { --band-full: #a970f7; }
+.tilt.sv-legendary.sv-full, .tilt.sv-v-gold { --band-full: linear-gradient(150deg, #fbe7a6, #e2b85a 45%, #f7dc90 70%, #b8801f); }
+.tilt.sv-mythic.sv-full { --band-full: linear-gradient(90deg, #ff8fb1, #ffd66b, #7fe6d6, #8fb8ff, #b48cff); }
+.tilt.sv-v-gold { --edge: #f3b63f; --e: 3px; --glow: 0 0 14cqw rgba(243,182,63,.85); }
+.sv-v-gold .sv-in { background: linear-gradient(150deg, #fbe7a6, #e2b85a 40%, #f7dc90 65%, #b8801f); }
+.sv-v-gold .sv-ph img { filter: sepia(1) saturate(1.7) hue-rotate(-8deg) brightness(1.05) contrast(1.05); }
+.sv-v-gold .sv-low { color: #fbe7a6; background: linear-gradient(180deg, transparent, rgba(74,50,8,.75) 40%, rgba(58,40,6,.96)); }
+.sv-v-gold .sv-sub, .sv-v-gold .sv-facts dt { color: #f2d68c; }
+.sv-v-gold .sv-full-sheen { opacity: .8; mix-blend-mode: overlay; background-image: linear-gradient(115deg, transparent 25%, rgba(255,236,170,.75) 42%, rgba(255,255,255,.8) 48%, rgba(255,214,107,.7) 54%, transparent 72%); }
+/* Glitched: split colours, slipped slices, scan lines, scrambled text */
+.sv-v-glitch .sv-ph .g1, .sv-v-glitch .sv-ph .g2 { position: absolute; inset: 0; mix-blend-mode: lighten; opacity: .45; }
+.sv-v-glitch .sv-ph .g1 { filter: sepia(1) saturate(8) hue-rotate(-40deg); transform: translateX(-2.4cqw); }
+.sv-v-glitch .sv-ph .g2 { filter: sepia(1) saturate(8) hue-rotate(140deg); transform: translateX(2.4cqw); }
+.sv-slice { position: absolute; left: 0; width: 100%; overflow: hidden; }
+.sv-slice img { position: absolute; left: 0; width: 100%; object-fit: cover; }
+.sv-scan { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); }
+.sv-v-glitch .sv-nm { text-shadow: -.8cqw 0 rgba(255,0,90,.75), .8cqw 0 rgba(0,220,255,.75); }
+.sv-v-glitch .sv-top { clip-path: polygon(0 0, 100% 0, 100% 40%, 92% 40%, 92% 62%, 100% 62%, 100% 100%, 0 100%); }
+/* Obsidian, the 1 of 1: black glass, only the rarity edge in colour */
+.tilt.sv-v-obsidian { --frame: #0d0d0f; --paper: linear-gradient(160deg, #1c1d21, #0b0b0d); --tick: #f1f1ee; --band: transparent; --bline: transparent; --fw: 1.6cqw;
+  --phc: rgba(241,241,238,.25); --phl: 1px; --cor: transparent; animation: none; }
+.sv-v-obsidian .sv-low { color: #f1f1ee; }
+.sv-v-obsidian .sv-sub { color: #a9acb2; }
+.sv-v-obsidian .sv-facts { border-top-color: rgba(241,241,238,.2); }
+.sv-v-obsidian .sv-facts dt { color: #8d9097; }
+.sv-v-obsidian .sv-ser { border-color: rgba(241,241,238,.6); }
+.sv-v-obsidian .sv-paper { box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.sv-v-obsidian .sv-pat { opacity: .12; }
+.sv-gloss { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.13) 44%, rgba(255,255,255,.02) 52%, transparent 60%) 0 0 / 260% 100%;
+  animation: sv-sheen 5s ease-in-out infinite alternate; }
+
 /* Grids show many cards at once: keep them still */
-.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen { animation: none; }
-@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen { animation: none !important; } }
+.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen, .sv-sm .sv-rev, .sv-sm .sv-rev::after, .sv-sm .sv-etch, .sv-sm .sv-etch::after, .sv-sm .sv-gloss { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen, .sv .sv-rev, .sv .sv-rev::after, .sv .sv-etch, .sv .sv-etch::after, .sv .sv-gloss { animation: none !important; } }

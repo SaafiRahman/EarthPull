@@ -3,15 +3,15 @@
 // no other players.
 import { useEffect, useMemo, useState } from 'react'
 import { CardFace } from './Card'
-import { TIERS, type Pool, type Tier } from './data'
+import { TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
 import type { Copy } from './Collection'
 import { DAY_MS, PACK_ART, PRICES, featured, rotation, type PackSpec } from './shop'
 import { PackFace } from './Pack'
 import { MAX_PRICE, MIN_PACKS_TO_SELL, MIN_PRICE, fee, fmtStamps, useCardPrices, useListings, useMarket, useMyListings, type Listing, type MarketCtx } from './marketData'
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const serialText = (l: { serial: number | null; foil: boolean; breakout: boolean }) =>
-  [l.serial != null ? `#${l.serial.toLocaleString('en-US')}` : null, l.foil ? 'Foil' : null, l.breakout ? 'Breakout' : null].filter(Boolean).join(' · ')
+const serialText = (l: { serial: number | null; foil: boolean; variant?: Variant }) =>
+  [l.serial != null ? `#${l.serial.toLocaleString('en-US')}` : null, l.foil ? 'Foil' : null, l.variant ? VARIANT_LABEL[l.variant] : null].filter(Boolean).join(' · ')
 
 /** A button that needs a second tap within a few seconds (the page builds its own confirmation). */
 function TwoStep({ label, confirm, onGo, disabled, className }: { label: string; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string }) {
@@ -175,7 +175,7 @@ function Grid({ pool, rows, empty, render }: { pool: Pool; rows: Listing[] | nul
         if (!card) return null
         return (
           <li key={l.id} className="flex flex-col gap-2">
-            <div className="aspect-[5/7]"><CardFace pool={pool} card={card} serial={l.serial} foil={l.foil} breakout={l.breakout} size="sm" /></div>
+            <div className="aspect-[5/7]"><CardFace pool={pool} card={card} serial={l.serial} foil={l.foil} variant={l.variant} size="sm" /></div>
             <div>
               <p className="truncate font-semibold" title={card.label}>{card.label}</p>
               <p className="truncate text-xs text-muted">{[l.tier, serialText(l)].filter(Boolean).join(' · ')}</p>

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, NoTownNearby, REFILL_MS, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
-import { loadPool, makePool, type PoolCard } from '../src/pool.js'
+import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
+import { VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
 initializeApp({ projectId: PROJECT })
@@ -57,8 +57,9 @@ describe('opening packs', () => {
     const all = (await Promise.all(Array.from({ length: 500 }, (_, i) => openPack(db, pool, `player${i}`)))).flat()
     assert.equal(all.length, 500 * 5)
     for (const p of all) {
-      assert.equal(p.serial == null, p.tier === 'Common', `${p.tier} ${p.cardId} serial ${p.serial}`)
-      assert.ok(!(p.breakout && (p.tier === 'Common' || p.tier === 'Rare')), `a ${p.tier} Breakout`)
+      assert.equal(p.serial == null, p.tier === 'Common' || p.variant === 'obsidian', `${p.tier} ${p.cardId} serial ${p.serial}`)
+      assert.ok(!p.breakout, 'Breakout is retired')
+      assert.ok(!(p.variant && VARIANTS.find((x) => x.v === p.variant)?.tiers.includes(p.tier) === false), `a ${p.tier} ${p.variant}`)
     }
     const numbered = all.filter((p) => p.serial != null)
     const keys = numbered.map((p) => `${p.cardId}${p.foil ? '~foil' : ''}#${p.serial}`)
@@ -73,6 +74,25 @@ describe('opening packs', () => {
     const rate = all.filter((p) => p.foil).length / all.length
     assert.ok(rate > 0.035 && rate < 0.065, `foil rate ${(rate * 100).toFixed(1)}%`)
     assert.equal((await db.collection('pulls').count().get()).data().count, 2500)
+  })
+
+  it('variants: one roll, rarest first, only on the rarities they allow', () => {
+    assert.equal(rollVariant('Common', () => 0), 'obsidian')
+    assert.equal(rollVariant('Common', () => 0.99), null)
+    assert.equal(rollVariant('Legendary', () => 1 / 20000 + 1e-6), 'gold')
+    assert.equal(rollVariant('Common', () => 1 / 20000 + 1e-6), 'glitch') // no Gold for Commons
+    assert.equal(rollVariant('Mythic', () => 0.5), null) // no Reverse foil above Epic
+    let a = 3; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
+    const n = 200000, got = Array.from({ length: n }, () => rollVariant('Rare', r))
+    const rate = (v: string) => got.filter((x) => x === v).length / n
+    assert.ok(Math.abs(rate('reverse') - 1 / 8) < 0.005, `reverse ${rate('reverse')}`)
+    assert.ok(Math.abs(rate('foil') - 1 / 20) < 0.004, `foil ${rate('foil')}`)
+  })
+
+  it('Obsidian is 1 of 1: only the first claim on a place gets it', async () => {
+    assert.equal(await claimOneOfOne(db, 'test:x', 'a'), true)
+    assert.equal(await claimOneOfOne(db, 'test:x', 'b'), false)
+    assert.equal((await db.doc('oneOfOne/test:x').get()).data()?.uid, 'a')
   })
 
   it('a Mythic someone owns can still drop for the next player, with the next number', async () => {

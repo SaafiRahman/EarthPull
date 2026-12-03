@@ -2,7 +2,7 @@
 // (Roadmap Phase 2). Serial numbers are simulated: each numbered card starts with a made-up count of copies already
 // claimed by "other players", so pulls feel like they land in a shared world.
 import type { Stamp } from './Card'
-import { BREAKOUT_ODDS, CAPS, FOIL_CAPS, FOIL_ODDS, canBreakout, NUMBERED, ODDS, TIERS, distanceKm, type IndexCard, type Pool, type Tier } from './data'
+import { CAPS, FOIL_CAPS, NUMBERED, ODDS, TIERS, distanceKm, rollVariant, variantRank, type IndexCard, type Pool, type Tier, type Variant } from './data'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -15,7 +15,8 @@ export interface Owned {
   id: string; serial: number | null; at: number
   hometown?: boolean
   foil?: boolean
-  breakout?: boolean // the Breakout version (Epic and up)
+  breakout?: boolean // retired 2026-12-03: old Breakout copies show as plain cards
+  variant?: Variant // any variant but foil (foil keeps its own flag and run)
   local?: string // town the local pack was opened in
   pullId?: string // the real game: this copy's document, for selling it (market, 2026-12-03)
   listing?: string // the real game: the open market listing this copy is locked in
@@ -110,7 +111,7 @@ function rollTier(rand: () => number): Tier {
 
 const pick = <T,>(xs: T[], rand: () => number) => xs[Math.floor(rand() * xs.length)]
 
-export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; breakout?: boolean; local?: string }
+export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; variant?: Variant; local?: string }
 
 /** Cards for a local pack, by tier: the nearest ring that has any, else the province or state. */
 function localPools(pool: Pool, here: Hometown): Record<Tier, IndexCard[]> {
@@ -143,7 +144,11 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
 
   const claim = (card: IndexCard, hometown = false): boolean => {
     if (taken.has(card.id)) return false
-    let foil = rand() < FOIL_ODDS
+    let v = rollVariant(card.tier, rand)
+    // Obsidian is 1 of 1: the demo remembers it was minted (the real game asks the server)
+    if (v === 'obsidian') { if (mints[`${card.id}~obsidian`]) v = null; else mints[`${card.id}~obsidian`] = 1 }
+    let foil = v === 'foil'
+    const variant = v && v !== 'foil' ? v : undefined
     let serial: number | null = null
     let cap: number | null = null
     if (CAPS[card.tier] != null) {
@@ -157,15 +162,14 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
       serial = (mints[key] ?? alreadyClaimed(card, foil)) + 1
       mints[key] = serial
       cap = (foil ? FOIL_CAPS : CAPS)[card.tier]
-    } else if (NUMBERED[card.tier]) {
+    } else if (NUMBERED[card.tier] && variant !== 'obsidian') {
       // Uncapped but numbered: the next number in pull order, plain and foil counted separately
       const key = foil ? `${card.id}~foil` : card.id
       serial = (mints[key] ?? alreadyClaimed(card, foil)) + 1
       mints[key] = serial
     }
     taken.add(card.id)
-    const breakout = canBreakout(card.tier) && rand() < BREAKOUT_ODDS
-    pulls.push({ card, serial, cap, hometown, foil, breakout, local: local?.label })
+    pulls.push({ card, serial, cap, hometown, foil, variant, local: local?.label })
     return true
   }
 
@@ -191,11 +195,11 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
     if (card) claim(card)
   }
 
-  const rank = (p: Pulled) => TIERS.indexOf(p.card.tier) * 4 + (p.breakout ? 2 : 0) + (p.foil ? 1 : 0)
+  const rank = (p: Pulled) => TIERS.indexOf(p.card.tier) * 10 + variantRank(p.foil ? 'foil' : p.variant)
   pulls.sort((a, b) => rank(a) - rank(b))
   const now = Date.now()
   const owned = [...s.owned, ...pulls.map((p): Owned => ({
-    id: p.card.id, serial: p.serial, at: now, hometown: p.hometown || undefined, foil: p.foil || undefined, breakout: p.breakout || undefined, local: p.local,
+    id: p.card.id, serial: p.serial, at: now, hometown: p.hometown || undefined, foil: p.foil || undefined, variant: p.variant, local: p.local,
   }))]
   if (local) return { pulls, state: { ...s, owned, mints, localDay: dayOf(now) } }
   const packs = s.packs - 1

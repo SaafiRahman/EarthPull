@@ -121,7 +121,7 @@ export default function App() {
       </main>
       {collOpen ? <Album pool={pool} state={state} onClose={toMap} /> : null}
       {mapCard ? (
-        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} breakout={mapCard.breakout} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)} />
+        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} variant={mapCard.variant} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)} />
       ) : null}
       {showHome && LIVE ? (
         <HometownLocate onLocate={remote.setHometown} onSkip={() => { skipHome(skipKey); setAskHome((v) => !v) }} />

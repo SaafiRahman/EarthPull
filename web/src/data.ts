@@ -10,11 +10,36 @@ export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epi
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 // Pull odds per card slot (Game Design, starting values)
 export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
-// Variants (Decisions 2026-11-26, 2026-12-02): any card can roll foil, Mythics included. Foils are numbered as their own run.
-export const FOIL_ODDS = 0.05
-// Breakout version (developer, 2026-11-29): Epic and up, 1 in 50, its own roll (a card can be foil and Breakout).
-export const BREAKOUT_ODDS = 0.02
-export const canBreakout = (t: Tier) => t === 'Epic' || t === 'Legendary' || t === 'Mythic'
+// Variants (full redesign, 2026-12-03; odds as proposed on the mock and OK'd by the developer). One roll per card: at most
+// one variant. Foils are numbered as their own run; the other variants share the plain run. Obsidian is 1 of 1: only one
+// Obsidian copy of each place can ever exist, so after the first it comes out plain. Breakout was retired 2026-12-03
+// (old Breakout copies show as plain cards). Must match server/functions/src/pool.ts.
+export type Variant = 'foil' | 'reverse' | 'etched' | 'starlight' | 'fullart' | 'glitch' | 'gold' | 'obsidian'
+const ALL: Tier[] = [...TIERS], EPIC_UP: Tier[] = ['Epic', 'Legendary', 'Mythic']
+/** Rarest first (also the order they rank in a pack). */
+export const VARIANTS: { v: Variant; label: string; odds: number; tiers: Tier[] }[] = [
+  { v: 'obsidian', label: 'Obsidian', odds: 1 / 20000, tiers: ALL },
+  { v: 'gold', label: 'Gold', odds: 1 / 10000, tiers: ['Legendary', 'Mythic'] },
+  { v: 'glitch', label: 'Glitched', odds: 1 / 2000, tiers: ALL },
+  { v: 'starlight', label: 'Starlight', odds: 1 / 400, tiers: ALL },
+  { v: 'etched', label: 'Etched', odds: 1 / 200, tiers: EPIC_UP },
+  { v: 'fullart', label: 'Full art', odds: 1 / 150, tiers: EPIC_UP },
+  { v: 'foil', label: 'Foil', odds: 1 / 20, tiers: ALL },
+  { v: 'reverse', label: 'Reverse foil', odds: 1 / 8, tiers: ['Common', 'Rare', 'Epic'] },
+]
+export const VARIANT_LABEL = Object.fromEntries(VARIANTS.map((x) => [x.v, x.label])) as Record<Variant, string>
+/** 0 for a plain card, higher for rarer variants (for sorting a pack worst first). */
+export const variantRank = (v?: Variant | null) => (v ? VARIANTS.length - VARIANTS.findIndex((x) => x.v === v) : 0)
+export function rollVariant(tier: Tier, rand: () => number): Variant | null {
+  let x = rand()
+  for (const { v, odds, tiers } of VARIANTS) {
+    if (!tiers.includes(tier)) continue
+    if (x < odds) return v
+    x -= odds
+  }
+  return null
+}
+export const FOIL_ODDS = 1 / 20
 export const FOIL_CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: null }
 
 export type CardType = 'town' | 'nature' | 'built'
