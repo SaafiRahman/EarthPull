@@ -7,7 +7,7 @@ import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
 import { TIERS, loadPool, type Pool, type Tier } from './data'
 import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
-import { HometownPicker } from './Hometown'
+import { HometownLocate, HometownPicker } from './Hometown'
 import { TIER_HEX } from './Journal'
 import { WorldMap } from './WorldMap'
 import './atlas.css'
@@ -80,7 +80,7 @@ export default function App() {
         <>
           <header className="a-plaque">
             <LogoMark className="a-logo" />
-            <div><h1>Pull the Planet</h1><p>{LIVE ? 'Staging' : 'North America · Demo'}</p></div>
+            <div><h1>Pull the Planet</h1><p>{!LIVE ? 'North America · Demo' : import.meta.env.MODE === 'prod' ? 'North America' : 'Staging'}</p></div>
           </header>
           <div className="a-tally">
             <div className="a-tally-row"><b>{total.toLocaleString('en-US')}</b><span>of 86,371 places found</span></div>
@@ -109,14 +109,12 @@ export default function App() {
       {mapCard ? (
         <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} breakout={mapCard.breakout} stamp={stampOf(mapCard, state)} copies={mapCard.copies} onClose={() => setMapCard(null)} />
       ) : null}
-      {showHome ? (
+      {showHome && LIVE ? (
+        <HometownLocate onLocate={remote.setHometown} onSkip={() => { skipHome(skipKey); setAskHome((v) => !v) }} />
+      ) : showHome ? (
         <HometownPicker pool={pool}
-          blurb={LIVE ? 'Your first pack always holds a place within 50 km of your hometown. Pick any town in North America. Only the town is saved.' : undefined}
-          onPick={(h) => {
-            if (LIVE) remote.setHometown(h).catch(() => setError('Could not save your hometown. Reload and try again.'))
-            else { setState((s) => ({ ...s, hometown: h })); setAskHome(false) }
-          }}
-          onSkip={() => { if (LIVE) { skipHome(skipKey); setAskHome((v) => !v) } else setAskHome(false) }} />
+          onPick={(h) => { setState((s) => ({ ...s, hometown: h })); setAskHome(false) }}
+          onSkip={() => setAskHome(false)} />
       ) : null}
       {askHere ? (
         <HometownPicker pool={pool} title="Where are you?"
