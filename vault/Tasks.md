@@ -220,7 +220,17 @@ See [[Economy and Trading]] and [[Decisions]] 2026-12-03.
 
 ## Full redesign (started 2026-12-03)
 The developer wants every part redone for a more modern look, cards and logo included: "it still looks really AI generated and generic".
-- [ ] (in progress 2026-12-03) Research skills for mocking up redesigns (installed ones, plus Anthropic's frontend-design, canvas-design and theme-factory, and third-party logo skills to read before installing)
-- [ ] Pick a design direction from 2-3 mock-ups
-- [ ] Logo, cards, packs, then every screen
+- [x] (2026-12-03) Research skills for mocking up redesigns (installed Anthropic's frontend-design) (installed ones, plus Anthropic's frontend-design, canvas-design and theme-factory, and third-party logo skills to read before installing)
+- [x] (2026-12-03) Pick a design direction: survey map, dark; keep the globe ([[Redesign]])
+- [x] (2026-12-03) Survey-sheet mini cards on the globe (not committed yet)
+- [x] (2026-12-03) Mock-up: main menu (charcoal, side rail layout B2)
+- [x] (2026-12-03) Mock-ups: pack opening, card view, Atlas, Market and shop, first run, phone
+- [x] (2026-12-03) Research and mock the new card, variants and pack designs ([[Redesign]]). **Developer approved all mock-ups 2026-12-03** ("ok these are all good")
+- [ ] Build the redesign (mock-ups: https://claude.ai/artifact/SCpa5tRY2FXiaboF4hTkoV), in stages:
+  - [ ] Charcoal theme and side rail (Map, Atlas, Packs, Market, Profile) with the free pack and local pack panels
+  - [ ] New card face with the rarity frames and papers (mini cards on the globe already done locally, uncommitted)
+  - [ ] Variants: Reverse foil, Etched, Starlight, Full art, Glitched, Gold, Obsidian 1 of 1 (server rolls and a one-time Obsidian mint); retire Breakout; settle the odds
+  - [ ] New packs: foil wrapper, five arts, local copper pack with the player's map, region packs with the Today only strip; Collector pack is still only an idea
+  - [ ] Pages: pack opening, card view, Atlas, Packs shop (Today only band, Coming up), Market, first run, phone; show the odds in the shop
+  - [ ] Profile page (developer, 2026-12-03: "make a profile page too"; mocked): home with Move, stats, by rarity, best three cards, milestones, Stamps history, settings (sound, effects, reduce motion), account (sign out, delete)
 
