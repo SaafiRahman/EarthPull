@@ -1,85 +1,77 @@
-// The card back and the game's mark (developer's pick, 2026-11-26): burgundy leather like a passport cover, the gold
-// wordmark, and the compass pin: a map pin whose head holds a four-point compass star. Every card is a pin on the map,
-// so the logo is one too. Earlier options (night Earth, nautical chart, topographic, passport crest, plain compass
-// rose) are recorded in vault/Card Design Research.md.
-import { JournalBack } from './Journal'
-import { memo, useId, type CSSProperties } from 'react'
+// The game's mark and the card back (full redesign, 2026-12-03; design canvas). The mark is a survey benchmark: a paper
+// disc with three contour arcs and a summit triangle, inside red crosshair ticks. The back is charcoal survey paper:
+// contour lines, the mark, the name and the set. Face-down, Epic and up glow in their rarity colour so a glow always
+// means something. (Before: the burgundy leather back and the gold compass pin, 2026-11-26 to 2026-12-03.)
+import { memo, type CSSProperties } from 'react'
 import type { Tier } from './data'
 
-// Face-down preview (N3TWORK's advice): only the top three tiers are highlighted, so a glow always means something.
-// Common and Rare look the same face-down.
-const TIER_GLOW: Record<Tier, string> = {
-  Common: 'transparent',
-  Rare: 'transparent',
-  Epic: 'var(--color-epic)',
-  Legendary: 'var(--color-legendary)',
-  Mythic: 'var(--color-mythic)',
-}
-
-export const LEATHER = '#4a0f1d'
-const GOLD_LIGHT = '#f3d27e', GOLD_DARK = '#a8731f', GOLD_LINE = '#e2b85a'
-
-/** One compass point: a long diamond split down its axis, light on the left half and dark on the right. */
-function Point({ cx, cy, angle, len, wide }: { cx: number; cy: number; angle: number; len: number; wide: number }) {
-  const a = (angle - 90) * Math.PI / 180, n = [Math.cos(a), Math.sin(a)], p = [-n[1], n[0]]
-  const tip = [cx + n[0] * len, cy + n[1] * len], mid = len * 0.18
-  const l = [cx + n[0] * mid - p[0] * wide, cy + n[1] * mid - p[1] * wide], r = [cx + n[0] * mid + p[0] * wide, cy + n[1] * mid + p[1] * wide]
+/** The mark as SVG elements, for use inside another SVG (the pack). */
+export function SurveyMark({ x, y, size }: { x: number; y: number; size: number }) {
   return (
-    <g>
-      <path d={`M${cx} ${cy}L${l[0]} ${l[1]}L${tip[0]} ${tip[1]}Z`} fill={GOLD_LIGHT} />
-      <path d={`M${cx} ${cy}L${r[0]} ${r[1]}L${tip[0]} ${tip[1]}Z`} fill={GOLD_DARK} />
-    </g>
-  )
-}
-
-/**
- * The compass pin. The pin's head is centred at (cx, hy) with radius R and its point at (cx, ty); the head is
- * hollow (cut to `hole`, shown in the background colour) and holds the compass star.
- */
-export function CompassPin({ cx, hy, R, ty, hole, id, inside = LEATHER, shadow = true }: {
-  cx: number; hy: number; R: number; ty: number; hole: number; id: string; inside?: string; shadow?: boolean
-}) {
-  const k = (ty - hy) * 0.38
-  const d = `M${cx} ${ty}C${cx - R * 0.3} ${ty - k} ${cx - R} ${hy + R * 0.8} ${cx - R} ${hy}A${R} ${R} 0 1 1 ${cx + R} ${hy}C${cx + R} ${hy + R * 0.8} ${cx + R * 0.3} ${ty - k} ${cx} ${ty}Z`
-  const star = hole * 0.88, wide = hole * 0.24
-  return (
-    <g>
-      {shadow ? <ellipse cx={cx} cy={ty + 3} rx={R * 0.75} ry={R * 0.16} fill="none" stroke={GOLD_LINE} strokeWidth="1.4" opacity=".55" /> : null}
-      <clipPath id={`pinL${id}`}><rect x={cx - R - 2} y={hy - R - 2} width={R + 2} height={ty - hy + R + 4} /></clipPath>
-      <path d={d} fill={GOLD_DARK} />
-      <path d={d} fill={GOLD_LIGHT} clipPath={`url(#pinL${id})`} />
-      <circle cx={cx} cy={hy} r={hole} fill={inside} stroke={GOLD_DARK} strokeWidth="1" />
-      {[90, 270, 180, 0].map((a) => <Point key={a} cx={cx} cy={hy} angle={a} len={star} wide={wide} />)}
-      <circle cx={cx} cy={hy} r={wide * 0.5} fill={inside} stroke={GOLD_LINE} strokeWidth="1.2" />
-    </g>
-  )
-}
-
-/** The logo on its own, for the header (scales with its box; square). */
-export function LogoMark({ className = '' }: { className?: string }) {
-  const id = useId().replace(/:/g, '')
-  return (
-    <svg viewBox="0 0 100 100" className={className} role="img" aria-label="Pull the Planet">
-      <CompassPin id={id} cx={50} hy={38} R={34} ty={96} hole={24} inside="#0b0608" shadow={false} />
+    <svg x={x} y={y} width={size} height={size} viewBox="0 0 84 84" aria-hidden>
+      <path d="M42 2V12M42 72V82M2 42H12M72 42H82" stroke="#d0574e" strokeWidth="2.6" />
+      <circle cx="42" cy="42" r="30" fill="#eef1ea" />
+      <path d="M14 50C22 36 32 27 42 26C52 27 62 36 70 50M21 56C27 45 34 38 42 37.5C50 38 57 45 63 56M29 61C33 54 37 50 42 49.5C47 50 51 54 55 61" fill="none" stroke="#c98a52" strokeWidth="2.8" />
+      <path d="M36 23L42 13L48 23Z" fill="#1c1d20" />
     </svg>
   )
 }
 
+/** The logo on its own (scales with its box; square). */
+export function LogoMark({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 84 84" className={className} role="img" aria-label="Pull the Planet">
+      <SurveyMark x={0} y={0} size={84} />
+    </svg>
+  )
+}
+
+/** Contour lines for the back, around a summit above the middle. */
+const BACK_CONTOURS = (() => {
+  let d = ''
+  for (let i = 1; i < 14; i++) {
+    const r = 11 * i, pts: string[] = []
+    for (let a = 0; a <= 360; a += 9) {
+      const th = (a * Math.PI) / 180, rr = r * (1 + 0.17 * Math.sin(3 * th + i * 0.6) + 0.07 * Math.sin(5 * th + i))
+      pts.push(`${(100 + rr * Math.cos(th)).toFixed(1)},${(118 + rr * Math.sin(th) * 0.85).toFixed(1)}`)
+    }
+    d += `M${pts.join('L')}`
+  }
+  return d
+})()
+
 const HIGHLIGHT: Record<Tier, string> = { Common: '', Rare: '', Epic: 'glow', Legendary: 'glow glow-strong', Mythic: 'glow glow-mythic' }
+const TIER_GLOW: Record<Tier, string> = { Common: 'transparent', Rare: 'transparent', Epic: 'var(--color-epic)', Legendary: 'var(--color-legendary)', Mythic: 'var(--color-mythic)' }
 // Sparkles drifting up around Legendary and Mythic backs (movement, not just colour)
 const SPARKS = Array.from({ length: 10 }, (_, i) => ({ left: (i * 37) % 100, delay: (i * 0.29) % 2.2, size: 3 + (i % 3) }))
 
-/** Face-down card: the leather back, glowing in the rarity colour of what's inside (Epic and up only). */
+/** The back of the card as a picture, filling its box (5:7). */
+export function BackArt() {
+  return (
+    <svg viewBox="0 0 200 280" className="block h-full w-full" aria-hidden>
+      <rect width="200" height="280" fill="#232428" />
+      <path d={BACK_CONTOURS} fill="none" stroke="#c98a52" strokeOpacity=".22" strokeWidth=".9" />
+      <rect x="7" y="7" width="186" height="266" fill="none" stroke="#eef1ea" strokeOpacity=".28" />
+      <rect x="11" y="11" width="178" height="258" fill="none" stroke="#eef1ea" strokeOpacity=".12" />
+      <SurveyMark x={64} y={76} size={72} />
+      <text x="100" y="186" textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="900" fontSize="17" letterSpacing="-.2" fill="#ececea">Pull the Planet</text>
+      <text x="100" y="203" textAnchor="middle" fontFamily="Source Serif 4, Georgia, serif" fontStyle="italic" fontSize="9.5" fill="#a3a6ab">North America, series 1</text>
+      <path d="M14 254h10M19 249v10M176 254h10M181 249v10M14 26h10M19 21v10M176 26h10M181 21v10" stroke="#d0574e" strokeOpacity=".7" strokeWidth="1.2" />
+    </svg>
+  )
+}
+
+/** Face-down card: the survey back, glowing in the rarity colour of what's inside (Epic and up only). */
 export const CardBack = memo(function CardBack({ tier }: { tier: Tier }) {
   const style = { '--glow': TIER_GLOW[tier] } as CSSProperties
   return (
-    <div className={`relative h-full w-full rounded-[6%/4.3%] ${HIGHLIGHT[tier]}`} style={style}>
+    <div className={`card-back relative h-full w-full ${HIGHLIGHT[tier]}`} style={style}>
       {tier === 'Legendary' || tier === 'Mythic' ? (
         <div className="back-sparks pointer-events-none absolute -inset-[6%]" aria-hidden>
           {SPARKS.map((p, i) => <span key={i} style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s` }} />)}
         </div>
       ) : null}
-    <div className="h-full w-full"><JournalBack /></div>
+      <div className="h-full w-full shadow-[0_0_0_1px_rgba(236,236,234,.18),0_12px_24px_-10px_rgba(0,0,0,.8)]"><BackArt /></div>
     </div>
   )
 })

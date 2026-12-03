@@ -93,6 +93,10 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 | 2026-12-02 | Mythics not limited | Mythics are numbered in pull order with no cap, like Rare, Epic and Legendary, and can roll Foil (own numbered run). Replaces "only Mythics are limited, 1 of 1" (2026-11-26). Built and deployed to staging and prod the same day, before the quiet launch | Developer: 1 of 1 "doesn't make sense given their odds": at 0.1% a card, about 1 pack in 200 holds a Mythic, so all 46 would be gone after a few thousand packs |
 | 2026-12-02 | Player-driven economy (v2/v3 idea, not scheduled) | An earn-only currency; sell cards only by listing them on a market for other players (no quick-sell); spend the currency on packs, including continent, country or region packs once the pool goes past North America; more card variants to give the market more to price. Proposal in [[Economy and Trading]] | Developer, 2026-12-02. The currency is never bought with real money and never cashed out, so the existing rule "never sell packs or numbered cards for money" holds |
 
+- **2026-12-03: Variant odds** (developer approved). One roll per card, rarest first: Obsidian 1 in 20,000 (any rarity, a 1 of 1 per card, unnumbered), Gold 1 in 10,000 (Legendary and Mythic), Glitch 1 in 2,000, Starlight 1 in 400, Etched 1 in 200 and Full art 1 in 150 (Epic and up), Foil 1 in 20, Reverse foil 1 in 8 (Common to Epic). Foil keeps its own numbered run; the others share the plain run. Why: the rarest variants stay a story worth telling, and Reverse foil gives a frequent small surprise.
+- **2026-12-03: Breakout retired.** Old Breakout copies show as plain cards. Why: the new face has no room for the pop-out, and Full art and Gold now carry the "special picture" idea.
+- **2026-12-03: The survey mark is the logo** (card back, pack, rail), replacing the compass pin. Why: it matches the survey-sheet card face of the redesign.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

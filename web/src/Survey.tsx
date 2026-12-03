@@ -12,6 +12,8 @@ import { StampSticker, factValue, fmtInt, kindLabel, type Stamp } from './Card'
 import { VARIANT_LABEL, regionName, imageUrl, type Fact, type IndexCard, type Pool, type Tier, type Variant } from './data'
 import './survey.css'
 
+/** Paint-safe rarity colours (for canvases, gradients and inline styles). */
+export const TIER_HEX: Record<Tier, string> = { Common: '#d9d0c0', Rare: '#4f8ef7', Epic: '#a970f7', Legendary: '#f3b63f', Mythic: '#ff5f8f' }
 const LABEL: Record<Fact['key'], string> = {
   population: 'Population', height_m: 'Height', elevation_m: 'Elevation', prominence_m: 'Prominence',
   length_km: 'Length', area_km2: 'Area', temp_c: 'Avg temp',

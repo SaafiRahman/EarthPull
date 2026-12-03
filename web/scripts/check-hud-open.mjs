@@ -21,7 +21,7 @@ try {
     await p.screenshot({ path: `${OUT}/6-open-${name}.png` })
     const ok = await p.evaluate(() => !!document.querySelector('.atlas-stage.is-open'))
     console.log(name, 'pack screen open:', ok)
-    if (await p.$('.pack')) { await sleep(600); await p.keyboard.press('Enter'); await sleep(3000) }
+    if (await p.$('.pack')) { await sleep(600); await p.screenshot({ path: `${OUT}/6-pack-${name}.png` }); await p.keyboard.press('Enter'); await sleep(3000) }
     await p.evaluate(() => { const d = [...document.querySelectorAll('button')].find((x) => /^(Reveal all)$/.test(x.textContent.trim())); d?.click() }); await sleep(4000)
     await p.screenshot({ path: `${OUT}/6-revealed-${name}.png` })
     await p.evaluate(() => { const d = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Done'); d?.click() }); await sleep(1500)

@@ -6,7 +6,7 @@ import { LogoMark } from './CardBack'
 import type { OwnedCard } from './Collection'
 import { TIERS, imageUrl, type Tier } from './data'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
-import { TIER_HEX } from './Journal'
+import { TIER_HEX } from './Survey'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 
 export type Section = 'map' | 'atlas' | 'packs' | 'market' | 'profile'

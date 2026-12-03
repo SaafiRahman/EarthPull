@@ -12,6 +12,8 @@ import gsap from 'gsap'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CardBack, CardFace, kindLabel, type Stamp } from './Card'
+import { TIER_HEX } from './Survey'
+import './opening.css'
 import { VARIANT_LABEL, countryName, regionName, type Pool } from './data'
 import type { Pulled } from './game'
 import { closeZoom, createGlobe, starShadows, wholeGlobeZoom, type Cam, type Globe } from './Globe'
@@ -169,7 +171,7 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
   // Rendered on the page body: a transformed ancestor (the pack screen shakes) would otherwise become its frame
   return createPortal(
     <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden" onClick={tap} role="dialog" aria-modal="true" aria-label={`${card.tier} reveal`}>
-      <div className={`rv-backdrop absolute inset-0 ${dive ? 'bg-[radial-gradient(circle_at_50%_45%,#0b0d1c,#020205)]' : 'bg-[radial-gradient(circle_at_50%_45%,rgba(40,14,22,.92),rgba(5,2,4,.97))]'}`} />
+      <div className={`rv-backdrop absolute inset-0 ${dive ? 'bg-[radial-gradient(circle_at_50%_45%,#16171b,#08090a)]' : 'bg-[radial-gradient(circle_at_50%_45%,rgba(38,40,44,.94),rgba(14,15,17,.98))]'}`} />
       {dive ? (
         <>
           <div className="rv-stars pointer-events-none absolute left-0 top-0 h-px w-px rounded-full" style={{ boxShadow: stars }} />
@@ -201,9 +203,9 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
       <div className={`rv-rays ${mythic ? 'rv-rays-mythic' : ''}`}><div className="rv-rays-spin" /></div>
       <div className="relative flex flex-col items-center gap-4 px-4">
         <div className={`rv-lines ${dive ? 'rv-lines-over-map' : ''} flex h-28 flex-col items-center justify-end gap-1 text-center`}>
-          <span className="rv-line rv-line-0 font-display text-3xl font-extrabold uppercase tracking-[0.25em] text-[#ffe9a8] sm:text-4xl">{lines[0]}</span>
-          <span className="rv-line rv-line-1 font-display text-xl font-bold tracking-[0.12em] text-ink">{lines[1]}</span>
-          <span className="rv-line rv-line-2 text-sm font-semibold uppercase tracking-[0.3em] text-muted">{lines[2]}</span>
+          <span className="rv-line rv-line-0 op-rv-country" style={{ color: TIER_HEX[card.tier] }}>{lines[0]}</span>
+          <span className="rv-line rv-line-1 op-rv-region">{lines[1]}</span>
+          <span className="rv-line rv-line-2 op-rv-kind">{lines[2]}</span>
         </div>
         <div className={`rv-card aspect-[5/7] w-[min(68vw,300px,calc((100dvh-290px)/1.4))] lg:w-[min(36vw,440px,calc((100dvh-350px)/1.4))] ${finished ? '' : 'rv-still'}`}>
           <div className="rv-turn relative h-full w-full">
@@ -218,13 +220,13 @@ export function Reveal({ pool, pull, stamp, onDone }: { pool: Pool; pull: Pulled
           </div>
         </div>
         <div className="rv-result flex flex-col items-center gap-1 text-center">
-          <span className={`font-display text-2xl font-extrabold ${mythic ? 'rv-mythic-text' : 'text-[#ffd66b]'}`}>{card.label}</span>
-          <span className="text-sm font-semibold uppercase tracking-[0.2em] text-muted">{serial}</span>
-          <span className="mt-2 text-xs text-muted">Tap to continue</span>
+          <span className={`op-rv-name ${mythic ? 'rv-mythic-text' : ''}`}>{card.label}</span>
+          <span className="op-rv-serial" style={{ color: TIER_HEX[card.tier] }}>{serial}</span>
+          <span className="op-rv-tap">Tap to continue</span>
         </div>
       </div>
       {card.tier === 'Legendary' ? <div className="rv-leaves">{LEAVES.map((_, i) => <i key={i} className="rv-leaf" style={{ opacity: 0 }} />)}</div> : null}
-      <div className="rv-flash pointer-events-none absolute inset-0 bg-[#fff6dc]" style={{ opacity: 0 }} />
+      <div className="rv-flash pointer-events-none absolute inset-0 bg-[#f4f5f2]" style={{ opacity: 0 }} />
     </div>,
     document.body,
   )
