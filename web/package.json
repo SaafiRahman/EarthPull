@@ -7,6 +7,7 @@
     "predev": "node scripts/build-index.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:prod": "node scripts/build-index.mjs && tsc -b && vite build --mode prod",
     "lint": "oxlint",
     "preview": "vite preview",
     "dev:staging": "node scripts/build-index.mjs && vite --mode staging --port 5174"
