@@ -163,12 +163,35 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
 - Plan while the developer is away (2026-11-26, design on hold until they're home): 1) data clean-up, 2) Phase 2 server logic against the Firebase emulator, 3) clean-machine pipeline test
   - [x] (done 2026-11-26) Phase 2 server logic in `server/` (Cloud Functions `openPack`, `setHometown`; Firestore rules; tests on the emulator with `npm test` in `server/functions`). 10/10 tests pass: 500 simultaneous claims on a Legendary give serials 1-10 once, a Mythic claims once, 500 players opening packs at once get no duplicate serials, sold-out pools fill with Commons, 3-pack limit and refill, hometown card within 50 km, rules block reads of others' data and all client writes. Minting redesigned after the load test (see [[Architecture#Minting a numbered copy]])
   - [x] (done 2026-11-28) Firebase projects: staging `pull-the-planet-staging` (Blaze, Firestore `us-central1`, Google sign-in) and prod `pull-the-planet-prod` (Spark, untouched). Rules and the three functions deployed to staging; live functions answer ("Sign in to open packs" without sign-in). Card pool ships inside the functions (`scripts/copy-pool.mjs`). Build images auto-deleted after a day
-  - [ ] (in progress 2026-11-28) Hook the web demo up to staging: `npm run dev:staging` (port 5174) signs in with Google and opens every pack through the functions; packs, cards and hometown read live from Firestore (`web/src/remote.ts`); local pack asks for location, hidden if blocked; demo buttons gone. The plain demo is unchanged. Checked: sign-in screen loads with no errors, demo playthrough clean. **Waiting on the developer:** sign in and open a real pack (Google's popup can't be automated)
+  - [x] (done 2026-11-29: developer signed in and opened real packs on staging, all works) Hook the web demo up to staging: `npm run dev:staging` (port 5174) signs in with Google and opens every pack through the functions; packs, cards and hometown read live from Firestore (`web/src/remote.ts`); local pack asks for location, hidden if blocked; demo buttons gone. The plain demo is unchanged. Checked: sign-in screen loads with no errors, demo playthrough clean. **Waiting on the developer:** sign in and open a real pack (Google's popup can't be automated)
   - [ ] Before going public: card images to Cloudflare R2 (see [[Decisions]]): a public bucket on the developer's Cloudflare account, served from a subdomain such as `img.pulltheplanet.com`; upload `pipeline/data/export/images/` (~88,000 files, inside the free 1M uploads a month); point the web app's image URLs there. Check whether enabling R2 asks for a payment method (usage stays $0)
   - [ ] Developer, before launch: upgrade prod to Blaze, create its Firestore in `us-central1`, enable Google sign-in; set a budget alert on both projects
   - [ ] Web: local packs behind a location permission (developer, 2026-11-28): ask with a short explanation first, then the browser's prompt; if allowed, send the rounded position to `openLocalPack`; if declined, hide the local pack (with a way to turn it on later). Remove "I'm somewhere else" from the real game (demo only)
 
+- [ ] (in progress 2026-11-29) **Quiet launch on pulltheplanet.com, friends only** (developer, 2026-11-29; age and username rules left for later):
+  - [x] (done 2026-11-29) Prod Firestore in `us-central1` (created by the developer, Standard, no backups), rules and functions deployed to prod (confirms Blaze); build-image cleanup 1 day; live check: `resetPacksForTesting` refuses on prod, `openPack` asks for sign-in
+  - [x] (done 2026-11-29) Pre-launch fixes: "I'm somewhere else" was already hidden on the live backend; the local pack already explains the location use before the browser prompt ("Allow location & open"). Prod web app registered; `npm run build:prod` (mode `prod`, config in gitignored `web/.env.prod.local`); `VITE_ASSET_BASE` sends the card index, region files and photos to R2; `web/firebase.json` hosting config (index.json and mocks left out)
+  - [x] (done 2026-12-02; 19 server tests pass; deployed to staging and prod) Mythics no longer 1 of 1 (developer): unlimited and numbered in pull order like the other tiers, and they can roll Foil. Server (`pool.ts`, `packs.ts`, tests), web demo (`game.ts`), card faces and reveal text; deploy to staging and prod
+  - [x] (2026-12-02) Still laggy after the first fix (developer): map zoom, and the Atlas (opening it, changing tabs). See [[Dev Log/2026-12-02#Map and Atlas lag, second round]]
+  - [ ] Developer to try the map and Atlas on their machine and say if anything still lags
+  - [x] (done 2026-12-02) Map lag: zooming in and out stutters when the card stacks regroup (developer). On the real GPU (`GPU=1 node scripts/map-zoom-perf.mjs`): ~44 fps with ~160 frames over 50 ms before, ~113 fps with 6-7 after (map alone 164 fps). Developer to confirm it feels smooth
+  - [ ] Card images to Cloudflare R2 on `img.pulltheplanet.com`
+  - [ ] Firebase Hosting on `pulltheplanet.com` (DNS at Cloudflare, authorised domain)
+  - [ ] Developer test sign-in on the live site
+  - [ ] Before the public launch: turn on Daily scheduled backups for prod Firestore (left off for the quiet launch, 2026-11-29: billed separately, prod nearly empty)
+
 **Gate to Phase 2 (updated 2026-11-28): met 2026-11-28.** The pipeline runs end to end for any country with one command, it has been run for all of North America (the launch pool), and a random sample of 100 cards looks right. ("From a clean machine" dropped 2026-11-28 in favour of a card pool backup; see [[Decisions]].)
+
+## Later: v2/v3 economy (not scheduled; developer, 2026-12-02)
+Proposal in [[Economy and Trading]]; open questions in [[Decisions#Open]].
+- [x] (done 2026-12-02) Write up the ideas: currency, market-only selling, region packs, more variants
+- [ ] Settle the economy's open questions (currency name, faucets, market fee, pack prices, seller limits)
+- [ ] Earn-only currency with faucets (coins from every pack opened, developer 2026-12-02; starting balance, set rewards) and sinks (packs, market fee)
+- [ ] Market: fixed-price listings, escrow, one-buyer purchase transaction, price history, provenance
+- [ ] Anti-abuse: minimum account age to sell, trade limits, price bands, bot protection
+- [ ] Region packs (continent, country, region), after the pool goes past North America ([[Bulk Data Plan]])
+- [ ] First set of new variants: Golden Hour, Anniversary, First Edition, Misprint, Fitting numbers
+- [ ] v3: Weather variants, alt-art styles (Blueprint, Topographic, Postcard, Satellite), auctions
 
 ## Before Phase 2
 - [ ] Settle the open questions in [[Decisions]].

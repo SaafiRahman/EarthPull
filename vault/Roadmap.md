@@ -315,7 +315,7 @@ Read each subreddit's self-promotion rules first; some require a comment history
 
 ### Version 2 features (in order)
 
-1. Trading between players (with trade limits and a cooldown).
+1. Trading between players (with trade limits and a cooldown), as a player-driven market with an earn-only currency, region packs bought with it, and more card variants (developer, 2026-12-02; see [[Economy and Trading]]).
 2. ~~Simple battles using the real stats.~~ Dropped 2026-11-23: no battle system planned; maybe later.
 3. Friend leagues: group goals and shared sets, building on v1's friend compare.
 4. A Wikipedia fantasy mode, reusing the page-view pipeline.

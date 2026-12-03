@@ -5,7 +5,7 @@ Back to [[00 Home]]. Source: [[Roadmap]] (game design spec). Decisions behind th
 **Pull the Planet is a free browser gacha game where every real place on Earth is a card, and everyone's pulls fill in one shared world map.** Version 1 is pack opening, numbered copies, a personal collection and a shared world map. Trading waits for v2; battles are not planned (2026-11-23).
 
 ## Rarity tiers and caps
-Every copy above Common carries a number in pull order. Only Mythics are limited, to one copy each (developer, 2026-11-26); every other tier is unlimited, so no card but a Mythic ever runs out. The caps are starting values to tune in the beta (Phase 3, see [[Roadmap]]).
+Every copy above Common carries a number in pull order. **No tier is limited (developer, 2026-12-02):** Mythics were one copy each from 2026-11-26, but with 0.1% odds that made no sense (46 Mythics would all be gone after a few thousand packs). Nothing ever runs out now; rarity comes from the odds, and low numbers are the prize.
 
 | Tier | Copies | Foil copies (2026-11-26) | What lands here | Pull odds per card (start) |
 |---|---|---|---|---|
@@ -13,12 +13,11 @@ Every copy above Common carries a number in pull order. Only Mythics are limited
 | Rare | Unlimited, numbered in pull order (was /1000) | Unlimited, numbered separately | Mid-size cities, notable lakes and peaks | 22% |
 | Epic | Unlimited, numbered in pull order (was /100) | Unlimited, numbered separately | Major cities, national parks | 6.5% |
 | Legendary | Unlimited, numbered in pull order (was /10, then /100) | Unlimited, numbered separately | Capitals, world-famous mountains and rivers | 1.4% |
-| Mythic | 1/1 | None | About 50 icons: Everest, Eiffel Tower, Niagara Falls | 0.1% |
+| Mythic | Unlimited, numbered in pull order (was 1/1 until 2026-12-02) | Unlimited, numbered separately (since 2026-12-02) | About 50 icons: Everest, Eiffel Tower, Niagara Falls | 0.1% |
 
-- **Only Mythics are limited (developer, 2026-11-26):** one copy each. Rare, Epic and Legendary never run out, but each copy carries its pull number, so early copies are low numbers.
-- **Foil (developer, 2026-11-26):** about 1 in 20 pulls is foil, numbered as its own run. The Mythic has no foil.
+- **Nothing is limited (developer, 2026-12-02):** Rare, Epic, Legendary and Mythic never run out, but each copy carries its pull number, so early copies are low numbers. (2026-11-26 to 2026-12-02: Mythics were 1 of 1.)
+- **Foil (developer, 2026-11-26):** about 1 in 20 pulls is foil, numbered as its own run. Mythics can be foil too since 2026-12-02.
 
-- When a Mythic has been pulled it is "minted out" and never drops again.
 - The pull screen reveals the serial last ("#7 of 10") for drama.
 - How minting stays safe under load: see [[Architecture#The minting transaction]].
 

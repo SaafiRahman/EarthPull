@@ -1,6 +1,6 @@
 # Pull the Planet: Home
 
-Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-11-26|Dev Log]] note at the start of every session.
+Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-12-02|Dev Log]] note at the start of every session.
 
 **Pull the Planet (named 2026-11-23; working name was Earthpull) is a free browser gacha game where every real place on Earth is a card, and everyone's pulls fill in one shared world map.** Launch target: early May 2027.
 
@@ -10,7 +10,7 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 **Gate to Phase 2: met 2026-11-28.** The pipeline runs for any country with one command, has been run for all of North America (86,371 cards), and the 100-card sample looks right. The "clean machine" part was dropped for a card pool backup (developer: solo dev, only live matters; see [[Decisions]]). Phase 1 is done; next is **Phase 2, the MVP build**, which the web demo and the `server/` logic have already started.
 
 ## What to do next
-**Map-first redesign, see [[Redesign Plan]]: live build stages 1-5 done 2026-11-29** (Field Journal cards, globe behind everything with the Atlas HUD, mini rarity cards on the map, the Atlas album, the 1-in-50 Breakout version), then the Expedition pull animation and globe tour; staging has the Breakout roll; phone pass done 2026-11-29. **Developer, 2026-11-29: the frontend is in a good enough state for now** (all pushed, `1302e41`); next work is outside the redesign. **Firebase staging is live** (`pull-the-planet-staging`, 2026-11-28): rules and pack functions deployed; next is switching the web demo to Google sign-in and these functions. **Latest: [[Dev Log/2026-11-28]]** (Mythic globe dive, then a globe tour for every card with an Effects toggle; pack opening steps a-d are all done). The longer handoff with the remaining plan is in [[Dev Log/2026-11-26]].
+**Map-first redesign, see [[Redesign Plan]]: live build stages 1-5 done 2026-11-29** (Field Journal cards, globe behind everything with the Atlas HUD, mini rarity cards on the map, the Atlas album, the 1-in-50 Breakout version), then the Expedition pull animation and globe tour; staging has the Breakout roll; phone pass done 2026-11-29. **Developer, 2026-11-29: the frontend is in a good enough state for now** (all pushed, `1302e41`); next work is outside the redesign. **Firebase staging is live** (`pull-the-planet-staging`, 2026-11-28): rules and pack functions deployed; next is switching the web demo to Google sign-in and these functions. **Staging checked end to end 2026-11-29: the developer signed in and opened real packs, all works; going-live steps in [[Dev Log/2026-11-29]].** **Previous: [[Dev Log/2026-11-28]]** (Mythic globe dive, then a globe tour for every card with an Effects toggle; pack opening steps a-d are all done). The longer handoff with the remaining plan is in [[Dev Log/2026-11-26]].
 1. Developer: verify the domain's registrant email, and claim `pulltheplanet` on X, TikTok and Reddit.
 2. Phase 1: the pipeline runs for any country with one command (`run.py`) and has been run for all of North America on 2026-11-26: 86,389 cards in 41 countries and territories. The 100-card sample review was done on 2026-11-26 with fixes, (86,345 cards). The gate is met (2026-11-28); keep a copy of `backups/card-pool-*.zip` off this PC. Every country now has at least one Mythic (46 in North America). All flavour lines are in English (translated 2026-11-26). Also open: switching to bulk data before going past North America. See [[Tasks]].
 
@@ -30,6 +30,7 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 - [[Tasks]]: current and upcoming tasks (mirrored on the [GitHub Projects board](https://github.com/users/SaafiRahman/projects/4))
 - [[Launch & Marketing]]: Phases 5 and 6
 - [[Resume & Metrics]]: metrics, resume templates, interview talking points
+- [[Economy and Trading]]: v2/v3 ideas: earn-only currency, market-only selling, region packs, new card variants (2026-12-02)
 
 ## Phases at a glance
 | Phase | Name | Length |
@@ -44,6 +45,8 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 
 ## Dev Log
 One note per work session in `Dev Log/`, named YYYY-MM-DD.
+- [[Dev Log/2026-12-02]]: v2/v3 economy ideas written up
+- [[Dev Log/2026-11-29]]: staging checked end to end; quiet launch started (prod Firestore, rules and functions)
 - [[Dev Log/2026-11-28]]: Mythic globe dive (pack opening step d); 2026-11-29: map-first redesign live (stages 1-4); globe tour for every card, Effects toggle, map data cut from 21 MB to under 2 MB a pack
 - [[Dev Log/2026-11-26]]: Port-au-Prince fix, 100-card review, translation, web demo, server logic, card and pack design
 - [[Dev Log/2026-11-24]]: card facts, flavour and export for Canada; bad-data checks; launch pool is North America
