@@ -16,7 +16,8 @@ body:has(.atlas-root) { background: #1c1d20; }
 .atlas-root .world-map .maplibregl-ctrl-group button + button { border-top: 1px solid rgba(236,236,234,.13); }
 .atlas-root .world-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(.92); }
 .atlas-root .world-map .maplibregl-ctrl-group button:hover { background: rgba(236,236,234,.08); }
-.atlas-root .atlas-stage.is-open { background: var(--ch-ground); }
+/* The open pack sits over the globe (the tour plays on it): no background of its own */
+.atlas-root .atlas-stage.is-open { background: transparent; }
 .h-panel { background: var(--ch-panel); border: 1px solid var(--ch-line); }
 .h-panel > b, .h-panel > div > b:first-child { color: #fff; }
 
