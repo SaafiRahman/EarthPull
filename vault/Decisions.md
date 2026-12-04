@@ -116,6 +116,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Stars live on the card, written by the player.** `pulls/{id}.fav`, set straight from the game; rules let the owner change only that field, and quickSell refuses starred cards. Why: no server call needed for a toggle, and the server still enforces that a star protects the card.
 
+- **2026-12-03: Not a daily game.** The map's pack panel is a small shop (open your free packs, buy one); the free local pack lives on the Packs page with an explanation. Free packs still refill every 2 hours (up to 3) and the local pack is still one a day. Why: developer, "we're moving away from a daily game style".
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

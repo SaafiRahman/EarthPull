@@ -86,16 +86,18 @@ function countdown(ms: number): string {
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`
 }
 
-type Kind = 'normal' | 'local' | 'bought' // bought: paid for with Stamps (real game, 2026-12-03)
+export type Kind = 'normal' | 'local' | 'bought' // bought: paid for with Stamps (real game, 2026-12-03)
 
-export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, onActive, buyRequest }: {
+export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, onActive, request, onShop }: {
   pool: Pool; state: GameState; onOpen: (kind: Kind) => Promise<Pulled[]>; onAddPack: () => void
   onChangeHere: () => void; onResetLocal: () => void
   /** true while a pack is open (the app hides its own globe: the pack screen runs the tour globe) */ onActive: (open: boolean) => void
   // The real game (remote.ts): packs come from the server and the local pack uses the player's location.
   // Absent in the demo, which shows its testing buttons instead.
   live?: { location: LocationAccess; reset?: (which: 'normal' | 'local') => Promise<void>; stamps: number | null } // reset: staging testing tools
-  /** A pack bought in the shop (Market.tsx): a new `n` opens it here, with the usual opening */ buyRequest?: number
+  /** A pack opened from the Packs page (Market.tsx): bought, or a free one; a new `n` opens it here, with the usual opening */
+  request?: { kind: Kind; n: number } | null
+  /** The real game: go to the Packs page (more packs, the free local pack) */ onShop?: () => void
 }) {
   const [pulls, setPulls] = useState<Pulled[] | null>(null)
   useEffect(() => { onActive(!!pulls) }, [pulls, onActive])
@@ -457,7 +459,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // opening ("Rendered fewer hooks than expected", found 2026-12-03)
   const startRef = useRef(start)
   startRef.current = start
-  useEffect(() => { if (buyRequest) void startRef.current('bought') }, [buyRequest])
+  useEffect(() => { if (request) void startRef.current(request.kind) }, [request])
 
   if (pulls) {
     const best = pulls[pulls.length - 1]
@@ -586,8 +588,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       <section className="h-packs" aria-label="Packs">
         <div className="h-title"><h1>Pull the Planet</h1><p>North America, series 1</p></div>
         <div className="h-panel h-free">
+          {/* Not a daily game any more (developer, 2026-12-03): the panel is a small shop, your free packs plus Buy */}
           <div className="h-free-head">
-            <div><b>Free packs</b><span className="tabular-nums">{state.packs} of {MAX_PACKS} ready{next != null ? <span className="h-phone-only">, next in {countdown(next)}</span> : null}</span></div>
+            <div><b>Packs</b><span className="tabular-nums">{state.packs ? `${state.packs} free to open` : 'No free packs'}{next != null ? <>, next in {countdown(next)}</> : null}</span></div>
             <span className="h-slots" aria-hidden>
               {Array.from({ length: MAX_PACKS }, (_, i) => <i key={i} className={i < state.packs ? 'is-on' : ''}>{i === state.packs ? <i style={{ height: `${refillPart * 100}%` }} /> : null}</i>)}
             </span>
@@ -600,36 +603,37 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               </div>
             ))}
           </div>
-          {/* Out of free packs on the real game: buy one with Stamps (it opens straight away) */}
-          {!state.packs && canBuy ? (
-            <button disabled={!!busy} onClick={() => start('bought')} className="h-cta press">
-              {busy === 'bought' ? 'Opening…' : <>Buy a pack <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
-            </button>
-          ) : (
-            <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="h-cta press">
-              {busy === 'normal' ? 'Opening…' : state.packs ? 'Open a pack' : 'No packs ready'}
-            </button>
-          )}
+          <div className="h-acts">
+            {state.packs ? (
+              <button disabled={!!busy} onClick={() => start('normal')} className="h-cta press">
+                {busy === 'normal' ? 'Opening…' : <>Open <span className="h-cta-n">{state.packs} free</span></>}
+              </button>
+            ) : null}
+            {live ? (
+              <button disabled={!canBuy || !!busy} onClick={() => start('bought')} className={`press ${state.packs ? 'h-buy' : 'h-cta'}`} title={canBuy ? undefined : `A pack costs ${PACK_PRICE} Stamps`}>
+                {busy === 'bought' ? 'Opening…' : <>Buy <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
+              </button>
+            ) : !state.packs ? <button disabled className="h-cta">No free packs</button> : null}
+          </div>
           <p className="h-sub">
-            <span className="h-wide-only">{next != null ? <>Next free pack in <span className="tabular-nums">{countdown(next)}</span></> : 'All packs ready'}</span>
-            {state.packs > 0 && canBuy ? <> · <button onClick={() => start('bought')} disabled={!!busy}>buy one (<span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span>)</button></> : null}
-            {!live ? <> · <button onClick={onAddPack}>demo: add one</button></>
-              : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }}>testing: refill</button></> : null}
+            {onShop ? <button className="h-shop-link" onClick={onShop}>{ready ? <i className="h-dot" aria-label="Your local pack is ready" /> : null}Local pack and more in the shop</button> : null}
+            {!live ? <button onClick={onAddPack}>demo: add one</button>
+              : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }}>testing: refill</button>
+                {' · '}<button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }}>testing: local</button></> : null}
           </p>
         </div>
 
-        <div className={`h-panel h-local ${ready ? 'is-ready' : ''}`}>
+        {/* The free local pack lives on the Packs page in the real game; the demo has no shop, so it stays here */}
+        {live ? null : <div className={`h-panel h-local ${ready ? 'is-ready' : ''}`}>
           <span ref={localIcon} className="h-topo" aria-hidden><TopoMap /></span>
           <div>
             <b>Local pack</b>
-            <span>{live && live.location === 'denied'
-              ? 'Turn on location for this site in your browser to get one a day'
-              : here ? `${PACK_SIZE} places within 50 km of ${here.label}` : live ? `${PACK_SIZE} places near you, one a day` : 'Pick where you are'}</span>
-            {live && live.location === 'denied' ? null : !here && !live ? (
+            <span>{here ? `${PACK_SIZE} places within 50 km of ${here.label}` : 'Pick where you are'}</span>
+            {!here ? (
               <button onClick={onChangeHere} className="h-local-go press">Pick where you are</button>
             ) : ready ? (
               <button onClick={() => void start('local')} disabled={!!busy} className="h-local-go press">
-                {busy === 'local' ? 'Finding places near you…' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open local pack'}
+                {busy === 'local' ? 'Finding places near you…' : 'Open local pack'}
               </button>
             ) : (
               <>
@@ -638,12 +642,11 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               </>
             )}
             <p className="h-sub">
-              {here && !live ? <button onClick={onChangeHere}>demo: I'm somewhere else</button> : null}
-              {here && !ready && !live ? <> · <button onClick={onResetLocal}>demo: new one now</button></> : null}
-              {!ready && live?.reset ? <button onClick={() => { void live.reset!('local').catch((e) => setNotice(String(e.message ?? e))) }}>testing: new local pack now</button> : null}
+              {here ? <button onClick={onChangeHere}>demo: I'm somewhere else</button> : null}
+              {here && !ready ? <> · <button onClick={onResetLocal}>demo: new one now</button></> : null}
             </p>
           </div>
-        </div>
+        </div>}
       </section>
       {state.opened === 0 && state.hometown ? <p className="h-hint">Your first pack holds a place near {state.hometown.label}.</p> : null}
       {notice ? <p className="h-hint h-hint-error" role="alert">{notice}</p> : null}

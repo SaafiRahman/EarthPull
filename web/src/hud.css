@@ -230,3 +230,12 @@ body:has(.atlas-root) { background: #1c1d20; }
 .gl-err { margin: 6px 0 0; font-size: 12px; color: #ff8a8a; }
 /* Room for it only on wide screens; phones keep the globe clear */
 @media (max-width: 1099px) { .gl { display: none; } }
+/* The map's pack panel as a small shop (2026-12-03): Open your free packs, Buy one, the shop link */
+.h-acts { display: flex; gap: 10px; }
+.h-acts .h-cta { flex: 1; }
+.h-cta-n { font-weight: 700; opacity: .75; font-size: 16px; }
+.h-buy { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; font: 900 18px var(--ch-font); color: #fff; background: transparent; border: 1.5px solid rgba(236,236,234,.5); }
+.h-buy:hover:not(:disabled) { border-color: #fff; }
+.h-buy:disabled { opacity: .45; cursor: not-allowed; }
+.h-shop-link { display: inline-flex; align-items: center; gap: 7px; }
+.h-dot { width: 8px; height: 8px; border-radius: 50%; background: #d0574e; box-shadow: 0 0 0 3px rgba(208,87,78,.3); }

@@ -288,3 +288,15 @@
 .at-star svg { width: 15px; height: 15px; }
 .at-dot-star { display: inline-grid; place-items: center; color: #ffc83d; }
 .at-dot-star svg { width: 13px; height: 13px; }
+/* Packs page: your free packs (2026-12-03) */
+.pk-free { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+.pk-free-card { display: flex; gap: 16px; align-items: center; padding: 18px; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.14); }
+.pk-free-card h3 { margin: 6px 0 4px; font: 900 20px "Public Sans", system-ui, sans-serif; color: #fff; }
+.pk-free-card p { font-size: 13.5px; line-height: 1.45; color: #b9bab6; }
+.pk-free-card .pk-thumb { width: 76px; flex: none; }
+.pk-free-state { margin-top: 8px; color: #ececea !important; font-weight: 700; }
+.pk-flag-free { display: inline-block; padding: 2px 8px; background: #3fae6a; color: #fff; font: 900 11px "Public Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.pk-free-local { border-color: rgba(208,87,78,.55); }
+.pk-free-local .pk-flag-free { background: #d0574e; }
+.pk-local-go:not(:disabled) { background: #d0574e; color: #fff; }
+@media (max-width: 900px) { .pk-free { grid-template-columns: 1fr; } }

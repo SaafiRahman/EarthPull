@@ -10,6 +10,11 @@ import './pages.css'
 import type { Copy } from './Collection'
 import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type PackSpec } from './shop'
 import { PackFace } from './Pack'
+import { MAX_PACKS, REFILL_MS, localReady, nextLocalAt, whereAmI, type GameState } from './game'
+import type { LocationAccess } from './remote'
+
+/** The player's free packs, for the Packs page (App.tsx): open one and it opens on the map */
+export interface FreePacks { state: GameState; location: LocationAccess; onOpen: (kind: 'normal' | 'local') => void }
 import { MAX_PRICE, MIN_PACKS_TO_SELL, MIN_PRICE, fee, useCardPrices, useListings, useMarket, useMyListings, type Listing, type MarketCtx } from './marketData'
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -134,7 +139,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
 }
 
 /** The Packs page (the shop) or the Market page (cards for sale, your listings). `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[] }) {
+export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[] }) {
   const m = useMarket()
   const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>(start)
   const [tier, setTier] = useState<Tier | null>(null)
@@ -162,8 +167,9 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   if (tab === 'packs') return (
     <div className="h-page" aria-label="Packs">
       <div className="h-page-in">
-        {head('Packs', 'Bought packs open straight away. Your free packs are on the map.')}
+        {head('Packs', 'Free packs every few hours, a free local pack every day, and packs to buy with Stamps.')}
         {note}
+        {free ? <Free free={free} /> : null}
         <Shop pool={pool} m={m} onBuy={onBuy} />
       </div>
     </div>
@@ -276,6 +282,45 @@ function Report({ id, onDone }: { id: string; onDone: (s: string) => void }) {
 /** The pack shop (developer, 2026-12-03; laid out as the "Shop" mock, 2026-12-03): three region packs a day, one
  *  leaving each night, with a countdown; the normal and local packs always; what's coming up next; the odds. Each pack
  *  pays its 20 Stamps back when opened, like every pack. */
+const hm = (ms: number) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` }
+
+/** Your free packs (developer, 2026-12-03): the refilling free packs, and the free local pack, explained, which used to sit
+ *  under the map's pack panel with no word on what it was. */
+function Free({ free }: { free: FreePacks }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
+  const { state, location, onOpen } = free
+  const next = state.nextRefill ? state.nextRefill - now : null
+  const here = whereAmI(state)
+  // The real game asks for the location when you open it, so "not known yet" still counts as ready unless today's is used
+  const localOk = location !== 'denied' && (here ? localReady(state, now) : true)
+  return (
+    <section className="pk-free" aria-label="Your free packs">
+      <div className="pk-free-card">
+        <div className="pk-thumb"><PackFace art={0} /></div>
+        <div className="flex-1">
+          <span className="pk-flag pk-flag-free">Free</span>
+          <h3>Free packs</h3>
+          <p>A free pack every {REFILL_MS / 3_600_000} hours. Hold up to {MAX_PACKS} at a time.</p>
+          <p className="pk-free-state tabular-nums">{state.packs} of {MAX_PACKS} ready{next != null ? ` · next in ${hm(next)}` : ''}</p>
+        </div>
+        <button className="mk-cta press" disabled={!state.packs} onClick={() => onOpen('normal')}>{state.packs ? 'Open' : 'None yet'}</button>
+      </div>
+      <div className="pk-free-card pk-free-local">
+        <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
+        <div className="flex-1">
+          <span className="pk-flag pk-flag-free">Free · one a day</span>
+          <h3>Local pack</h3>
+          <p>Five places within 50 km of where you are right now, stamped with the town. Somewhere new? Open it there.</p>
+          <p className="pk-free-state tabular-nums">{location === 'denied' ? 'Turn on location for this site in your browser to use it.'
+            : localOk ? `Ready${here ? ` near ${here.label}` : ''}` : `Used today · next in ${hm(nextLocalAt(now) - now)}`}</p>
+        </div>
+        <button className="mk-cta pk-local-go press" disabled={!localOk} onClick={() => onOpen('local')}>{localOk ? (location === 'granted' ? 'Open' : 'Allow location & open') : 'Tomorrow'}</button>
+      </div>
+    </section>
+  )
+}
+
 function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: PackSpec) => void }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
@@ -324,7 +369,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
             </div>
             <div className="pk-row">
               <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
-              <div className="flex-1"><h3>Local pack</h3><p>Five places within 50 km of you, on top of your free one. Needs your location.</p></div>
+              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 50 km of you, on top of today's free one. Needs your location.</p></div>
               {buy({ type: 'local' }, PRICES.local, <Cost n={PRICES.local} />)}
             </div>
           </div>

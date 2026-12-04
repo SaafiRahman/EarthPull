@@ -17,7 +17,7 @@ import './hud.css'
 import { WorldMap, fitTo } from './WorldMap'
 import './atlas.css'
 import './expedition.css'
-import { PackScreen } from './PackScreen'
+import { PackScreen, type Kind } from './PackScreen'
 import { useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
@@ -42,8 +42,10 @@ export default function App() {
   const [renaming, setRenaming] = useState(false)
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
-  const [buyRequest, setBuyRequest] = useState(0)
-  const buy = useCallback((spec: PackSpec) => { buySpec.current = spec; setSection('map'); setBuyRequest((n) => n + 1) }, [])
+  const [request, setRequest] = useState<{ kind: Kind; n: number } | null>(null)
+  const buy = useCallback((spec: PackSpec) => { buySpec.current = spec; setSection('map'); setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1 })) }, [])
+  // A free pack opened from the Packs page: back to the map, where it opens
+  const openFree = useCallback((kind: 'normal' | 'local') => { setSection('map'); setRequest((r) => ({ kind, n: (r?.n ?? 0) + 1 })) }, [])
   // The market and Stamps are real-game only (the demo has no other players)
   const market = useMemo<MarketCtx | null>(() => LIVE && remote.user && remote.stamps != null
     ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market } : null,
@@ -98,7 +100,8 @@ export default function App() {
     })) as unknown as Listing[] : undefined
     return (
       <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: remote.market }}>
-        <div className="dir-a atlas-root"><SideRail active={mk ? 'market' : 'packs'} go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} /><Market pool={pool} start={mk ? 'buy' : 'packs'} preview={preview} onClose={() => {}} onBuy={() => {}} /></div>
+        <div className="dir-a atlas-root"><SideRail active={mk ? 'market' : 'packs'} go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} /><Market pool={pool} start={mk ? 'buy' : 'packs'} preview={preview} onClose={() => {}} onBuy={() => {}}
+          free={{ state: demo, location: 'prompt', onOpen: () => {} }} /></div>
       </MarketContext.Provider>
     )
   }
@@ -134,7 +137,7 @@ export default function App() {
         </>
       ) : null}
       <main className={`atlas-stage ${packOpen ? 'is-open' : ''}`}>
-        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined, stamps: remote.stamps } : undefined} buyRequest={buyRequest}
+        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined, stamps: remote.stamps } : undefined} request={request} onShop={LIVE ? () => setSection('packs') : undefined}
           onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
           onChangeHere={() => setAskHere(true)}
           onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
@@ -163,7 +166,8 @@ export default function App() {
           onPick={(h) => { setState((s) => ({ ...s, here: h })); setAskHere(false) }}
           onSkip={() => setAskHere(false)} />
       ) : null}
-      {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')} /> : null}
+      {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
+        free={{ state, location: remote.location, onOpen: openFree }} /> : null}
       {section === 'profile' ? (
         <Profile pool={pool} state={state} owned={owned} onClose={toMap} name={remote.username ?? undefined} account={LIVE ? (<>
           <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings</small></span>
