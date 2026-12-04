@@ -60,7 +60,7 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
           <dl className="cv-facts">
             {facts.map(([k, label, fmt]) => <div key={k}><dt>{label}</dt><dd>{fmt(detail!.facts[k] as number)}</dd></div>)}
             {serial != null ? <div><dt>Serial</dt><dd>No. {serial.toLocaleString('en-US')}</dd></div> : null}
-            {stamp ? <div><dt>{stamp.kind === 'local' ? `Local pull, ${stamp.place}` : `Hometown card, ${stamp.place}`}</dt><dd>{date(stamp.date)}</dd></div> : null}
+            {stamp ? <div><dt>{`Local pull, ${stamp.place}`}</dt><dd>{date(stamp.date)}</dd></div> : null}
             {detail ? <div><dt>Fame</dt><dd>{detail.fame.toLocaleString('en-US')}</dd></div> : null}
           </dl>
 

@@ -74,10 +74,11 @@ export function nextLocalAt(now = Date.now()): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
 }
 
-/** The sticker a copy carries: Local (place it was opened) or Hometown. */
+/** The sticker a copy carries: Local pull, with the town it was opened in. The hometown card counts as a local pull from
+ *  home (developer, 2026-12-03: no separate Hometown sticker). */
 export function stampOf(o: { local?: string; hometown?: boolean; at: number }, s: GameState): Stamp | undefined {
   if (o.local) return { kind: 'local', place: o.local, date: o.at }
-  if (o.hometown) return { kind: 'hometown', place: s.hometown?.label ?? 'Home', date: o.at }
+  if (o.hometown) return { kind: 'local', place: s.hometown?.label ?? 'Home', date: o.at }
   return undefined
 }
 

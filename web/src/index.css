@@ -629,7 +629,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tcg[data-active] .tcg-glare { opacity: .6; }
 .tcg-is-foil[data-active] .tcg-glare, .tcg-legendary[data-active] .tcg-glare, .tcg-mythic[data-active] .tcg-glare { opacity: 1; }
 
-/* Local and Hometown stickers (redesign 2026-12-03): a foil survey label. The foil layer is clipped to the label's
+/* Local pull sticker (redesign 2026-12-03; hometown cards wear it too): a foil survey label. The foil layer is clipped to the label's
    notched shape and shifts with the card's light position (--mx, --my), like the card foils. */
 .lp { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; font-family: var(--font-display); }
 .lp > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -639,13 +639,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background:
     radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255,255,255,.75), transparent 38%),
     linear-gradient(115deg, #cfd5dc 0%, #a9ecff 16%, #e3c9ff 32%, #fff0b8 48%, #b9ffe0 64%, #c6d3ff 80%, #e4e7ea 100%);
-  background-size: 100% 100%, 320% 320%;
-  background-position: 0 0, var(--mx, 50%) var(--my, 30%);
-}
-.lp-hometown .lp-foil {
-  background:
-    radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255,255,255,.7), transparent 38%),
-    linear-gradient(115deg, #c9a24a 0%, #f6dc8c 18%, #fff5d2 34%, #d9ae4e 50%, #ffe7a3 66%, #b88a35 82%, #f2d88a 100%);
   background-size: 100% 100%, 320% 320%;
   background-position: 0 0, var(--mx, 50%) var(--my, 30%);
 }

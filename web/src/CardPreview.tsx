@@ -27,7 +27,7 @@ export function CardPreview({ pool }: { pool: Pool }) {
   const mapOnly = (t: Tier) => pool.byTier[t].find((c) => c.image.includes('minimap') && c.facts.length >= 3) ?? pool.byTier[t][0]
   const longName = pool.byTier.Rare.find((c) => c.label.length > 34 && c.image.includes('photo')) ?? pool.byTier.Rare[0]
   const local = (place: string): Stamp => ({ kind: 'local', place, date: DAY })
-  const home: Stamp = { kind: 'hometown', place: 'Halifax', date: DAY }
+  const home: Stamp = { kind: 'local', place: 'Halifax', date: DAY }
   const common = byTier('Common'), rare = byTier('Rare'), epic = byTier('Epic')
 
   return (
