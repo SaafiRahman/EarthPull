@@ -97,6 +97,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 - **2026-12-03: Breakout retired.** Old Breakout copies show as plain cards. Why: the new face has no room for the pop-out, and Full art and Gold now carry the "special picture" idea.
 - **2026-12-03: The survey mark is the logo** (card back, pack, rail), replacing the compass pin. Why: it matches the survey-sheet card face of the redesign.
 
+- **2026-12-03: Pages hide the globe, they don't remove it.** Atlas, Packs, Market, Profile and the card view are full pages beside the rail; the globe under them is set to `visibility: hidden`. Why: measured, a still globe costs nothing per frame (Atlas scroll 153-165 fps either way); hidden it isn't drawn at all; removing it would mean rebuilding the map and reloading tiles every time the player goes back to the map.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

@@ -64,11 +64,11 @@ const TOPO = (() => {
   return d
 })()
 
-function PackArt({ kind, id, art, place }: { kind: Kind; id: string; art: number; place?: string }) {
+function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string; art: number; place?: string; /** a region pack: its name instead of the photo's */ name?: string; /** the shop's Today only strip */ today?: boolean }) {
   const t = THEMES[kind], a = PACK_ARTS[art % PACK_ARTS.length]
   const local = kind === 'local'
   const px = FILM, py = ART_Y + FILM, pw = W - FILM * 2, ph = ART_H - FILM * 2
-  const title = local ? 'Near you' : a.short
+  const title = local ? 'Near you' : name ?? a.short
   const sub = local ? `${place ? `${place}, and` : 'Places within'} 50 km around` : 'North America, series 1'
   return (
     <>
@@ -117,6 +117,12 @@ function PackArt({ kind, id, art, place }: { kind: Kind; id: string; art: number
       <rect x="0" y={ART_Y - 1} width={W} height="1.5" fill="#000" opacity=".3" />
       <rect x="0" y={H - 24.5} width={W} height="1.5" fill="#000" opacity=".3" />
 
+      {today ? (
+        <g>
+          <rect x="0" y={ART_Y} width={W} height="17" fill="#ff7a3d" />
+          <text x={W / 2} y={ART_Y + 12} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="900" fontSize="9" letterSpacing="2" fill="#1c1d20">TODAY ONLY</text>
+        </g>
+      ) : null}
       {/* Tear line with a notch */}
       <line x1="14" y1={TEAR_Y} x2={W - 14} y2={TEAR_Y} stroke="#ff7a3d" strokeWidth="1.2" strokeDasharray="5 4" />
       <path d={`M0 ${TEAR_Y - 5}L7 ${TEAR_Y}L0 ${TEAR_Y + 5}Z`} fill="#1c1d20" />
@@ -155,9 +161,9 @@ const HINT_COLOR: Record<Tier, string> = { Common: '', Rare: '', Epic: '#a970f7'
 
 /** The sealed pack as a picture only: no tearing, no clicks, no keys. For packs shown waiting (the home-screen
  *  stack), where only the one the player actually opens should tear (developer, 2026-11-28). */
-export function PackFace({ kind = 'normal', art = 0, className = '', place }: { kind?: Kind; art?: number; className?: string; place?: string }) {
+export function PackFace({ kind = 'normal', art = 0, className = '', place, name, today }: { kind?: Kind; art?: number; className?: string; place?: string; name?: string; today?: boolean }) {
   const id = useId().replace(/:/g, '')
-  return <svg viewBox={`0 0 ${W} ${H}`} className={`pack-face ${className}`} aria-hidden><PackArt kind={kind} art={art} id={`f${id}`} place={place} /></svg>
+  return <svg viewBox={`0 0 ${W} ${H}`} className={`pack-face ${className}`} aria-hidden><PackArt kind={kind} art={art} id={`f${id}`} place={place} name={name} today={today} /></svg>
 }
 
 export function Pack({ kind = 'normal', onTorn, hint = 'Common', fakeFrom = null, art = 0, place }: {

@@ -1,5 +1,5 @@
-// The Atlas album (stage 4 of the map-first redesign, from web/mock AtlasContents): the collection as a window over
-// the map. A contents panel on the left lists every country, each opening into its regions with found / total
+// The Atlas: the collection. A full page beside the side rail since the full redesign (2026-12-03, design canvas
+// "Atlas"; the globe is hidden under it). Before that, a window over the map (stage 4 of the map-first redesign). A contents panel on the left lists every country, each opening into its regions with found / total
 // (developer, 2026-11-28: there are too many countries and regions for tabs). Two views (developer, 2026-11-28: "it
 // only shows 12 cards on the page at a time... maybe have a scrollable thing"): Scroll, one long sheet grouped by
 // region with three card sizes, and Pages, the album spread of 12. "Show on map" closes the album and flies there.
@@ -8,29 +8,26 @@
 // Scale: a card face is only drawn once its cell comes near the screen, so 1,500 places open as fast as 30.
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
 import { TIERS, VARIANT_LABEL, variantRank, type Pool, type Tier } from './data'
 import { stampOf, type GameState } from './game'
 import { fitTo } from './WorldMap'
+import './pages.css'
 
 gsap.registerPlugin(useGSAP)
 
 const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const EASE_IN = 'power3.out', EASE_OUT = 'power2.in'
+const EASE_IN = 'power3.out'
 const DEAL_MAX = 24 // only the first screenful is dealt; cards further down are already in place
 const DRAW_PER_FRAME = 6 // card faces drawn per frame (see `want`)
 const fmt = fmtInt
 
 const I = {
-  close: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>,
   search: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>,
-  list: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>,
-  book: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14" /></svg>,
   chev: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 6l6 6-6 6" /></svg>,
-  pin: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" /><circle cx="12" cy="9" r="2.5" /></svg>,
 }
 const Icon = ({ i, className = '' }: { i: keyof typeof I; className?: string }) => <span className={`ico ${className}`} aria-hidden>{I[i]}</span>
 
@@ -57,7 +54,7 @@ function buildTree(pool: Pool, owned: OwnedCard[]): CountryRow[] {
   return list
 }
 
-export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; onClose: () => void }) {
+export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: GameState; onClose: () => void; /** the Stamps chip, top right */ stamps?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const owned = useMemo(() => ownedCards(pool, state), [pool, state])
@@ -78,7 +75,6 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const [size, setSize] = useState<'S' | 'M' | 'L'>(() => (localStorage.getItem('ptp-album-size') as 'S' | 'M' | 'L') || 'M')
   const [page, setPage] = useState(0)
   const [open, setOpen] = useState<OwnedCard | null>(null)
-  const [leaving, setLeaving] = useState(false)
   // Phones (phone pass, 2026-11-29): the contents list folds away behind a Places button, and Pages shows one page of 6
   const [phone, setPhone] = useState(() => matchMedia('(max-width: 900px)').matches)
   useEffect(() => { const m = matchMedia('(max-width: 900px)'), f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
@@ -144,36 +140,25 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
       for (const e of es) if (e.isIntersecting) { keys.push((e.target as HTMLElement).dataset.k!); io.unobserve(e.target) }
       want(keys)
     }, { root, rootMargin: '600px 0px' })
-    root.querySelectorAll<HTMLElement>('.a-cell[data-k]').forEach((el) => io.observe(el))
+    root.querySelectorAll<HTMLElement>('.at-cell[data-k]').forEach((el) => io.observe(el))
     return () => io.disconnect()
   }, [groups, view, size, want])
   // Pages: the spread's cards, the same way
   const spreadKeys = JSON.stringify(spread.map((o) => o.key)) // a string, so the effect runs only when the spread changes (keys contain '|')
   useEffect(() => { if (view === 'pages') want(JSON.parse(spreadKeys) as string[], true) }, [view, spreadKeys, want])
 
-  // Open: the scrim darkens, the window arrives, the contents rows run down and the first cards are dealt
+  // Open: the page fades up, the contents rows run down and the first cards are dealt
   useGSAP(() => {
     const root = box.current!
-    const panel = root.querySelector('.a-album'), scrim = root.querySelector('.a-scrim')
-    if (REDUCE) { gsap.from([scrim, panel], { autoAlpha: 0, duration: 0.18 }); return }
-    const tl = gsap.timeline({ defaults: { ease: EASE_IN } })
-    tl.from(scrim, { autoAlpha: 0, duration: 0.3, ease: 'power1.out' })
-      .from(panel, { y: 40, scale: 0.97, autoAlpha: 0, duration: 0.55 }, 0.05)
-    runIn(root.querySelectorAll('.row-in'), { x: -14, duration: 400, stagger: 20, at: 300 })
-    deal(root.querySelectorAll('.deal'), 350)
+    gsap.from(root.querySelector('.at-main'), REDUCE ? { autoAlpha: 0, duration: 0.15 } : { y: 10, autoAlpha: 0, duration: 0.4, ease: EASE_IN })
+    runIn(root.querySelectorAll('.row-in'), { x: -14, duration: 400, stagger: 20, at: 100 })
+    deal(root.querySelectorAll('.deal'), 150)
   }, { scope: box })
 
-  const close = contextSafe(() => {
-    if (leaving || !box.current) return
-    setLeaving(true)
-    const root = box.current
-    gsap.timeline({ onComplete: onClose })
-      .to(root.querySelector('.a-album'), REDUCE ? { autoAlpha: 0, duration: 0.15 } : { y: 30, scale: 0.98, autoAlpha: 0, duration: 0.26, ease: EASE_OUT })
-      .to(root.querySelector('.a-scrim'), { autoAlpha: 0, duration: 0.2 }, '<0.06')
-  })
-  // Escape closes the album, but not while a card is open on top of it (that dialog closes first)
+  const close = onClose
+  // Escape goes back to the map, but not while a card is open on top (that closes first)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && document.querySelectorAll('[aria-modal="true"]').length === 1) close() }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) close() }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [close])
@@ -206,13 +191,6 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
     gsap.from(list, { height: 0, duration: 0.35, ease: 'power2.out', clearProps: 'height' })
     runIn(list.children, { x: -10, duration: 300, stagger: 25, at: 50 })
   }, { scope: box, dependencies: [expanded] })
-  // The view switch's gold thumb slides to the chosen side
-  useGSAP(() => {
-    const thumb = box.current!.querySelector('.a-seg-thumb'), on = box.current!.querySelector('.a-seg button.on') as HTMLElement | null
-    // Width set once, only the position animates: tweening width re-laid out the whole album on every frame (2026-12-02)
-    if (thumb && on) { gsap.set(thumb, { width: on.offsetWidth }); gsap.to(thumb, { x: on.offsetLeft - 4, duration: REDUCE ? 0 : 0.35, ease: 'back.out(1.6)' }) }
-  }, { scope: box, dependencies: [view] })
-
   const pick = (c: string | null, r: string | null) => {
     if (r || !c) setWhereOpen(false) // a region, or All places, closes the phone list; a country opens to its regions
     if (c === country && r === region) return
@@ -225,7 +203,7 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
   const showOnMap = () => {
     const pts = shown.map((o) => [o.card.lon, o.card.lat] as [number, number])
     close()
-    setTimeout(() => fitTo(pts), REDUCE ? 0 : 200)
+    setTimeout(() => fitTo(pts), 60) // once the globe is back
   }
 
   // Contents search: countries whose name matches, or that have a region that matches (then only those regions show)
@@ -242,125 +220,120 @@ export function Album({ pool, state, onClose }: { pool: Pool; state: GameState; 
     <Cell key={o.key} pool={pool} o={o} cls={cls} lazy={lazy} drawn={seen.has(o.key)} deal={dealt++ < DEAL_MAX} stamp={stampOf(o, state)} onOpen={setOpen} />
   )
 
+  const bar = (found: number, total: number) => <i className="at-bar" style={{ '--f': `${Math.max(1.5, (found / Math.max(1, total)) * 100)}%` } as CSSProperties} />
   return (
-    <div ref={box} className="a-albumbox">
-      <div className="a-scrim" onClick={close} />
-      <section className="a-album a-album2" role="dialog" aria-modal="true" aria-label="Your atlas">
-        <aside className={`a-contents ${whereOpen ? 'is-open' : ''}`}>
-          <button className="a-where-done press" onClick={() => setWhereOpen(false)}>Show {fmt(shown.length)} places</button>
-          <h2 className="row-in">Your Atlas</h2>
-          <p className="a-contents-sub row-in">{fmt(places)} of {fmt(pool.cards.length)} places found</p>
-          <label className="a-find row-in"><Icon i="search" /><input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Find a country or region" aria-label="Find a country or region" /></label>
-          <div className="a-tree">
-            <button className={`a-row a-row-all row-in ${!country ? 'on' : ''}`} onClick={() => { setExpanded(null); pick(null, null) }}><span>All places</span><b>{fmt(places)}</b></button>
-            {treeShown.map((c) => {
-              const isOpen = !!w || c.code === expanded
-              const regs = w || allRegions === c.code ? c.regions : c.regions.slice(0, 10)
-              return (
-                <div key={c.code} className={`row-in ${isOpen ? 'a-open-country' : ''}`}>
-                  <button className={`a-row a-row-country ${c.found ? '' : 'none'} ${country === c.code && !region ? 'on' : ''}`} onClick={() => toggleCountry(c.code)} aria-expanded={isOpen}>
-                    <Icon i="chev" className={`a-caret ${isOpen ? 'down' : ''}`} />
-                    <span>{c.name}</span><b>{fmt(c.found)}<small>/{fmt(c.total)}</small></b>
-                  </button>
-                  {isOpen ? (
-                    <div className="a-regions" data-regions={c.code}>
-                      {regs.map((r) => (
-                        <button key={r.code} className={`a-row a-row-region ${r.found ? '' : 'none'} ${region === r.code ? 'on' : ''}`} onClick={() => pick(c.code, r.code)}>
-                          <span>{r.name}</span><b>{fmt(r.found)}<small>/{fmt(r.total)}</small></b>
-                        </button>
-                      ))}
-                      {regs.length < c.regions.length ? <button className="a-row a-more" onClick={() => setAllRegions(c.code)}>{c.regions.length - regs.length} more regions</button> : null}
-                    </div>
-                  ) : null}
-                </div>
-              )
-            })}
-            {!w && hiddenCountries > 0 ? <button className="a-row a-more row-in" onClick={() => setAllCountries(true)}>{hiddenCountries} more countries</button> : null}
-            {w && !treeShown.length ? <p className="a-tree-none">Nothing called “{where}”.</p> : null}
-          </div>
-        </aside>
-
-        <div className="a-book">
-          <header className="a-album-head">
-            <button className="a-where-btn press" onClick={() => setWhereOpen(true)} aria-label="Choose a country or region">
-              <span>{scope === 'all places' ? 'All places' : scope}</span><Icon i="chev" />
-            </button>
-            <nav className="a-crumbs" aria-label="Showing">
-              <button onClick={() => { setExpanded(null); pick(null, null) }}>All places</button>
-              {cur ? <><Icon i="chev" /><button key={cur.code} className="swap" onClick={() => pick(cur.code, null)}>{cur.name}</button></> : null}
-              {region ? <><Icon i="chev" /><b key={region} className="swap">{pool.regions[region]?.name}</b></> : null}
-            </nav>
-            <button className="a-mapbtn press" onClick={showOnMap} disabled={!shown.length}><Icon i="pin" />Show on map</button>
-            <div className="a-chips" role="group" aria-label="Rarity">
-              {[null, ...TIERS].map((t) => (
-                <button key={t ?? 'all'} aria-pressed={tier === t} className={`press ${tier === t ? 'on' : ''}`} onClick={() => tier !== t && change(() => { setTier(t); setPage(0) })}>{t ?? 'All'}</button>
-              ))}
-              {(['foil', 'special', 'local'] as const).map((v) => (
-                <button key={v} aria-pressed={version === v} className={`press a-chip-${v} ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : 'Local'}</button>
-              ))}
-            </div>
-          </header>
-          <div className="a-tools2">
-            <label className="a-find a-find-cards"><Icon i="search" /><input value={find} onChange={(e) => { setFind(e.target.value); setPage(0) }} placeholder={`Search your places in ${scope}`} aria-label="Search your places" /></label>
-            <select className="a-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
-              <option value="rarity">Rarest first</option>
-              <option value="new">Newest first</option>
-              <option value="name">A to Z</option>
-            </select>
-            <div className="a-seg" role="tablist" aria-label="View">
-              <span className="a-seg-thumb" />
-              {(['scroll', 'pages'] as const).map((v) => (
-                <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>
-                  {v === 'scroll' ? <><Icon i="list" />Scroll</> : <><Icon i="book" />Pages</>}
+    <div ref={box} className="h-page at-page" aria-label="Your atlas">
+      <aside className={`at-contents ${whereOpen ? 'is-open' : ''}`}>
+        <p className="at-label row-in">Contents</p>
+        <label className="at-field row-in"><Icon i="search" /><input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Find a country or region" aria-label="Find a country or region" /></label>
+        <div className="at-tree">
+          <button className={`at-row at-country row-in ${!country ? 'on' : ''}`} onClick={() => { setExpanded(null); pick(null, null) }}>
+            <span>All places</span><b>{fmt(places)} <small>of {fmt(pool.cards.length)}</small></b>{bar(places, pool.cards.length)}
+          </button>
+          {treeShown.map((c) => {
+            const isOpen = !!w || c.code === expanded
+            const regs = w || allRegions === c.code ? c.regions : c.regions.slice(0, 10)
+            return (
+              <div key={c.code} className="row-in">
+                <button className={`at-row at-country ${c.found ? '' : 'none'} ${country === c.code && !region ? 'on' : ''}`} onClick={() => toggleCountry(c.code)} aria-expanded={isOpen}>
+                  <span>{c.name}</span><b>{fmt(c.found)} <small>of {fmt(c.total)}</small></b>{bar(c.found, c.total)}
                 </button>
+                {isOpen ? (
+                  <div className="at-regions" data-regions={c.code}>
+                    {regs.map((r) => (
+                      <button key={r.code} className={`at-row at-region ${r.found ? '' : 'none'} ${region === r.code ? 'on' : ''}`} onClick={() => pick(c.code, r.code)}>
+                        <span>{r.name}</span><b>{fmt(r.found)} <small>of {fmt(r.total)}</small></b>
+                      </button>
+                    ))}
+                    {regs.length < c.regions.length ? <button className="at-row at-more" onClick={() => setAllRegions(c.code)}>{c.regions.length - regs.length} more regions</button> : null}
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+          {!w && hiddenCountries > 0 ? <button className="at-row at-more row-in" onClick={() => setAllCountries(true)}>{hiddenCountries} more countries</button> : null}
+          {w && !treeShown.length ? <p className="at-none">Nothing called “{where}”.</p> : null}
+        </div>
+        <button className="at-where-done press" onClick={() => setWhereOpen(false)}>Show {fmt(shown.length)} places</button>
+      </aside>
+
+      <div className="at-main">
+        <header className="at-head">
+          <div className="at-title">
+            <h1>Atlas</h1>
+            <p>{fmt(places)} of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · showing <b>{scope}</b></> : null}</p>
+          </div>
+          <label className="at-field at-find"><Icon i="search" /><input value={find} onChange={(e) => { setFind(e.target.value); setPage(0) }} placeholder="Search your places" aria-label="Search your places" /></label>
+          <div className="at-seg" role="tablist" aria-label="View">
+            {(['scroll', 'pages'] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>{v === 'scroll' ? 'Scroll' : 'Pages'}</button>
+            ))}
+          </div>
+          {stamps}
+        </header>
+        <div className="at-tools">
+          <button className="at-where-btn press" onClick={() => setWhereOpen(true)} aria-label="Choose a country or region">
+            <span>{scope === 'all places' ? 'All places' : scope}</span><Icon i="chev" />
+          </button>
+          <div className="at-chips" role="group" aria-label="Rarity">
+            {[null, ...TIERS].map((t) => (
+              <button key={t ?? 'all'} aria-pressed={tier === t} className={`press ${tier === t ? 'on' : ''}`} onClick={() => tier !== t && change(() => { setTier(t); setPage(0) })}>
+                {t ? <i className={`at-dot at-dot-${t.toLowerCase()}`} /> : null}{t ?? 'All rarities'}
+              </button>
+            ))}
+            {(['foil', 'special', 'local'] as const).map((v) => (
+              <button key={v} aria-pressed={version === v} className={`press ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}><i className={`at-dot at-dot-${v}`} />{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : 'Local'}</button>
+            ))}
+          </div>
+          <div className="at-right">
+          <select className="at-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
+            <option value="rarity">Rarest first</option>
+            <option value="new">Newest first</option>
+            <option value="name">A to Z</option>
+          </select>
+          {view === 'scroll' ? (
+            <div className="at-sizes" role="group" aria-label="Card size">
+              {(['S', 'M', 'L'] as const).map((z) => <button key={z} aria-pressed={size === z} className={`press ${size === z ? 'on' : ''}`} onClick={() => size !== z && change(() => setSize(z))} aria-label={`Card size ${z}`}><i className={`at-size-${z}`} /></button>)}
+            </div>
+          ) : null}
+          <button className="at-btn press" onClick={showOnMap} disabled={!shown.length}>Show on map</button>
+          </div>
+        </div>
+
+        {!owned.length ? (
+          <div className="at-scroll"><p className="at-none">Your atlas is empty. Open a pack to pull your first places.</p></div>
+        ) : view === 'scroll' ? (
+          <div ref={scroller} className={`at-scroll at-scroll-${size}`}>
+            {groups.length ? groups.map((g) => (
+              <section key={g.code} className="at-group">
+                <h3><span>{g.name}{g.country ? <em>{g.country}</em> : null}</span><small>{fmt(g.found)} of {fmt(g.total)}</small></h3>
+                <div className="at-grid">{g.cards.map((o) => card(o, 'at-cell', true))}</div>
+              </section>
+            )) : <p className="at-none">No places match.</p>}
+          </div>
+        ) : (
+          <>
+            <div className={`at-spread ${phone ? 'at-spread-one' : ''}`}>
+              {(phone ? [spread] : [spread.slice(0, 6), spread.slice(6, 12)]).map((half, side) => (
+                <div key={side} className="at-leaf">
+                  {half.map((o) => card(o, 'at-slot', false))}
+                  {Array.from({ length: 6 - half.length }, (_, i) => (
+                    <div key={`e${i}`} className="at-slot at-empty deal"><span>{shown.length ? 'Not found yet' : 'No places match'}</span></div>
+                  ))}
+                </div>
               ))}
             </div>
-            {view === 'scroll' ? (
-              <div className="a-sizes" role="group" aria-label="Card size">
-                {(['S', 'M', 'L'] as const).map((z) => <button key={z} aria-pressed={size === z} className={`press ${size === z ? 'on' : ''}`} onClick={() => size !== z && change(() => setSize(z))} aria-label={`Card size ${z}`}><i className={`a-size-${z}`} /></button>)}
-              </div>
-            ) : null}
-          </div>
-
-          {!owned.length ? (
-            <div className="a-scroll"><p className="a-none">Your atlas is empty. Open a pack to pull your first places.</p></div>
-          ) : view === 'scroll' ? (
-            <div ref={scroller} className={`a-scroll a-scroll-${size}`}>
-              {groups.length ? groups.map((g) => (
-                <section key={g.code} className="a-group">
-                  <h3>
-                    <span>{g.name}{g.country ? <em>{g.country}</em> : null}</span>
-                    <b>{fmt(g.found)}</b><small>of {fmt(g.total)} found</small>
-                    <i style={{ width: `${Math.max(1.5, (g.found / Math.max(1, g.total)) * 100)}%` }} />
-                  </h3>
-                  <div className="a-grid">{g.cards.map((o) => card(o, 'a-cell', true))}</div>
-                </section>
-              )) : <p className="a-none">No places match.</p>}
-            </div>
-          ) : (
-            <>
-              <div className={`a-spread ${phone ? 'a-spread-one' : ''}`}>
-                {(phone ? [spread] : [spread.slice(0, 6), spread.slice(6, 12)]).map((half, side) => (
-                  <div key={side} className="a-page">
-                    {half.map((o) => card(o, 'a-slot', false))}
-                    {Array.from({ length: 6 - half.length }, (_, i) => (
-                      <div key={`e${i}`} className="a-slot a-empty deal"><span>{shown.length ? '' : 'No places match'}</span><small>{shown.length ? 'Not found yet' : ''}</small></div>
-                    ))}
-                  </div>
-                )).flatMap((p, i) => i === 0 ? [p, <div key="spine" className="a-spine" />] : [p])}
-              </div>
-              <footer className="a-album-foot">
-                <button className="press" disabled={page === 0} onClick={() => change(() => setPage(page - 1), -1)} aria-label="Previous pages">‹</button>
-                <span>{phone ? `Page ${page + 1} of ${pages}` : `Pages ${page * 2 + 1}-${page * 2 + 2} of ${pages * 2}`}</span>
-                <button className="press" disabled={page >= pages - 1} onClick={() => change(() => setPage(page + 1))} aria-label="Next pages">›</button>
-              </footer>
-            </>
-          )}
-        </div>
-        <button className="a-round a-close press" aria-label="Close" onClick={close}><Icon i="close" /></button>
-      </section>
+            <footer className="at-foot">
+              <button className="at-btn press" disabled={page === 0} onClick={() => change(() => setPage(page - 1), -1)} aria-label="Previous pages">‹</button>
+              <span>{phone ? `Page ${page + 1} of ${pages}` : `Pages ${page * 2 + 1}-${page * 2 + 2} of ${pages * 2}`}</span>
+              <button className="at-btn press" disabled={page >= pages - 1} onClick={() => change(() => setPage(page + 1))} aria-label="Next pages">›</button>
+            </footer>
+          </>
+        )}
+      </div>
       {open ? (
-        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)} />
+        <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)}
+          onMap={() => { const at: [number, number] = [open.card.lon, open.card.lat]; close(); setTimeout(() => fitTo([at], 8), 60) }} />
       ) : null}
     </div>
   )
@@ -374,8 +347,8 @@ const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen
   return (
     <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''}`} onClick={() => onOpen(o)}
       aria-label={`${o.card.label}, ${o.card.tier}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
-      {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="a-ph" />}
-      {o.copies > 1 ? <span className="a-copies">×{o.copies}</span> : null}
+      {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="at-ph" />}
+      {o.copies > 1 ? <span className="at-copies">×{o.copies}</span> : null}
     </button>
   )
 }, (a, b) => a.o === b.o && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool

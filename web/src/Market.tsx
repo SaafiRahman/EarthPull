@@ -1,11 +1,14 @@
 // The market (Decisions 2026-12-03): browse and buy other players' cards for Stamps, list your own from the card view
 // (SellBox). Listings are anonymous (developer, 2026-12-03: no usernames for now). Real game only; the browser demo has
-// no other players.
-import { useEffect, useMemo, useState } from 'react'
+// no other players. Two pages beside the side rail since the full redesign (2026-12-03, design canvas "Shop" and
+// "Market"): Packs (the shop) and Market (cards for sale, your listings); the globe is hidden under them.
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CardFace } from './Card'
-import { TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
+import { ODDS, TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
+import { StampsChip } from './Hud'
+import './pages.css'
 import type { Copy } from './Collection'
-import { DAY_MS, PACK_ART, PRICES, featured, rotation, type PackSpec } from './shop'
+import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type PackSpec } from './shop'
 import { PackFace } from './Pack'
 import { MAX_PRICE, MIN_PACKS_TO_SELL, MIN_PRICE, fee, fmtStamps, useCardPrices, useListings, useMarket, useMyListings, type Listing, type MarketCtx } from './marketData'
 
@@ -47,8 +50,8 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
   }
   const left = MIN_PACKS_TO_SELL - m.opened
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-ground/40 p-4" aria-label="Sell">
-      <h3 className="font-display text-lg font-bold">Market</h3>
+    <section className="sell" aria-label="Sell">
+      <h3 className="sell-h">Market</h3>
       {prices ? (
         <div className="text-sm text-muted">
           {prices.lowest ? <p>Cheapest for sale: <b className="text-ink">{fmtStamps(prices.lowest.price)}</b>{serialText(prices.lowest) ? ` (${serialText(prices.lowest)})` : ''}</p> : <p>Nobody is selling this card right now.</p>}
@@ -71,15 +74,15 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
             <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) void list() }}>
               {free.length > 1 ? (
                 <label className="flex items-center gap-2 text-sm">Copy
-                  <select value={pick} onChange={(e) => setPick(e.target.value)} className="rounded-lg border border-line bg-ground px-2 py-1">
+                  <select value={pick} onChange={(e) => setPick(e.target.value)} className="sell-in">
                     {free.map((c) => <option key={c.pullId} value={c.pullId}>{c.serial != null ? `#${c.serial.toLocaleString('en-US')}` : 'Unnumbered'}</option>)}
                   </select>
                 </label>
               ) : null}
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ''))} aria-label="Price in Stamps"
-                  placeholder="Price in Stamps" className="min-w-0 flex-1 rounded-xl border border-line bg-ground px-3 py-2" />
-                <button disabled={!ok || busy || !pick} className="btn-gold rounded-xl px-4 font-display font-extrabold disabled:opacity-50">{busy ? 'Listing…' : 'List for sale'}</button>
+                  placeholder="Price in Stamps" className="sell-in" />
+                <button disabled={!ok || busy || !pick} className="sell-go press">{busy ? 'Listing…' : ok ? `List for ${fmtStamps(n)}` : 'List for sale'}</button>
               </div>
               <p className="text-xs text-muted">{ok ? `You get ${fmtStamps(n - fee(n))} when it sells (5% fee).` : `From ${MIN_PRICE} Stamps.`}</p>
             </form>
@@ -89,14 +92,14 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
   )
 }
 
-/** The market panel: the pack shop, everyone's cards for sale, and yours. `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy, start = 'packs' }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; start?: 'packs' | 'buy' | 'mine' }) {
+/** The Packs page (the shop) or the Market page (cards for sale, your listings). `onBuy` opens a bought pack (App.tsx). */
+export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[] }) {
   const m = useMarket()
   const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>(start)
   const [tier, setTier] = useState<Tier | null>(null)
   const [q, setQ] = useState('')
   const [notice, setNotice] = useState('')
-  useEffect(() => { const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc) }, [onClose])
+  useEffect(() => { const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[aria-modal="true"]') && onClose(); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc) }, [onClose])
   // A name search becomes a list of card ids (the 30 best-known matches; Firestore takes at most 30 at once)
   const ids = useMemo(() => {
     const f = fold(q.trim())
@@ -104,45 +107,59 @@ export function Market({ pool, onClose, onBuy, start = 'packs' }: { pool: Pool; 
     return pool.cards.filter((c) => fold(c.label).includes(f)).sort((a, b) => a.num - b.num).slice(0, 30).map((c) => c.id)
   }, [q, pool])
   const rows = useListings({ tier: ids ? null : tier, cardIds: ids })
-  const shown = rows && ids && tier ? rows.filter((r) => r.tier === tier) : rows
+  const real = rows && ids && tier ? rows.filter((r) => r.tier === tier) : rows
+  const shown = preview ? preview.filter((r) => !tier || r.tier === tier) : real
   if (!m) return null
+  const head = (title: string, sub: string) => (
+    <header className="h-page-head mk-head">
+      <div className="flex-1"><h1>{title}</h1><p>{sub}</p></div>
+      <StampsChip stamps={m.stamps} onClick={() => (tab === 'packs' ? undefined : onPacks?.())} />
+    </header>
+  )
+  const note = notice ? <p className="mk-note" role="status">{notice}</p> : null
+
+  if (tab === 'packs') return (
+    <div className="h-page" aria-label="Packs">
+      <div className="h-page-in">
+        {head('Packs', 'Bought packs open straight away. Your free packs are on the map.')}
+        {note}
+        <Shop pool={pool} m={m} onBuy={onBuy} />
+      </div>
+    </div>
+  )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ground/85 p-0 backdrop-blur-sm sm:p-6" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="mk-title" onClick={(e) => e.stopPropagation()}
-        className="rise flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden border border-line bg-panel sm:h-[92vh] sm:rounded-2xl">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-4">
-          <h2 id="mk-title" className="font-display text-2xl font-extrabold">Market</h2>
-          <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold tabular-nums">{fmtStamps(m.stamps)}</span>
-          <button onClick={onClose} aria-label="Close" className="ml-auto grid h-10 w-10 place-items-center rounded-full border border-line text-muted hover:text-ink">×</button>
-        </header>
-        <nav className="flex gap-2 px-5 pt-3" aria-label="Market sections">
-          {([['packs', 'Packs'], ['buy', 'Cards for sale'], ['mine', 'Your listings']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${tab === k ? 'btn-gold' : 'border border-line text-muted hover:text-ink'}`}>{label}</button>
+    <div className="h-page" aria-label="Market">
+      <div className="h-page-in">
+        {head('Market', 'Buy places from other players. Sellers stay anonymous.')}
+        <nav className="mk-tabs" aria-label="Market sections">
+          {([['buy', 'For sale'], ['mine', 'Your listings']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>{label}</button>
           ))}
         </nav>
-        {notice ? <p className="mx-5 mt-3 text-sm" role="status">{notice}</p> : null}
-
-        {tab === 'packs' ? <Shop pool={pool} m={m} onBuy={onBuy} /> : tab === 'buy' ? (
+        {note}
+        {tab === 'buy' ? (
           <>
-            <div className="flex flex-wrap items-center gap-2 px-5 py-3">
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a place" aria-label="Search the market"
-                className="min-w-48 flex-1 rounded-xl border border-line bg-ground px-3 py-2" />
-              {[null, ...[...TIERS].reverse()].map((t) => (
-                <button key={t ?? 'all'} onClick={() => setTier(t)} aria-pressed={tier === t}
-                  className={`rounded-full px-3 py-1 text-sm ${tier === t ? 'bg-ink text-ground' : 'border border-line text-muted hover:text-ink'}`}>{t ?? 'All'}</button>
-              ))}
+            <div className="mk-tools">
+              <label className="at-field mk-find"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places" aria-label="Search the market" /></label>
+              <div className="at-chips" role="group" aria-label="Rarity">
+                {[null, ...TIERS].map((t) => (
+                  <button key={t ?? 'all'} onClick={() => setTier(t)} aria-pressed={tier === t} className={`press ${tier === t ? 'on' : ''}`}>
+                    {t ? <i className={`at-dot at-dot-${t.toLowerCase()}`} /> : null}{t ?? 'All'}
+                  </button>
+                ))}
+              </div>
             </div>
             <Grid pool={pool} rows={shown} empty={ids ? 'Nobody is selling a place by that name.' : 'Nothing for sale here yet. List a card from your Atlas to be the first.'}
-              render={(l) => l.sellerUid === m.uid ? <p className="text-sm text-muted">Your listing</p> : (
-                <div className="flex flex-col gap-1">
-                  <TwoStep label={`Buy · ${fmtStamps(l.price)}`} confirm="Tap again to buy" disabled={m.stamps < l.price}
-                    className="btn-gold w-full rounded-xl px-3 py-2 font-display font-extrabold disabled:opacity-50"
-                    onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
-                  {m.stamps < l.price ? <p className="text-xs text-muted">You need {fmtStamps(l.price - m.stamps)} more</p> : null}
+              render={(l) => l.sellerUid === m.uid ? <Price l={l}><span className="mk-yours">Yours</span></Price> : (
+                <>
+                  <Price l={l}>
+                    <TwoStep label="Buy" confirm="Sure?" disabled={m.stamps < l.price} className="mk-buy press"
+                      onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
+                  </Price>
+                  {m.stamps < l.price ? <p className="mk-small">You need {fmtStamps(l.price - m.stamps)} more</p> : null}
                   <Report id={l.id} onDone={setNotice} />
-                </div>
+                </>
               )} />
           </>
         ) : <Mine pool={pool} m={m} onNotice={setNotice} />}
@@ -151,35 +168,39 @@ export function Market({ pool, onClose, onBuy, start = 'packs' }: { pool: Pool; 
   )
 }
 
+/** A listing's price, big, with its button beside it. */
+function Price({ l, children }: { l: Listing; children: ReactNode }) {
+  return <div className="mk-price"><span><b>{l.price.toLocaleString('en-US')}</b> Stamps</span>{children}</div>
+}
+
 function Mine({ pool, m, onNotice }: { pool: Pool; m: MarketCtx; onNotice: (s: string) => void }) {
   const rows = useMyListings(m.uid)
   return (
     <>
-      <p className="px-5 pt-3 text-sm text-muted">To sell a card, open it in your Atlas or on the map and set a price. Sales pay you the price minus a 5% fee.</p>
+      <p className="mk-intro">To sell a card, open it in your Atlas or on the map and set a price. Sales pay you the price minus a 5% fee.</p>
       <Grid pool={pool} rows={rows} empty="You have nothing listed."
         render={(l) => (
-          <TwoStep label="Take it down" confirm="Tap again to cancel" className="w-full rounded-xl border border-line px-3 py-2 font-semibold text-muted hover:text-ink"
-            onGo={async () => { try { await m.calls.cancel(l.id); onNotice('Listing taken down. The card is yours to use again.') } catch (e) { onNotice((e as Error).message) } }} />
+          <Price l={l}>
+            <TwoStep label="Take down" confirm="Sure?" className="mk-ghost press"
+              onGo={async () => { try { await m.calls.cancel(l.id); onNotice('Listing taken down. The card is yours to use again.') } catch (e) { onNotice((e as Error).message) } }} />
+          </Price>
         )} />
     </>
   )
 }
 
 function Grid({ pool, rows, empty, render }: { pool: Pool; rows: Listing[] | null; empty: string; render: (l: Listing) => React.ReactNode }) {
-  if (!rows) return <p className="p-5 text-muted">Loading…</p>
-  if (!rows.length) return <p className="p-5 text-muted">{empty}</p>
+  if (!rows) return <p className="mk-empty">Loading…</p>
+  if (!rows.length) return <p className="mk-empty">{empty}</p>
   return (
-    <ul className="grid flex-1 grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] content-start gap-4 overflow-y-auto p-5">
+    <ul className="mk-grid">
       {rows.map((l) => {
         const card = pool.byId.get(l.cardId)
         if (!card) return null
         return (
-          <li key={l.id} className="flex flex-col gap-2">
+          <li key={l.id} className="mk-item">
             <div className="aspect-[5/7]"><CardFace pool={pool} card={card} serial={l.serial} foil={l.foil} variant={l.variant} size="sm" /></div>
-            <div>
-              <p className="truncate font-semibold" title={card.label}>{card.label}</p>
-              <p className="truncate text-xs text-muted">{[l.tier, serialText(l)].filter(Boolean).join(' · ')}</p>
-            </div>
+            <p className="mk-small">{serialText(l) || ' '}</p>
             {render(l)}
           </li>
         )
@@ -192,55 +213,86 @@ function Report({ id, onDone }: { id: string; onDone: (s: string) => void }) {
   const m = useMarket()
   const [open, setOpen] = useState(false)
   if (!m) return null
-  if (!open) return <button onClick={() => setOpen(true)} className="self-start text-xs text-muted underline">Report</button>
+  if (!open) return <button onClick={() => setOpen(true)} className="mk-report">Report</button>
   const send = async (reason: 'price' | 'other') => {
     setOpen(false)
     try { await m.calls.report(id, reason); onDone('Thanks, the report was sent.') } catch (e) { onDone((e as Error).message) }
   }
   return (
-    <div className="flex flex-wrap gap-2 text-xs">
-      <span className="text-muted">Report:</span>
+    <div className="mk-report-open">
+      <span>Report:</span>
       <button onClick={() => void send('price')} className="underline">scam price</button>
       <button onClick={() => void send('other')} className="underline">other</button>
     </div>
   )
 }
 
-/** The pack shop (developer, 2026-12-03): the normal pack and an extra local pack always, plus three featured area or
- *  country packs that change every day. Each pays its 20 Stamps back when opened, like every pack. */
+/** The pack shop (developer, 2026-12-03; laid out as the "Shop" mock, 2026-12-03): three region packs a day, one
+ *  leaving each night, with a countdown; the normal and local packs always; what's coming up next; the odds. Each pack
+ *  pays its 20 Stamps back when opened, like every pack. */
 function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: PackSpec) => void }) {
   const [now, setNow] = useState(() => Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   const today = rotation(now)
+  const day = Math.floor(now / DAY_MS)
+  const soon = Array.from({ length: SHOWN }, (_, i) => ROTATION[(day + SHOWN + i) % ROTATION.length])
   const left = DAY_MS - (now % DAY_MS)
-  const h = Math.floor(left / 3_600_000), min = Math.floor((left % 3_600_000) / 60_000)
-  const tile = (key: string, title: string, blurb: string, spec: PackSpec, price: number, art: number, local = false) => (
-    <li key={key} className="flex flex-col gap-3 rounded-2xl border border-line bg-ground/40 p-4">
-      <div className="mx-auto w-24"><PackFace kind={local ? 'local' : 'normal'} art={art} /></div>
-      <div className="flex-1">
-        <h3 className="font-display text-lg font-bold">{title}</h3>
-        <p className="text-sm text-muted">{blurb}</p>
-      </div>
-      <TwoStep label={`Buy · ${fmtStamps(price)}`} confirm="Tap again to buy" disabled={m.stamps < price}
-        className="btn-gold w-full rounded-xl px-3 py-2 font-display font-extrabold disabled:opacity-50" onGo={async () => onBuy(spec)} />
-    </li>
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const clock = `${Math.floor(left / 3_600_000)}:${pad(Math.floor((left % 3_600_000) / 60_000))}:${pad(Math.floor((left % 60_000) / 1000))}`
+  const buy = (spec: PackSpec, price: number, label: string) => (
+    <TwoStep label={label} confirm="Tap again to buy" disabled={m.stamps < price} className="mk-cta press" onGo={async () => onBuy(spec)} />
   )
-  const grid = 'grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4'
+  const stay = ['Leaves tonight', 'Here 1 more day', 'Here 2 more days']
   return (
-    <div className="flex-1 overflow-y-auto p-5">
-      <p className="mb-4 text-sm text-muted">Bought packs open straight away and pay their 20 Stamps back, like every pack.
-        {m.stamps < PRICES.normal ? ` You need ${fmtStamps(PRICES.normal - m.stamps)} more for a pack: open your free packs or sell a card.` : ''}</p>
-      <ul className={grid}>
-        {tile('normal', 'Pack', 'Five places from anywhere in North America.', { type: 'normal' }, PRICES.normal, 0)}
-        {tile('local', 'Local pack', 'Five places near where you are, on top of your free one each day. Needs your location.', { type: 'local' }, PRICES.local, 0, true)}
-      </ul>
-      <div className="mb-3 mt-6 flex flex-wrap items-baseline gap-3">
-        <h3 className="font-display text-lg font-bold">Today's packs</h3>
-        <span className="text-sm text-muted tabular-nums">New packs in {h > 0 ? `${h}h ` : ''}{min}m</span>
+    <>
+      {m.stamps < PRICES.normal ? <p className="mk-note">You need {fmtStamps(PRICES.normal - m.stamps)} more for a pack: open your free packs or sell a card.</p> : null}
+      <section className="pk-today" aria-label="Today's region packs">
+        <div className="pk-today-text">
+          <span className="pk-flag">Today only</span>
+          <h2>Today's region packs</h2>
+          <p>Three regions are on sale each day. Every day one leaves and a new one arrives.</p>
+          <b className="pk-clock tabular-nums">{clock}</b>
+          <small>until the next change</small>
+        </div>
+        {today.map((r, i) => {
+          const f = featured(pool, r)
+          return (
+            <div key={r.id} className="pk-region">
+              <div className="pk-pack"><PackFace art={PACK_ART[r.id] ?? 0} name={f.name} today /></div>
+              <h3>{f.name}</h3>
+              <p>{f.blurb.replace(/\.$/, '')}</p>
+              <small className={i === 0 ? 'pk-leaving' : ''}>{stay[i]}</small>
+              {buy(r, PRICES[r.type], `Buy for ${PRICES[r.type]} Stamps`)}
+            </div>
+          )
+        })}
+      </section>
+      <div className="pk-lower">
+        <section>
+          <h2 className="pk-h">Always in the shop</h2>
+          <div className="pk-always">
+            <div className="pk-row">
+              <div className="pk-thumb"><PackFace art={0} /></div>
+              <div className="flex-1"><h3>Pack</h3><p>Five places from anywhere in North America.</p></div>
+              {buy({ type: 'normal' }, PRICES.normal, `${PRICES.normal} Stamps`)}
+            </div>
+            <div className="pk-row">
+              <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
+              <div className="flex-1"><h3>Local pack</h3><p>Five places within 50 km of you, on top of your free one. Needs your location.</p></div>
+              {buy({ type: 'local' }, PRICES.local, `${PRICES.local} Stamps`)}
+            </div>
+          </div>
+          <p className="pk-odds"><b>Odds for every card in every pack</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(ODDS[t] * 100).toFixed(1)}%</span>)}</p>
+        </section>
+        <section>
+          <h2 className="pk-h">Coming up</h2>
+          <ul className="pk-soon">
+            {soon.map((r, i) => (
+              <li key={r.id}><div className="pk-mini"><PackFace art={PACK_ART[r.id] ?? 0} name={featured(pool, r).name} /></div><div><b>{featured(pool, r).name}</b><span>{i === 0 ? 'Arrives tomorrow' : `Arrives in ${i + 1} days`}</span></div></li>
+            ))}
+          </ul>
+        </section>
       </div>
-      <ul className={grid}>
-        {today.map((r) => { const f = featured(pool, r); return tile(r.id, f.name, f.blurb, r, PRICES[r.type], PACK_ART[r.id] ?? 0) })}
-      </ul>
-    </div>
+    </>
   )
 }

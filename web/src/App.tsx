@@ -11,7 +11,7 @@ import { HometownLocate, HometownPicker } from './Hometown'
 import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
 import { Profile } from './Profile'
 import './hud.css'
-import { WorldMap } from './WorldMap'
+import { WorldMap, fitTo } from './WorldMap'
 import './atlas.css'
 import './expedition.css'
 import { PackScreen } from './PackScreen'
@@ -19,7 +19,7 @@ import { useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
 import type { PackSpec } from './shop'
-import { MarketContext, type MarketCtx } from './marketData'
+import { MarketContext, type Listing, type MarketCtx } from './marketData'
 
 
 export default function App() {
@@ -81,11 +81,18 @@ export default function App() {
   if (!pool) return <p className="p-8 text-center text-muted">Loading 86,000 places…</p>
   if (location.hash === '#cards') return <CardPreview pool={pool} />
   // Dev only: the pack shop with a pretend balance, to look at without signing in (2026-12-03)
-  if (import.meta.env.DEV && location.hash === '#shop') return (
-    <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: remote.market }}>
-      <div className="dir-a atlas-root"><Market pool={pool} onClose={() => {}} onBuy={() => {}} /></div>
-    </MarketContext.Provider>
-  )
+  // and #market the Market page with made-up listings
+  if (import.meta.env.DEV && (location.hash === '#shop' || location.hash === '#market')) {
+    const mk = location.hash === '#market'
+    const preview = mk ? pool.cards.filter((c) => c.image && !c.image.includes('minimap')).filter((_, i) => i % 997 === 0).slice(0, 12).map((c, i) => ({
+      id: `p${i}`, cardId: c.id, tier: c.tier, serial: c.tier === 'Common' ? null : 3 + i * 17, foil: i % 5 === 2, sellerUid: i === 3 ? 'preview' : 'x', price: [4800, 310, 85, 45, 12, 92][i % 6], status: 'open', listedAt: 0,
+    })) as unknown as Listing[] : undefined
+    return (
+      <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: remote.market }}>
+        <div className="dir-a atlas-root"><SideRail active={mk ? 'market' : 'packs'} go={() => {}} hide={[]} /><Market pool={pool} start={mk ? 'buy' : 'packs'} preview={preview} onClose={() => {}} onBuy={() => {}} /></div>
+      </MarketContext.Provider>
+    )
+  }
   if (LIVE && remote.user === undefined) return <p className="p-8 text-center text-muted">Checking sign-in…</p>
   if (LIVE && !remote.user) return <SignIn onSignIn={remote.signIn} />
   const state = LIVE ? remote.state : demo
@@ -100,14 +107,17 @@ export default function App() {
   return (
     <MarketContext.Provider value={market}>
     <div className="dir-a atlas-root">
-      <WorldMap owned={owned} hidden={packOpen && fx !== 'full'} onOpenCard={setMapCard} />
+      {/* Hidden, not removed, under a full page or a pack without the tour (developer, 2026-12-03: hide the globe under the
+          other pages). Measured: a still globe costs nothing per frame, but hidden it isn't drawn at all, and it comes
+          back instantly with its camera and tiles (rebuilding it would take seconds). */}
+      <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
-          <SideRail active={section} go={setSection} hide={market ? [] : ['packs', 'market']} />
-          <div className="h-top">
+          <SideRail active={section} go={(s) => { setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']} />
+          {section === 'map' ? <div className="h-top">
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
-          </div>
+          </div> : null}
           {section === 'map' ? <LatestFinds owned={owned} onOpen={setMapCard} onAtlas={() => setSection('atlas')} /> : null}
           {!LIVE ? <p className="h-demo">Demo</p> : import.meta.env.MODE !== 'prod' ? <p className="h-demo">Staging</p> : null}
         </>
@@ -119,9 +129,10 @@ export default function App() {
           onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
           onActive={setPackOpen} />
       </main>
-      {collOpen ? <Album pool={pool} state={state} onClose={toMap} /> : null}
+      {collOpen ? <Album pool={pool} state={state} onClose={toMap} stamps={market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null} /> : null}
       {mapCard ? (
-        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} variant={mapCard.variant} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)} />
+        <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} variant={mapCard.variant} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)}
+          onMap={() => { const at: [number, number] = [mapCard.card.lon, mapCard.card.lat]; setMapCard(null); setSection('map'); setTimeout(() => fitTo([at], 8), 60) }} />
       ) : null}
       {showHome && LIVE ? (
         <HometownLocate onLocate={remote.setHometown} onSkip={() => { skipHome(skipKey); setAskHome((v) => !v) }} />
@@ -137,7 +148,7 @@ export default function App() {
           onPick={(h) => { setState((s) => ({ ...s, here: h })); setAskHere(false) }}
           onSkip={() => setAskHere(false)} />
       ) : null}
-      {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} /> : null}
+      {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')} /> : null}
       {section === 'profile' ? (
         <Profile pool={pool} state={state} owned={owned} onClose={toMap} account={LIVE ? (
           <div className="h-row"><span>Signed in with Google<small>Nobody else sees your name or email</small></span>
