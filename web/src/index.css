@@ -674,3 +674,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* MapLibre popups in the theme */
 .maplibregl-popup-content { background: var(--color-panel); color: var(--color-ink); border-radius: 10px; padding: 8px 10px; }
 .maplibregl-popup-tip { border-top-color: var(--color-panel) !important; border-bottom-color: var(--color-panel) !important; }
+
+/* The second tap of a sell (TwoStep danger): red, so it's clear the next tap sells (developer, 2026-12-04) */
+button.is-danger, button.is-danger:hover:not(:disabled) {
+  background: #c8322f; border-color: #ff6b5e; color: #fff; text-decoration: none;
+  box-shadow: 0 0 0 3px rgba(200, 50, 47, .28);
+}
+button.is-danger:hover:not(:disabled) { background: #d93b37; }

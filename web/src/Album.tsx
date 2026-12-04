@@ -384,7 +384,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
                 <span className="at-sel-n"><b>{picked.size}</b> selected{selling.length !== picked.size ? ` · ${selling.length} cards` : ''}</span>
                 <button className="at-btn press" disabled={!pickable.length} onClick={() => setPicked(allPicked ? new Set() : new Set(pickable.map((o) => o.key)))}>{allPicked ? 'Clear' : `Select all ${fmt(pickable.length)}`}</button>
                 <span className="at-sel-note">Starred, listed and limited cards are skipped.</span>
-                <TwoStep className="at-sel-go press" disabled={!selling.length} confirm={`Tap again to sell ${selling.length}`}
+                <TwoStep className="at-sel-go press" danger disabled={!selling.length} confirm={`Tap again to sell ${selling.length}`}
                   label={<>Quick sell · <Cost n={selling.reduce((t, x) => t + x.price, 0)} /></>} onGo={sellPicked} />
               </>
             )}
@@ -515,7 +515,7 @@ function SellDupes({ pool, state }: { pool: Pool; state: GameState }) {
   if (!extra.length) return null
   const total = extra.reduce((a, x) => a + x.price, 0)
   return (
-    <TwoStep className="at-btn at-dupes press" label={<>Sell {extra.length} duplicate{extra.length === 1 ? '' : 's'} · <Cost n={total} /></>} confirm={`Tap again to sell ${extra.length}`}
+    <TwoStep className="at-btn at-dupes press" danger label={<>Sell {extra.length} duplicate{extra.length === 1 ? '' : 's'} · <Cost n={total} /></>} confirm={`Tap again to sell ${extra.length}`}
       onGo={async () => {
         try {
           let got = 0

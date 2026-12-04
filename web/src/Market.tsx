@@ -22,12 +22,13 @@ const serialText = (l: { serial: number | null; foil: boolean; variant?: Variant
   [l.serial != null ? `#${l.serial.toLocaleString('en-US')}` : null, l.foil ? 'Foil' : null, l.variant ? VARIANT_LABEL[l.variant] : null].filter(Boolean).join(' · ')
 
 /** A button that needs a second tap within a few seconds (the page builds its own confirmation). */
-export function TwoStep({ label, confirm, onGo, disabled, className }: { label: ReactNode; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string }) {
+/** `danger`: the second step turns red (selling cards: developer, 2026-12-04, "a bit extra warning"). */
+export function TwoStep({ label, confirm, onGo, disabled, className, danger }: { label: ReactNode; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string; danger?: boolean }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t) }, [sure])
   return (
-    <button disabled={disabled || busy} className={className}
+    <button disabled={disabled || busy} className={`${className ?? ''} ${danger && sure ? 'is-danger' : ''}`}
       onClick={() => { if (!sure) { setSure(true); return } setBusy(true); setSure(false); void onGo().finally(() => setBusy(false)) }}>
       {busy ? 'Working…' : sure ? confirm : label}
     </button>
@@ -123,10 +124,10 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
         <div className="sell-quick">
           <p className="text-sm text-muted">Quick sell: the game buys {quickable.length > 1 ? 'a copy' : 'it'} straight away for <Cost n={quick} />. The card is gone for good.</p>
           <div className="sell-quick-row">
-            <TwoStep label={<>Quick sell for <Cost n={quick} /></>} confirm="Tap again to sell" className="at-btn press"
+            <TwoStep label={<>Quick sell for <Cost n={quick} /></>} confirm="Tap again to sell" className="at-btn press" danger
               onGo={async () => { try { const got = await m.calls.quickSell([qPick]); setMsg('Sold.'); onSold?.([qPick], got) } catch (e) { setMsg((e as Error).message) } }} />
             {extra.length > 1 || (starred && extra.length) ? (
-              <TwoStep label={<>{starred ? 'Sell the unstarred' : 'Sell all but one'}, <Cost n={quick * extra.length} /></>} confirm={`Tap again to sell ${extra.length}`} className="at-btn press"
+              <TwoStep label={<>{starred ? 'Sell the unstarred' : 'Sell all but one'}, <Cost n={quick * extra.length} /></>} danger confirm={`Tap again to sell ${extra.length}`} className="at-btn press"
                 onGo={async () => { try { const ids = extra.map((c) => c.pullId), got = await m.calls.quickSell(ids); setMsg(`Sold ${extra.length}.`); onSold?.(ids, got) } catch (e) { setMsg((e as Error).message) } }} />
             ) : null}
           </div>

@@ -550,7 +550,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 </button>
               ) : null}
               {market && sellable.length ? (
-                <TwoStep className="op-ghost op-qs press" confirm={`Tap again to sell ${sellable.length}`}
+                <TwoStep className="op-ghost op-qs press" danger confirm={`Tap again to sell ${sellable.length}`}
                   label={<>Quick sell {sellable.length} · <Cost n={sellable.reduce((a, x) => a + x.price, 0)} /></>}
                   onGo={() => quickSellAll(sellable.map((x) => x.pullId))} />
               ) : null}
