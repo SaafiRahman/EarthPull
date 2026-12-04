@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { IndexCard } from './data'
 import { createGlobe, wholeGlobeZoom, type Globe } from './Globe'
 import { expedition, HOP_SECONDS, type Expedition } from './Expedition'
-import { WORLD, fitTo } from './WorldMap'
+import { fitTo, homeGlobe } from './WorldMap'
 
 export { HOP_SECONDS }
 export type Tour = Pick<Expedition, 'hop' | 'jump' | 'overview'> & {
@@ -34,7 +34,8 @@ export function TourMap({ first, tour, focusY, region, bright, settled }: {
   useLayoutEffect(() => {
     if (!overlay.current) return
     let g: Globe | null = null
-    const map = WORLD ?? (own.current ? (g = createGlobe(own.current, { lng: first.lon, lat: first.lat * 0.6, zoom: 2, pitch: 0, bearing: 0 }))?.map : null)
+    const home0 = homeGlobe()
+    const map = home0 ?? (own.current ? (g = createGlobe(own.current, { lng: first.lon, lat: first.lat * 0.6, zoom: 2, pitch: 0, bearing: 0 }))?.map : null)
     if (!map) { tour.current = null; return }
     const home = map.getContainer().closest('.world-map')
     home?.classList.add('is-touring')
@@ -72,7 +73,7 @@ export function TourMap({ first, tour, focusY, region, bright, settled }: {
   return (
     <div ref={overlay} className={`tour-map xp-root pointer-events-none absolute inset-0 overflow-hidden ${bright ? 'tour-bright' : ''} ${settled ? 'xp-settled' : ''}`} aria-hidden>
       {/* only used when there is no home globe; MapLibre's CSS makes its container position: relative */}
-      {WORLD ? null : <div className="absolute inset-0"><div ref={own} className="h-full w-full" /></div>}
+      {homeGlobe() ? null : <div className="absolute inset-0"><div ref={own} className="h-full w-full" /></div>}
       <div className="tour-shade absolute inset-0" />
       <div className="xp-mood xp-night absolute inset-0" />
       <div className="xp-mood xp-gold absolute inset-0"><i className="xp-sun" /></div>

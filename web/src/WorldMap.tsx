@@ -16,17 +16,22 @@ const hasPhoto = (o: OwnedCard) => !!o.card.image && !o.card.image.includes('min
 
 /** The live map, for camera moves from elsewhere (the album's "Show on map"). */
 export let WORLD: maplibregl.Map | null = null
+/** The home globe, also kept on `window`: a dev hot reload of this module resets `WORLD` while the globe stays on
+ *  screen, and the pack tour then built a second globe over it (developer, 2026-12-03). */
+export const homeGlobe = (): maplibregl.Map | null => WORLD ?? (window as unknown as { __world?: maplibregl.Map | null }).__world ?? null
 
 export function flyTo(lon: number, lat: number, zoom: number) {
-  if (!WORLD) return
+  const W = homeGlobe()
+  if (!W) return
   const to = { center: [lon, lat] as [number, number], zoom }
-  if (REDUCE) WORLD.jumpTo(to)
-  else WORLD.easeTo({ ...to, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) })
+  if (REDUCE) W.jumpTo(to)
+  else W.easeTo({ ...to, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) })
 }
 
 /** Frames a set of places (the album's "Show on map"): one place flies close, several fit the view around the HUD. */
 export function fitTo(pts: [number, number][], maxZoom = 8) {
-  if (!WORLD || !pts.length) return
+  const W = homeGlobe()
+  if (!W || !pts.length) return
   if (pts.length === 1) return flyTo(pts[0][0], pts[0][1], maxZoom)
   // places either side of the date line (the Aleutians): measure across it when that makes the box narrower
   const span = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
@@ -34,7 +39,7 @@ export function fitTo(pts: [number, number][], maxZoom = 8) {
   const use = span(wrapped) < span(lons) ? wrapped : lons
   const b = new maplibregl.LngLatBounds([use[0], pts[0][1]], [use[0], pts[0][1]])
   pts.forEach((p, i) => b.extend([use[i], p[1]]))
-  const cam = WORLD.cameraForBounds(b, { padding: { top: 150, bottom: 230, left: 120, right: 120 }, maxZoom })
+  const cam = W.cameraForBounds(b, { padding: { top: 150, bottom: 230, left: 120, right: 120 }, maxZoom })
   if (!cam?.center) return
   const c = maplibregl.LngLat.convert(cam.center).wrap()
   flyTo(c.lng, c.lat, Math.max(1.6, cam.zoom ?? 3))
@@ -216,7 +221,7 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
       m.setMinZoom(1.2); m.setMaxZoom(14)
       m.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'bottom-right')
     })
-    return () => { window.removeEventListener("resize", fit); cancelAnimationFrame(growing); markers.forEach((st) => st.marker.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null }
+    return () => { window.removeEventListener("resize", fit); cancelAnimationFrame(growing); markers.forEach((st) => st.marker.remove()); markers.clear(); m.remove(); globe.current = null; WORLD = null; (window as unknown as { __world: null }).__world = null }
   }, [])
 
   // New places: refresh the source; the stacks redraw from it
