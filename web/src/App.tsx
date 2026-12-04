@@ -10,6 +10,7 @@ import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, t
 import { HometownLocate, HometownPicker } from './Hometown'
 import { UsernamePicker } from './Username'
 import { Bell } from './Notices'
+import { Goals } from './Goals'
 import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
 import { Profile } from './Profile'
 import './hud.css'
@@ -128,6 +129,7 @@ export default function App() {
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}
           {section === 'map' ? <LatestFinds owned={owned} onOpen={setMapCard} onAtlas={() => setSection('atlas')} /> : null}
+          {section === 'map' ? <Goals pool={pool} state={state} daily={LIVE ? remote.daily : undefined} onClaim={LIVE ? remote.claimQuest : undefined} /> : null}
           {!LIVE ? <p className="h-demo">Demo</p> : import.meta.env.MODE !== 'prod' ? <p className="h-demo">Staging</p> : null}
         </>
       ) : null}

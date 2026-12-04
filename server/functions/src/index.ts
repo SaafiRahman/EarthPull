@@ -7,6 +7,7 @@ import { MarketError, buyListing as buy, cancelListing as cancel, listCard as li
 import { BadPack, LocalUsed, NoPacks, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
 import { NameError, setUsername as claimName } from './users.js'
+import { QuestError, claimQuest as claim } from './quests.js'
 
 initializeApp()
 const db = getFirestore()
@@ -159,4 +160,15 @@ export const reportListing = onCall(OPTS, async (req) => {
 export const quickSell = onCall(OPTS, async (req) => {
   const uid = signedIn(req.auth?.uid)
   return market(() => qsell(db, uid, req.data?.pullIds))
+})
+
+/** Claim a finished daily quest (developer, 2026-12-03). `id`: one of today's quests. Returns { stamps }. */
+export const claimQuest = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  try {
+    return { stamps: await claim(db, uid, req.data?.id) }
+  } catch (e) {
+    if (e instanceof QuestError) throw new HttpsError(e.code, e.message)
+    throw e
+  }
 })

@@ -208,3 +208,25 @@ body:has(.atlas-root) { background: #1c1d20; }
   .h-rail-foot .nt, .h-rail-foot .nt-bell { width: 100%; height: 100%; }
   .nt-panel { left: 8px; right: 8px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* Goals panel (2026-12-03): daily quests and near goals on the right of the map, under the progress and Stamps */
+.gl { position: fixed; z-index: 4; right: 36px; top: 140px; width: 300px; max-height: calc(100dvh - 330px); overflow: auto; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 16px; color: var(--ch-ink); }
+.gl header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.gl h2 { margin: 0; font: 900 16px var(--ch-font); color: #fff; }
+.gl header span { font-size: 12px; color: var(--ch-muted); }
+.gl ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.gl li { font-size: 13px; }
+.gl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gl-prog { margin-top: 5px; font-size: 11px; color: var(--ch-muted); }
+.gl-bar { flex: 1; display: block; height: 5px; background: rgba(236,236,234,.12); }
+.gl-bar > i { display: block; height: 100%; background: #ff7a3d; transition: width .4s; }
+.gl .h-stamp-ico { width: 11px; height: 13px; }
+.gl-reward, .gl-claim { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; white-space: nowrap; }
+.gl-reward { color: var(--ch-muted); }
+.gl-claim { padding: 3px 9px; background: #ff7a3d; color: #1c1d20; font: 900 12px var(--ch-font); }
+.gl-got { font-size: 12px; color: var(--ch-muted); }
+.gl li.is-claimed > .gl-row > span:first-child { color: var(--ch-muted); text-decoration: line-through; }
+.gl-err { margin: 6px 0 0; font-size: 12px; color: #ff8a8a; }
+/* Room for it only on wide screens; phones keep the globe clear */
+@media (max-width: 1099px) { .gl { display: none; } }

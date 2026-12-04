@@ -18,6 +18,7 @@
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
+import { bump, dailyOf, packProgress } from './quests.js'
 import { CAPS, LIMITED, NUMBERED, ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
 
 export const PACK_SIZE = 5
@@ -330,7 +331,7 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
 }
 
 async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'bought', pulls: Pull[]): Promise<void> {
-  await payNew(db, uid, pulls)
+  await payNew(db, uid, pulls, kind)
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
   for (const p of pulls) batch.create(db.collection('pulls').doc(), { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() })
@@ -340,7 +341,7 @@ async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'boug
 /** Mark the pulls that are new to this player (never had the place before) with `fresh` and pay their Stamps, in one
  *  transaction with the found/ records so two packs opened at once can't both pay for the same place. Players from
  *  before found/ existed: a place they still own counts as found. */
-async function payNew(db: Firestore, uid: string, pulls: Pull[]): Promise<void> {
+async function payNew(db: Firestore, uid: string, pulls: Pull[], kind: 'normal' | 'local' | 'bought'): Promise<void> {
   const ids = [...new Set(pulls.map((p) => p.cardId))]
   if (!ids.length) return
   const owned = new Set((await db.collection('pulls').where('uid', '==', uid).where('cardId', 'in', ids).get()).docs.map((d) => d.data().cardId as string))
@@ -351,7 +352,9 @@ async function payNew(db: Firestore, uid: string, pulls: Pull[]): Promise<void> 
     let bonus = 0
     for (const p of pulls) { delete p.fresh; if (fresh.has(p.cardId)) { p.fresh = NEW_CARD_STAMPS[p.tier]; bonus += p.fresh; fresh.delete(p.cardId) } }
     refs.forEach((r, i) => { if (!found[i].exists) tx.set(r, { at: FieldValue.serverTimestamp() }) })
-    if (bonus) tx.set(state.ref, { stamps: stampsOf(state.data() as PackState | undefined) + bonus }, { merge: true })
+    // Daily quests count the pack too (quests.ts); the whole daily field is rewritten so yesterday's counts don't linger
+    const s = state.data() as PackState | undefined
+    tx.set(state.ref, { stamps: stampsOf(s) + bonus, daily: bump(dailyOf(s, Date.now()), packProgress(kind, pulls)) }, { mergeFields: ['stamps', 'daily'] })
   })
 }
 

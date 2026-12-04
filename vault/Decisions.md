@@ -110,6 +110,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Notifications live in Firestore, written only by the server.** `notifications/{id}` with `uid`, `kind`, `read`; the owner can read and set `read: true`, nothing else. First kind: a market sale (seller is told the price, what they got and the buyer's username). Trading will add kinds. No push or email yet. Why: developer wants to tell players about sales now and trades later.
 
+- **2026-12-03: Daily quests, counted and paid by the server.** Three a day from a list of eight, the same for everyone, reset at midnight UTC (a fixed time for all; local-time days would need the player's time zone on every call). Rewards 20 to 60 Stamps, about 90 a day if all three are done. Progress lives in `pack_state.daily`, rewritten whole so yesterday's counts never carry over. "Almost there" goals are only shown, not paid. Why: developer, "players love having something to work towards".
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

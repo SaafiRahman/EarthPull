@@ -9,6 +9,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
 import { collection, doc, getFirestore, onSnapshot, query, where, type Timestamp } from 'firebase/firestore'
+import type { Daily } from './quests'
 import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
 import type { Pool, Tier, Variant } from './data'
@@ -32,7 +33,7 @@ export function firebase(): FirebaseApp {
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string }
-interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number }
+interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number; daily?: Daily }
 
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
 export const STARTING_STAMPS = 100
@@ -95,6 +96,8 @@ export interface Remote {
   signOut: () => Promise<void>
   open: (kind: 'normal' | 'local' | 'bought', spec?: PackSpec) => Promise<Pulled[]> // spec: which pack a bought one is
   stamps: number | null // null until the first read arrives
+  daily: Daily | null // today's quest progress (quests.ts); null until the first read arrives
+  claimQuest: (id: string) => Promise<number> // resolves with the Stamps it paid
   opened: number // packs opened, ever (selling needs MIN_PACKS_TO_SELL)
   market: MarketCalls
   setHometown: () => Promise<string> // from the player's location; resolves with the town's name
@@ -190,6 +193,8 @@ export function useRemote(pool: Pool | null): Remote {
     setUsername: async (name: string) => { await call('setUsername', { name }) },
     user, state, location, market: MARKET,
     stamps: pack ? pack.stamps ?? STARTING_STAMPS : null,
+    daily: pack ? pack.daily ?? null : null,
+    claimQuest: async (id: string) => (await call<{ stamps: number }>('claimQuest', { id })).stamps,
     opened: pack?.opened ?? 0,
     signIn: async () => { await signInWithPopup(getAuth(firebase()), new GoogleAuthProvider()) },
     signOut: () => signOut(getAuth(firebase())),

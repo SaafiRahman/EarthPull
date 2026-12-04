@@ -15,6 +15,7 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { emptyState, stampsOf, type PackState } from './packs.js'
 import { LIMITED, quickPrice, type Tier, type Variant } from './pool.js'
 import { notifyIn } from './notify.js'
+import { bump, dailyOf } from './quests.js'
 
 export const FEE_RATE = 0.05 // taken from the seller, out of the game (a Stamps sink)
 export const MIN_PACKS_TO_SELL = 10 // stops fresh throwaway accounts feeding a main account
@@ -57,7 +58,7 @@ export async function listCard(db: Firestore, uid: string, pullId: string, price
       hometown: !!p.hometown, localTown: p.localTown ?? null, price, sellerUid: uid, sellerName: (user.data()?.username as string | undefined) ?? null, listedAt: FieldValue.serverTimestamp(),
     })
     tx.update(pull.ref, { listing: listing.id })
-    tx.set(state.ref, { listings: FieldValue.increment(1) }, { merge: true })
+    tx.set(state.ref, { listings: FieldValue.increment(1), daily: bump(dailyOf(s, Date.now()), { sold: 1 }) }, { mergeFields: ['listings', 'daily'] })
   })
   return listing.id
 }
@@ -144,7 +145,9 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
       if (price == null) throw new MarketError('failed-precondition', "Limited cards can't be quick sold.")
       total += price
     }
-    tx.set(state.ref, { ...(state.exists ? {} : emptyState()), stamps: stampsOf(state.data() as PackState | undefined) + total }, { merge: true })
+    const s = state.data() as PackState | undefined
+    const next = { ...(state.exists ? {} : emptyState()), stamps: stampsOf(s) + total, daily: bump(dailyOf(s, Date.now()), { sold: pulls.length }) }
+    tx.set(state.ref, next, { mergeFields: Object.keys(next) })
     for (const pull of pulls) {
       const p = pull.data()!
       tx.delete(pull.ref)
