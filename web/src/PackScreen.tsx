@@ -1,5 +1,6 @@
 import { useGSAP } from '@gsap/react'
-import { StampIcon } from './Hud'
+import { StampIcon, StampsChip } from './Hud'
+import { createPortal } from 'react-dom'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { flushSync } from 'react-dom'
@@ -111,6 +112,39 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const market = useMarket()
   const [sold, setSold] = useState<string[]>([])
   const [sellNote, setSellNote] = useState('') // what the quick sell earned, or why it failed
+  // The Stamps counter shown during the opening; held at the old value while sold cards fly into it, then counts up
+  const chip = useRef<HTMLSpanElement>(null)
+  const [heldStamps, setHeldStamps] = useState<number | null>(null)
+  /** Quick sell (developer, 2026-12-03): the sold cards gather into a stack, the stack drops into the Stamps counter,
+   *  and the counter counts up. */
+  const quickSellAll = async (ids: string[]) => {
+    if (!market) return
+    const start = market.stamps
+    setHeldStamps(start)
+    let got: number
+    try { got = await market.calls.quickSell(ids) } catch (e) { setHeldStamps(null); setSellNote((e as Error).message); return }
+    const els = (pulls ?? []).map((p, i) => (p.pullId && ids.includes(p.pullId) ? cardEls.current[i] : null)).filter(Boolean) as HTMLButtonElement[]
+    const done = () => {
+      setSold((s) => [...s, ...ids])
+      setSellNote(`Sold ${ids.length} card${ids.length === 1 ? '' : 's'}: +${got.toLocaleString('en-US')} Stamps`)
+      const n = { v: start }
+      gsap.to(n, { v: start + got, duration: calm() ? 0 : 0.6, ease: 'power2.out', onUpdate: () => setHeldStamps(Math.round(n.v)), onComplete: () => setHeldStamps(null) })
+      if (chip.current && !calm()) gsap.fromTo(chip.current, { scale: 1.18 }, { scale: 1, duration: 0.45, ease: 'back.out(3)' })
+    }
+    const target = chip.current?.getBoundingClientRect()
+    if (!els.length || !target || calm()) { done(); return }
+    const rects = els.map((el) => el.getBoundingClientRect())
+    const cx = rects.reduce((a, r) => a + r.left + r.width / 2, 0) / rects.length, cy = rects.reduce((a, r) => a + r.top + r.height / 2, 0) / rects.length
+    const tx = target.left + target.width / 2, ty = target.top + target.height / 2, mid = (els.length - 1) / 2
+    gsap.set(els, { zIndex: (i) => 30 + i, transformOrigin: '50% 50%' })
+    gsap.timeline({ onComplete: () => { done(); gsap.set(els, { clearProps: 'transform,zIndex,opacity,visibility' }) } })
+      // gather: into a loose stack between them
+      .to(els, { x: (i) => cx - (rects[i].left + rects[i].width / 2) + (i - mid) * 6, y: (i) => cy - (rects[i].top + rects[i].height / 2) - i * 3,
+        rotation: (i) => (i - mid) * 5, scale: 0.85, duration: 0.26, ease: 'power3.inOut', stagger: 0.03 })
+      // drop into the counter
+      .to(els, { x: (i) => tx - (rects[i].left + rects[i].width / 2), y: (i) => ty - (rects[i].top + rects[i].height / 2),
+        rotation: 0, scale: 0.08, autoAlpha: 0, duration: 0.34, ease: 'power2.in', stagger: 0.035 }, '+=0.06')
+  }
   useEffect(() => { setSold([]); setSellNote('') }, [pulls])
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
@@ -427,7 +461,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               key={p.card.id}
               ref={(el) => { cardEls.current[i] = el }}
               className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
-              style={p.pullId && sold.includes(p.pullId) ? { '--sold-i': sold.indexOf(p.pullId), '--sold-r': i % 2 ? '1' : '-1' } as CSSProperties : undefined}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) setOpen(p); else flip(i)
@@ -484,7 +517,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               {market && sellable.length ? (
                 <TwoStep className="op-ghost op-qs press" confirm={`Tap again to sell ${sellable.length}`}
                   label={<>Quick sell {sellable.length} · <Cost n={sellable.reduce((a, x) => a + x.price, 0)} /></>}
-                  onGo={async () => { const ids = sellable.map((x) => x.pullId); try { const got = await market.calls.quickSell(ids); setSold((s) => [...s, ...ids]); setSellNote(`Sold ${ids.length} card${ids.length === 1 ? '' : 's'}: +${got.toLocaleString('en-US')} Stamps`) } catch (e) { setSellNote((e as Error).message) } }} />
+                  onGo={() => quickSellAll(sellable.map((x) => x.pullId))} />
               ) : null}
               <button className="op-ghost press" onClick={() => setPulls(null)}>Done</button>
               {state.packs > 0 ? (
@@ -500,6 +533,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <Pack key={openedAt} kind={kind === 'local' ? 'local' : 'normal'} place={pulls[0]?.local} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
           </div>
         ) : null}
+        {market && ready ? createPortal(<span ref={chip} className="op-stamps"><StampsChip stamps={heldStamps ?? market.stamps} onClick={() => {}} /></span>, document.body) : null}
         {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stamp(open)} onClose={() => setOpen(null)}
           each={market && open.pullId && !sold.includes(open.pullId) ? [{ pullId: open.pullId, serial: open.serial }] : undefined} /> : null}
         {featured >= 0 ? (

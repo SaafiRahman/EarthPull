@@ -66,11 +66,8 @@
 /* Quick sell from the opening (2026-12-03) */
 .op-qs { display: inline-flex; align-items: center; gap: 6px; }
 .op-qs .h-stamp-ico { width: 13px; height: 15px; }
-/* Quick sold cards drop off the screen one after another (developer, 2026-12-03: "flowing down off the screen") */
-.flip.is-sold { pointer-events: none; z-index: 20; animation: rv-sold-fall .8s cubic-bezier(.5,0,.9,.4) calc(var(--sold-i, 0) * 110ms) both; }
-@keyframes rv-sold-fall {
-  0% { translate: 0 0; rotate: 0deg; opacity: 1; }
-  18% { translate: 0 -18px; rotate: calc(var(--sold-r, 1) * -2deg); opacity: 1; }
-  100% { translate: 0 115vh; rotate: calc(var(--sold-r, 1) * 18deg); opacity: .9; }
-}
-@media (prefers-reduced-motion: reduce) { .flip.is-sold { animation: rv-sold-fade .3s both; } @keyframes rv-sold-fade { to { opacity: 0; } } }
+/* Quick sold cards gather and drop into the Stamps counter (PackScreen quickSellAll), then stay gone */
+.flip.is-sold { visibility: hidden; pointer-events: none; }
+/* The Stamps counter during an opening (real game), top right */
+.op-stamps { position: fixed; z-index: 60; right: 36px; top: 36px; display: block; }
+@media (max-width: 899px) { .op-stamps { right: 12px; top: 12px; } }
