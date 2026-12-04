@@ -246,7 +246,8 @@ The developer wants every part redone for a more modern look, cards and logo inc
   - [x] (done 2026-12-03, on staging) Premium pack (developer): 300 Stamps, odds Common 40 / Rare 40 / Epic 15 / Legendary 4.5 / Mythic 0.5 %; claiming the last of the day's quests gives a free premium voucher (`pack_state.premium`), opened with the new `openPremium` callable; bought through `buyPack` type premium. Black-and-gold pack art. In the mini shop (5th voucher + a Premium pack row) and the Packs page (row + odds). Tests: odds, price, voucher, quest grant (62 pass)
   - [x] (done 2026-12-03) Atlas (developer): "Owned only" filter hides sold places; "Select" mode to tick cards (or Select all) and quick sell them from a bar at the bottom (starred, listed and limited copies skipped; picking an entry sells all its sellable copies). Dev preview `#atlas` (selling there is fake). Checked in the preview: filter 20 → 17, select all 16, sold
   - [x] (done 2026-12-03) Atlas pass (developer): Select / Select all by filter and quick sell; multi-select Rarity and Variant menus plus Show (Local, Starred, Show sold); sold hidden by default; Pages view removed; Show on map zooms to fit; card view X fixed (portal). Commits `8df8e43`..`dc21182`, not pushed yet
-  - [ ] Push the Atlas commits and deploy to staging (ask the developer first)
+  - [x] (done 2026-12-03) Pushed; deployed everything to prod (functions, rules, site)
+  - [ ] Sign in on pulltheplanet.com and try today's features on prod (usernames, quick sell, market, premium pack, Atlas)
   - [ ] Try Atlas select-and-sell with a real account on staging (the `#atlas` preview fakes the sale)
   - [ ] Check Atlas Show on map on a phone (margins set, not looked at)
   - [ ] Goals on phones (hidden under 1100 px for now)
