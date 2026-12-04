@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { SurveyFace } from './Survey'
 import { CAPS, FOIL_CAPS, type Fact, type IndexCard, type Pool, type Tier, type Variant } from './data'
 
@@ -67,23 +66,32 @@ export type Stamp = { kind: 'local' | 'hometown'; place: string; date: number }
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 const stampDate = (t: number) => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` }
 
-/** Round die-cut sticker on the photo: where and when this copy was pulled. */
-export function StampSticker({ stamp, inline = false }: { stamp: Stamp; inline?: boolean }) {
-  const id = useId().replace(/:/g, '')
-  const ring = stamp.kind === 'local' ? 'LOCAL PULL ✦ LOCAL PULL ✦ ' : 'HOMETOWN ✦ HOMETOWN ✦ '
+/** Foil sticker on the photo (redesign, 2026-12-03): a die-cut survey label with notched corners saying where and when
+ *  this copy was pulled. The foil is a CSS layer under the ink (`.st-foil`), so it shifts with the card's tilt like the
+ *  card foils do. Local pulls are silver holo, Hometown cards gold. */
+export function StampSticker({ stamp }: { stamp: Stamp; inline?: boolean }) {
+  const local = stamp.kind === 'local'
   const place = stamp.place.length > 16 ? `${stamp.place.slice(0, 15)}…` : stamp.place
-  const placeSize = place.length > 11 ? 8.5 : place.length > 8 ? 10 : 12
+  const placeSize = place.length > 12 ? 11 : place.length > 9 ? 13.5 : 16
+  const edge = 'M9 2H111L118 9V71L111 78H9L2 71V9Z'
   return (
-    <svg viewBox="0 0 100 100" className={`tcg-stamp tcg-stamp-${stamp.kind} ${inline ? 'tcg-stamp-inline' : ''}`} role="img"
-      aria-label={`${stamp.kind === 'local' ? 'Local pull' : 'Hometown'}: ${stamp.place}, ${stampDate(stamp.date)}`}>
-      <defs><path id={`r${id}`} d="M50 50m-34 0a34 34 0 1 1 68 0a34 34 0 1 1-68 0" /></defs>
-      <circle cx="50" cy="50" r="47" fill="#fff" />
-      <circle cx="50" cy="50" r="43" className="tcg-stamp-ink" />
-      <circle cx="50" cy="50" r="26.5" fill="none" stroke="#fff" strokeWidth="1.2" opacity=".85" />
-      <text fontSize="8.6" fontWeight="800" letterSpacing="1.1" fill="#fff"><textPath href={`#r${id}`}>{ring}</textPath></text>
-      <text x="50" y="49" textAnchor="middle" fontSize={placeSize} fontWeight="800" fill="#fff">{place}</text>
-      <text x="50" y="61" textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff" opacity=".9">{stampDate(stamp.date)}</text>
-    </svg>
+    <span className={`lp lp-${stamp.kind}`} role="img" aria-label={`${local ? 'Local pull' : 'Hometown'}: ${stamp.place}, ${stampDate(stamp.date)}`}>
+      <span className="lp-foil" />
+      <svg viewBox="0 0 120 80" aria-hidden>
+        <g fill="none" stroke="#1c1d20" strokeWidth=".7" opacity=".22">
+          <ellipse cx="97" cy="58" rx="7" ry="5" /><ellipse cx="97" cy="58" rx="13" ry="9" /><ellipse cx="97" cy="58" rx="19" ry="13" />
+        </g>
+        <path d={edge} fill="none" stroke="#fff" strokeWidth="4" />
+        <path d="M9 6.5H111L113.5 9V71L111 73.5H9L6.5 71V9Z" fill="none" stroke="#1c1d20" strokeWidth=".8" opacity=".55" />
+        {local
+          ? <g stroke="#1c1d20" strokeWidth="1.6" fill="none"><circle cx="17" cy="18" r="4.2" /><path d="M17 11v3M17 22v3M10 18h3M21 18h3" /></g>
+          : <path d="M12.5 22.5v-5.5l4.5-4 4.5 4v5.5z" stroke="#1c1d20" strokeWidth="1.6" fill="none" strokeLinejoin="miter" />}
+        <text x="28" y="21.5" fontSize="9" fontWeight="900" letterSpacing="1.6" fill="#1c1d20">{local ? 'LOCAL PULL' : 'HOMETOWN'}</text>
+        <path d="M11 29H109" stroke="#1c1d20" strokeWidth="1.2" />
+        <text x="11" y={placeSize > 13 ? 51 : 49} fontSize={placeSize} fontWeight="900" fill="#1c1d20">{place}</text>
+        <text x="11" y="65" fontSize="7.5" fontWeight="700" letterSpacing=".8" fill="#1c1d20" opacity=".75">{stampDate(stamp.date)}</text>
+      </svg>
+    </span>
   )
 }
 

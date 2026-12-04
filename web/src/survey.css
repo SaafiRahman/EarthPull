@@ -60,7 +60,7 @@
 .sv-co { position: absolute; z-index: 3; left: 1.6cqw; bottom: 1.6cqw; padding: .5cqw 1.4cqw; font-size: 2.9cqw; font-weight: 800; color: #eef1ea; background: rgba(28,29,32,.6); }
 .sv-x { position: absolute; z-index: 3; left: 50%; top: 50%; width: 6cqw; height: 6cqw; margin: -3cqw; opacity: .55; }
 .sv-x path { stroke: #d0574e; stroke-width: 2; }
-.sv-stamp { position: absolute; z-index: 3; right: 2cqw; top: 2cqw; width: 22cqw; transform: rotate(10deg); filter: drop-shadow(0 .6cqw .8cqw rgba(0,0,0,.4)); }
+.sv-stamp { position: absolute; z-index: 3; right: 2.5cqw; top: 3cqw; width: 30cqw; transform: rotate(6deg); filter: drop-shadow(0 .6cqw .9cqw rgba(0,0,0,.45)); }
 
 .sv-nm { margin: 3cqw 3.6cqw 0; font-weight: 900; font-size: 7.4cqw; line-height: 1; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .sv-nm.is-long { font-size: 6.2cqw; }

@@ -137,7 +137,7 @@ export function SurveyFace({ pool, card, serial, stamp, foil: foilFlag = false, 
             {v === 'starlight' ? <Stars seed={card.id} n={28} /> : null}
             {size !== 'sm' && !full ? <span className="sv-co tabular-nums">{glitch ? coords(card.lat, card.lon).replace(/[0-9](?=′)/, '█').replace(/0/g, 'Ø') : coords(card.lat, card.lon)}</span> : null}
             {t === 'Common' && !v ? <svg className="sv-x" viewBox="0 0 20 20" aria-hidden><path d="M10 0v7M10 13v7M0 10h7M13 10h7" /></svg> : null}
-            {stamp ? <span className="sv-stamp"><StampSticker stamp={stamp} inline /></span> : null}
+            {stamp ? <span className="sv-stamp"><StampSticker stamp={stamp} /></span> : null}
           </div>
         </div>
         <div className="sv-low">
