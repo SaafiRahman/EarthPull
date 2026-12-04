@@ -40,10 +40,24 @@ export function SideRail({ active, go, hide }: { active: Section; go: (s: Sectio
 }
 
 /** The Stamps balance: always visible, and it leads to the pack shop. */
+/** A postage stamp: perforated paper edge, a blue field with the survey summit and contour lines. */
+export function StampIcon({ className = '' }: { className?: string }) {
+  const holes = [3, 8, 13, 18, 23].flatMap((v) => [[v, 0], [v, 30]]).concat([5, 10, 15, 20, 25].flatMap((v) => [[0, v], [26, v]]))
+  return (
+    <svg viewBox="0 0 26 30" className={`h-stamp-ico ${className}`} aria-hidden>
+      <defs><mask id="stamp-perf"><rect width="26" height="30" fill="#fff" />{holes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.6" fill="#000" />)}</mask></defs>
+      <rect width="26" height="30" fill="#ececea" mask="url(#stamp-perf)" />
+      <rect x="4" y="4" width="18" height="22" fill="#4f8ef7" />
+      <path d="M6 22c3-5 5-7 7-7s4 2 7 7M8 25c2-3 3.5-4.5 5-4.5s3 1.5 5 4.5" fill="none" stroke="#cfe0ff" strokeWidth="1" />
+      <path d="M10 15l3-6 3 6z" fill="#1c1d20" />
+    </svg>
+  )
+}
+
 export function StampsChip({ stamps, onClick }: { stamps: number; onClick: () => void }) {
   return (
     <button className="h-stamps press" onClick={onClick} title="Spend Stamps in the pack shop">
-      <svg viewBox="0 0 18 22" aria-hidden><path d="M0 0h18v22H0z" fill="#ececea" /><path d="M3 3h12v16H3z" fill="#4f8ef7" /></svg>
+      <StampIcon />
       <b className="tabular-nums">{stamps.toLocaleString('en-US')}</b><span>Stamps</span>
     </button>
   )

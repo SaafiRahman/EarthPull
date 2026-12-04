@@ -32,16 +32,16 @@ body:has(.atlas-root) { background: #1c1d20; }
 .h-ico { width: 22px; height: 22px; }
 
 /* Top right: progress and Stamps */
-.h-top { position: fixed; z-index: 4; right: 36px; top: 36px; display: flex; align-items: center; gap: 20px; }
+.h-top { position: fixed; z-index: 4; right: 36px; top: 36px; display: flex; align-items: stretch; gap: 10px; }
 .h-progress { width: 230px; padding: 10px 14px; background: var(--ch-panel); border: 1px solid var(--ch-line); display: flex; flex-direction: column; gap: 7px; }
 .h-progress > div { display: flex; align-items: baseline; gap: 8px; }
 .h-progress b { font-size: 24px; font-weight: 900; color: #fff; }
 .h-progress span { font-size: 13px; color: var(--ch-muted); }
 .h-progress > i { display: block; height: 5px; background: rgba(236,236,234,.12); }
 .h-progress > i > i { display: block; height: 100%; }
-.h-stamps { display: flex; align-items: center; gap: 9px; padding: 8px 12px; background: var(--ch-panel); border: 1px solid rgba(236,236,234,.16); color: var(--ch-ink); }
-.h-stamps svg { width: 18px; height: 22px; }
-.h-stamps b { font-size: 17px; font-weight: 900; }
+.h-stamps { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 14px; background: var(--ch-panel); border: 1px solid rgba(236,236,234,.16); color: var(--ch-ink); }
+.h-stamps .h-stamp-ico { width: 22px; height: 26px; flex: none; transform: rotate(-4deg); }
+.h-stamps b { font-size: 22px; font-weight: 900; color: #fff; }
 .h-stamps span { font-size: 13px; color: var(--ch-muted); }
 .h-stamps:hover { border-color: rgba(236,236,234,.4); }
 .h-demo { position: fixed; z-index: 4; right: 36px; top: 108px; margin: 0; font: italic 500 14px "Source Serif 4", serif; color: var(--ch-muted); }
