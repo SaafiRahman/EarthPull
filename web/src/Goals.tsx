@@ -73,6 +73,7 @@ export function Goals({ pool, state, daily, onClaim }: { pool: Pool; state: Game
               )
             })}
           </ul>
+          <p className="gl-bonus">{questsFor(today.day).every((q) => today.claimed.includes(q.id)) ? 'Cleared: your free Premium pack is in the shop' : 'Claim all three for a free Premium pack'}</p>
           {err ? <p className="gl-err" role="alert">{err}</p> : null}
         </section>
       ) : null}

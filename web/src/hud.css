@@ -340,3 +340,4 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-buy2-premium:hover:not(:disabled) { background: rgba(232,194,90,.26); }
 .ms-buy2-premium .ms-price2 { color: #f2d27a; border-left-color: rgba(242,210,122,.35); }
 @media (max-width: 899px) { .ms-premium { display: none; } }
+.gl-bonus { margin-top: 10px; padding: 7px 10px; font: 800 12.5px var(--ch-font); color: #f2d27a; background: rgba(232,194,90,.1); border-left: 3px solid #e8c25a; }
