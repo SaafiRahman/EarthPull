@@ -82,6 +82,9 @@ function thump(f0: number, f1: number, dur: number, vol: number, at = 0) {
 
 // Rising hum while the pack is being torn: two detuned saws through a low-pass filter that opens with progress
 let hum: { oscs: OscillatorNode[]; filter: BiquadFilterNode; gain: GainNode } | null = null
+// Safety net: the hum fades out on its own once nothing has updated it for a moment, so a missed humStop can't leave
+// it droning (2026-12-04)
+let humIdle = 0
 
 export const sfx = {
   /** Unlock audio on the first tap so later sounds play on time. */
@@ -106,9 +109,12 @@ export const sfx = {
     hum.oscs.forEach((o) => o.frequency.setTargetAtTime(70 + p * 150, t, 0.05))
     hum.filter.frequency.setTargetAtTime(300 + p * 2200, t, 0.05)
     hum.gain.gain.setTargetAtTime(0.025 + p * 0.06, t, 0.05)
+    clearTimeout(humIdle)
+    humIdle = window.setTimeout(() => sfx.humStop(), 700)
   },
   /** Fade the hum out (tear finished or let go). */
   humStop() {
+    clearTimeout(humIdle)
     if (!hum || !ctx) return
     const h = hum, t = ctx.currentTime
     hum = null

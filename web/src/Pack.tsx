@@ -216,14 +216,19 @@ export function Pack({ kind = 'normal', onTorn, hint = 'Common', fakeFrom = null
       .to(el, { scaleX: 1.07, scaleY: 1.05, duration: 0.08, ease: 'power2.out' })
       .to(el, { scaleX: 1, scaleY: 1, duration: 0.5, ease: 'elastic.out(1, 0.45)' })
   }
+  // One auto tear at a time. Two at once (a second tap, Enter with a click, or a held key repeating) let the second
+  // restart the hum after the first had stopped it, and nothing stopped it again: an endless drone (2026-12-04)
+  const autoTearing = useRef(false)
   const autoTear = () => {
-    if (locked.current) return
+    if (locked.current || autoTearing.current) return
+    autoTearing.current = true
     sfx.unlock()
     if (box.current) box.current.dataset.straining = '1'
     const start = performance.now()
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / 520)
       const eased = p * p // slow start, then faster: a build-up even for a tap
+      if (locked.current) return
       setProgress(eased)
       sfx.hum(eased)
       if (Math.random() < 0.4) sfx.crinkle()
@@ -260,7 +265,7 @@ export function Pack({ kind = 'normal', onTorn, hint = 'Common', fakeFrom = null
     if (!d.moved) return
     const prog = Math.max(0, Math.min(1, p.x))
     setProgress((cur) => Math.max(cur, prog))
-    sfx.hum(Math.max(progress, prog))
+    if (!locked.current) sfx.hum(Math.max(progress, prog))
     const now = performance.now()
     if (now - d.lastCrinkle > 45) { sfx.crinkle(); d.lastCrinkle = now }
     if (prog > 0.92) { drag.current = null; tear() }
@@ -284,7 +289,8 @@ export function Pack({ kind = 'normal', onTorn, hint = 'Common', fakeFrom = null
     delete el.dataset.tilt
   }
 
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') autoTear() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) })
+  useEffect(() => () => sfx.humStop(), []) // the pack going away mid-tear
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) autoTear() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) })
 
   const cut = (TEAR_Y / H) * 100
   return (
