@@ -107,14 +107,15 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const [openedAt, setOpenedAt] = useState(0)
   const [flipped, setFlipped] = useState<boolean[]>([])
   const [open, setOpen] = useState<Pulled | null>(null)
-  // Quick sell from the opening (developer, 2026-12-03): every card that isn't numbered or limited, in one go
+  // Quick sell from the opening (developer, 2026-12-03): every card that isn't a limited run, in one go
   const market = useMarket()
   const [sold, setSold] = useState<string[]>([])
   const [sellErr, setSellErr] = useState('')
   useEffect(() => { setSold([]); setSellErr('') }, [pulls])
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
-    return p.pullId && p.serial == null && price != null && !sold.includes(p.pullId) ? [{ pullId: p.pullId, price }] : []
+    // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not
+    return p.pullId && price != null && !sold.includes(p.pullId) ? [{ pullId: p.pullId, price }] : []
   })
   const [phase, setPhase] = useState<'pack' | 'opening' | 'cards'>('pack')
   const [fakeFrom, setFakeFrom] = useState<Tier | null>(null)
