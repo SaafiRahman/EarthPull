@@ -662,7 +662,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
 
           {/* The local pack, explained */}
           <div className={`ms-local ${localOk ? 'is-ready' : ''}`}>
-            <span ref={localIcon} className="h-topo" aria-hidden><TopoMap /></span>
+            <span ref={localIcon} className="ms-local-art" aria-hidden><PackFace kind="local" art={0} place={here?.label} /></span>
             <div className="ms-local-text">
               <h3>Local pack</h3>
               <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. One free a day.</p>
@@ -690,19 +690,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       {state.opened === 0 && state.hometown ? <p className="h-hint">Your first pack holds a place near {state.hometown.label}.</p> : null}
       {notice ? <p className="h-hint h-hint-error" role="alert">{notice}</p> : null}
     </>
-  )
-}
-
-/** The local pack's mark: a scrap of topographic map with your 50 km circle (mock "B2"). */
-function TopoMap() {
-  return (
-    <svg viewBox="0 0 88 88">
-      <rect width="88" height="88" fill="#9fb6c1" />
-      <path d="M0 0H88V34C78 38 70 50 58 48C48 46 44 58 34 62C24 66 16 60 0 66Z" fill="#d9cfb0" />
-      <path d="M30 0C34 10 30 20 38 26M60 0C58 12 66 18 64 30" fill="none" stroke="#b9a37a" />
-      <circle cx="44" cy="44" r="30" fill="rgba(208,87,78,.12)" stroke="#d0574e" strokeWidth="1.5" strokeDasharray="3 3" />
-      <path d="M38 49L44 38L50 49Z" fill="#1c1d20" /><circle cx="44" cy="46" r="1.6" fill="#eef1ea" />
-    </svg>
   )
 }
 

@@ -308,3 +308,4 @@ body:has(.atlas-root) { background: #1c1d20; }
   .ms-panel { padding: 14px; gap: 10px; }
   .vc { height: 46px; }
 }
+.ms-local-art { width: 76px; flex: none; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); transform: rotate(-4deg); }
