@@ -637,7 +637,27 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                   {busy === 'bought' ? 'Opening…' : <>Buy <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
                 </button>
               ) : <button disabled className="h-cta ms-go">No free packs</button>}
-              {state.packs && live ? <button className="ms-buy2 press" disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })}>Buy one <span className="ms-chip"><StampIcon />{PACK_PRICE}</span></button> : null}
+              {state.packs && live ? <button className="ms-buy2 press" disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })}>Buy one <span className="ms-price2"><StampIcon />{PACK_PRICE}</span></button> : null}
+            </div>
+          </div>
+
+          {/* The local pack, explained */}
+          <div className={`ms-local ${localOk ? 'is-ready' : ''}`}>
+            <span ref={localIcon} className="ms-local-art" aria-hidden><PackFace kind="local" art={0} place={here?.label} /></span>
+            <div className="ms-local-text">
+              <h3>Local pack</h3>
+              <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. One free a day.</p>
+              {live && live.location === 'denied' ? <p className="ms-warn">Turn on location for this site in your browser to use it.</p>
+                : localOk ? (
+                  <button onClick={() => (!here && !live ? onChangeHere() : void start('local'))} disabled={!!busy} className="h-local-go press">
+                    {busy === 'local' ? 'Finding places near you…' : !here && !live ? 'Pick where you are' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open free'}
+                  </button>
+                ) : (
+                  <>
+                    <span className="ms-local-wait tabular-nums">Next free one in {countdown(localLeft)}</span>
+                    {live ? <button className="ms-buy2 ms-buy2-local press" disabled={stamps < PRICES.local || !!busy} onClick={() => buyIt({ type: 'local' })}>Buy an extra <span className="ms-price2"><StampIcon />{PRICES.local}</span></button> : null}
+                  </>
+                )}
             </div>
           </div>
 
@@ -659,26 +679,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               </div>
             </div>
           ) : null}
-
-          {/* The local pack, explained */}
-          <div className={`ms-local ${localOk ? 'is-ready' : ''}`}>
-            <span ref={localIcon} className="ms-local-art" aria-hidden><PackFace kind="local" art={0} place={here?.label} /></span>
-            <div className="ms-local-text">
-              <h3>Local pack</h3>
-              <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. One free a day.</p>
-              {live && live.location === 'denied' ? <p className="ms-warn">Turn on location for this site in your browser to use it.</p>
-                : localOk ? (
-                  <button onClick={() => (!here && !live ? onChangeHere() : void start('local'))} disabled={!!busy} className="h-local-go press">
-                    {busy === 'local' ? 'Finding places near you…' : !here && !live ? 'Pick where you are' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open free'}
-                  </button>
-                ) : (
-                  <>
-                    <span className="ms-local-wait tabular-nums">Next free one in {countdown(localLeft)}</span>
-                    {live ? <button className="ms-buy2 ms-buy2-local press" disabled={stamps < PRICES.local || !!busy} onClick={() => buyIt({ type: 'local' })}>Buy an extra <span className="ms-chip"><StampIcon />{PRICES.local}</span></button> : null}
-                  </>
-                )}
-            </div>
-          </div>
 
           <p className="h-sub ms-tools">
             {!live ? <><button onClick={onAddPack}>demo: add one</button>{here ? <> · <button onClick={onChangeHere}>demo: I'm somewhere else</button></> : null}{here && !ready ? <> · <button onClick={onResetLocal}>demo: new local now</button></> : null}</>

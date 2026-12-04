@@ -309,13 +309,14 @@ body:has(.atlas-root) { background: #1c1d20; }
   .vc { height: 46px; }
 }
 .ms-local-art { width: 76px; flex: none; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); transform: rotate(-4deg); }
-/* Secondary buy buttons in the mini shop (were underlined links) */
-.ms-buy2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 7px 7px 14px; font: 800 14px var(--ch-font); color: #fff;
-  background: transparent; border: 1.5px solid rgba(236,236,234,.35); transition: border-color .15s, background .15s; }
-.ms-buy2:hover:not(:disabled) { border-color: var(--ch-act); background: rgba(255,122,61,.08); }
+/* Secondary buy buttons in the mini shop: filled, text centred, the price in colour (2026-12-03) */
+.ms-buy2 { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 9px 14px; font: 800 15px var(--ch-font); color: #fff;
+  background: rgba(236,236,234,.1); border: 0; transition: background .15s, transform .15s; }
+.ms-buy2:hover:not(:disabled) { background: rgba(236,236,234,.18); transform: translateY(-1px); }
 .ms-buy2:disabled { opacity: .45; cursor: not-allowed; }
-.ms-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: var(--ch-act); color: #1c1d20; font: 900 13px var(--ch-font); }
-.ms-chip .h-stamp-ico { width: 11px; height: 13px; }
-.ms-buy2-local { align-self: flex-start; border-color: rgba(208,87,78,.6); }
-.ms-buy2-local:hover:not(:disabled) { border-color: #d0574e; background: rgba(208,87,78,.12); }
-.ms-buy2-local .ms-chip { background: #d0574e; color: #fff; }
+.ms-price2 { display: inline-flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid rgba(236,236,234,.25); color: var(--ch-act); font-weight: 900; }
+.ms-price2 .h-stamp-ico { width: 12px; height: 14px; }
+.ms-buy2-local { align-self: flex-start; background: rgba(208,87,78,.22); }
+.ms-buy2-local:hover:not(:disabled) { background: rgba(208,87,78,.34); }
+.ms-buy2-local .ms-price2 { color: #ffb3a8; border-left-color: rgba(255,179,168,.35); }
+@media (min-width: 900px) { .h-packs.ms { max-height: calc(100dvh - 56px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(236,236,234,.25) transparent; } }
