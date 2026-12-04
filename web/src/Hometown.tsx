@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { sfx } from './sfx'
 import { regionName, type Pool } from './data'
 import type { Hometown } from './game'
 
@@ -59,7 +60,7 @@ export function HometownLocate({ onLocate, onSkip }: { onLocate: () => Promise<s
   const [found, setFound] = useState('')
   const go = () => {
     setBusy(true); setError('')
-    onLocate().then(setFound, (e: unknown) => setError(e instanceof Error ? e.message : 'Could not find your town. Try again.')).finally(() => setBusy(false))
+    onLocate().then((t) => { sfx.success(); setFound(t) }, (e: unknown) => { sfx.error(); setError(e instanceof Error ? e.message : 'Could not find your town. Try again.') }).finally(() => setBusy(false))
   }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ground/85 p-4 backdrop-blur-sm">

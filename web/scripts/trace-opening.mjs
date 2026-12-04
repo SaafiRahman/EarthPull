@@ -3,7 +3,7 @@
 // Full (the default: the globe tour behind the cards). Rigs a pack of Commons and Rares (no walkouts), tears it, flips
 // each card, then waits through the grow back to the big row. Reports frame times per step and, from a Chrome trace,
 // what each step spent its time on, on every thread.
-//   node scripts/trace-opening.mjs [label] [port]          NOTRACE=1 for frame times only
+//   node scripts/trace-opening.mjs [label] [port]          NOTRACE=1 for frame times only, MUTE=1 with sound off
 import puppeteer from 'puppeteer-core'
 const LABEL = process.argv[2] || 'opening'
 const PORT = process.argv[3] || '5173'
@@ -18,12 +18,13 @@ try {
   const p = await b.newPage()
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' })
-  await p.evaluate(async () => {
+  await p.evaluate(async (mute) => {
     const g = await import('/src/game.ts')
     const home = { id: 'h', label: 'Denver', lat: 39.74, lon: -104.99 }
     localStorage.setItem('ptp-demo-v1', JSON.stringify({ ...g.newState(), opened: 1, hometown: home, here: home }))
     localStorage.setItem('ptp-effects', 'full')
-  })
+    localStorage.setItem('ptp-muted', mute ? '1' : '0')
+  }, !!process.env.MUTE)
   await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForSelector('.h-cta'); await sleep(6000)
   if (process.env.CSS) await p.addStyleTag({ content: process.env.CSS }) // experiments: CSS='...'
   // Warm-up: a first pack builds the GPU shaders and loads the globe's tiles, as a returning player's browser has

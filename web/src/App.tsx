@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview, seedVariants } from './CardPreview'
+import { SoundBoard } from './SoundBoard'
 import { Album } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
@@ -20,6 +21,7 @@ import './expedition.css'
 import { PackScreen, type Kind } from './PackScreen'
 import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
+import { installTaps, sfx } from './sfx'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
 import type { PackSpec } from './shop'
@@ -45,7 +47,7 @@ export default function App() {
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook } | null>(null)
   const buy = useCallback((spec: PackSpec) => {
-    buySpec.current = spec; setSection('map')
+    buySpec.current = spec; setSection('map'); sfx.buy()
     setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1, look: spec.type === 'premium' ? 'premium' : spec.type === 'local' ? 'local' : 'normal' }))
   }, [])
   // A free pack opened from the Packs page: back to the map, where it opens
@@ -55,6 +57,7 @@ export default function App() {
     ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market } : null,
   [remote.user, remote.stamps, remote.opened, remote.market])
 
+  useEffect(() => installTaps(), []) // a soft click for every button (sfx.ts)
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
   useEffect(() => { if (!LIVE) saveState(demo) }, [demo])
   // Phones: tilt the big cards with the motion sensor, started on the first tap (iPhones ask for permission then)
@@ -90,6 +93,7 @@ export default function App() {
   if (error) return <p className="p-8 text-center text-muted">{error}</p>
   if (!pool) return <p className="p-8 text-center text-muted">Loading 86,000 places…</p>
   if (location.hash === '#cards') return <CardPreview pool={pool} />
+  if (location.hash === '#sounds') return <SoundBoard />
   if (import.meta.env.DEV && location.hash === '#variants') { seedVariants(pool); return null }
   // Dev only: the pack shop with a pretend balance, to look at without signing in (2026-12-03)
   // and #market the Market page with made-up listings
@@ -143,7 +147,7 @@ export default function App() {
       <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
+          <SideRail active={section} go={(s) => { if (s !== section) sfx.page(); setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} /> : null} />
           {section === 'map' ? <div className="h-top">
             <Progress found={total} counts={counts} />

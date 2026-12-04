@@ -2,6 +2,7 @@
 // unique. The server (functions/src/users.ts) has the final say on whether a name is taken; the same length and
 // character rules run here first so the player sees them while typing.
 import { useState } from 'react'
+import { sfx } from './sfx'
 import './pages.css'
 
 const MIN = 3, MAX = 20
@@ -20,7 +21,7 @@ export function UsernamePicker({ onSave, current, onCancel }: { onSave: (name: s
     if (bad || busy) return
     if (n === current) return onCancel?.()
     setBusy(true); setError('')
-    try { await onSave(n); onCancel?.() } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+    try { await onSave(n); sfx.success(); onCancel?.() } catch (err) { sfx.error(); setError((err as Error).message) } finally { setBusy(false) }
   }
   return (
     <div className="un-scrim">

@@ -2,6 +2,7 @@
 // happened while you were away. The first kind is "your listing sold"; trading will add its own. The server writes them
 // (functions/src/notify.ts); the player can only read theirs and mark them read (firestore.rules).
 import { useEffect, useRef, useState } from 'react'
+import { sfx } from './sfx'
 import { collection, doc, getFirestore, limit, onSnapshot, orderBy, query, updateDoc, where, type Timestamp } from 'firebase/firestore'
 import { VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
 import { StampIcon } from './Hud'
@@ -48,6 +49,13 @@ export function Bell({ uid, pool }: { uid: string; pool: Pool }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const unread = rows?.filter((n) => !n.read) ?? []
+  // A sale arriving while you play: a chime. Not for the ones already there when the page loads.
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!rows) return
+    if (seen.current && rows.some((n) => !n.read && !seen.current!.has(n.id))) sfx.notify()
+    seen.current = new Set(rows.map((n) => n.id))
+  }, [rows])
   // Opening the list marks everything in it read
   useEffect(() => {
     if (!open || !unread.length) return
@@ -63,7 +71,7 @@ export function Bell({ uid, pool }: { uid: string; pool: Pool }) {
   }, [open])
   return (
     <div className="nt" ref={box}>
-      <button className={`h-rail-item nt-bell ${open ? 'is-on' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}
+      <button className={`h-rail-item nt-bell ${open ? 'is-on' : ''}`} data-sfx="own" onClick={() => { sfx.menu(!open); setOpen(!open) }} aria-expanded={open}
         aria-label={unread.length ? `Notifications, ${unread.length} new` : 'Notifications'}>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z" strokeLinejoin="miter" /><path d="M10 21h4" />
