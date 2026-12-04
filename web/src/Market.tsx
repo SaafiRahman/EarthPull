@@ -267,7 +267,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
               <h3>{f.name}</h3>
               <p>{f.blurb.replace(/\.$/, '')}</p>
               <small className={i === 0 ? 'pk-leaving' : ''}>{stay[i]}</small>
-              {buy(r, PRICES[r.type], <>Buy for <Cost n={PRICES[r.type]} /></>)}
+              {buy(r, PRICES[r.type], <Cost n={PRICES[r.type]} />)}
             </div>
           )
         })}
