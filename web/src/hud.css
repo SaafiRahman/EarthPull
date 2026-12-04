@@ -320,3 +320,9 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-buy2-local:hover:not(:disabled) { background: rgba(208,87,78,.34); }
 .ms-buy2-local .ms-price2 { color: #ffb3a8; border-left-color: rgba(255,179,168,.35); }
 @media (min-width: 900px) { .h-packs.ms { max-height: calc(100dvh - 56px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(236,236,234,.25) transparent; } }
+/* The Pack and the local pack line up: same picture column, same padding, full-width buttons (2026-12-03) */
+.ms-main, .ms-local { padding: 14px; gap: 16px; }
+.ms-main-art, .ms-local-art { width: 92px; }
+.ms-local-text .h-local-go, .ms-buy2-local { align-self: stretch; text-align: center; }
+.ms-local-text .h-local-go { padding: 10px 14px; }
+@media (max-width: 1280px) { .ms-main-art, .ms-local-art { width: 80px; } }
