@@ -175,7 +175,7 @@ function Cost({ n }: { n: number }) {
 
 /** A listing's price, big, with its button beside it. */
 function Price({ l, children }: { l: Listing; children: ReactNode }) {
-  return <div className="mk-price"><span><b>{l.price.toLocaleString('en-US')}</b> Stamps</span>{children}</div>
+  return <div className="mk-price"><span className="mk-cost" aria-label={`${l.price} Stamps`}><StampIcon /><b>{l.price.toLocaleString('en-US')}</b></span>{children}</div>
 }
 
 function Mine({ pool, m, onNotice }: { pool: Pool; m: MarketCtx; onNotice: (s: string) => void }) {

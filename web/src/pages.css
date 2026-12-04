@@ -245,3 +245,5 @@
 .mk-cost { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 .mk-cost .h-stamp-ico { width: 16px; height: 19px; transform: rotate(-4deg); }
 .mk-cta { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.mk-price .mk-cost { gap: 7px; }
+.mk-price .mk-cost .h-stamp-ico { width: 18px; height: 21px; }
