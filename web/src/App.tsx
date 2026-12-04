@@ -116,6 +116,13 @@ export default function App() {
       </MarketContext.Provider>
     )
   }
+  // Dev preview of the Atlas as the signed-in game shows it (Select, quick sell); selling here does nothing
+  if (import.meta.env.DEV && location.hash === '#atlas') return (
+    <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: { ...remote.market, quickSell: async (ids) => ids.length * 4 } }}>
+      <div className="dir-a atlas-root"><SideRail active="atlas" go={() => {}} hide={[]} />
+        <Album pool={pool} state={{ ...demo, owned: demo.owned.map((o, i) => ({ ...o, pullId: o.pullId ?? `p${i}` })) }} onClose={() => {}} stamps={<span />} /></div>
+    </MarketContext.Provider>
+  )
   if (LIVE && remote.user === undefined) return <p className="p-8 text-center text-muted">Checking sign-in…</p>
   if (LIVE && !remote.user) return <SignIn onSignIn={remote.signIn} />
   const state = LIVE ? remote.state : demo

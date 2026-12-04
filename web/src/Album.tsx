@@ -86,6 +86,18 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const [size, setSize] = useState<'S' | 'M' | 'L'>(() => (localStorage.getItem('ptp-album-size') as 'S' | 'M' | 'L') || 'M')
   const [page, setPage] = useState(0)
   const [open, setOpen] = useState<OwnedCard | null>(null)
+  // Owned only: hide places you sold (developer, 2026-12-03)
+  const [ownedOnly, setOwnedOnly] = useState(false)
+  // Select cards to quick sell in one go (developer, 2026-12-03). Picking an entry sells its copies that can go: not
+  // starred, not listed, not a limited run.
+  const market = useMarket()
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(() => new Set())
+  const [sellMsg, setSellMsg] = useState('')
+  const sellOf = useCallback((o: OwnedCard) => {
+    const price = quickPrice(o.card.tier, o.foil, o.variant)
+    return price == null || o.gone ? [] : o.each.filter((c) => !c.listing && !c.fav).map((c) => ({ pullId: c.pullId, price }))
+  }, [])
   // Phones (phone pass, 2026-11-29): the contents list folds away behind a Places button, and Pages shows one page of 6
   const [phone, setPhone] = useState(() => matchMedia('(max-width: 900px)').matches)
   useEffect(() => { const m = matchMedia('(max-width: 900px)'), f = () => setPhone(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
@@ -103,11 +115,11 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const needle = find.trim().toLowerCase()
   const shown = useMemo(() => owned
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : version === 'starred' ? o.each.some((c) => c.fav) : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
+      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : version === 'starred' ? o.each.some((c) => c.fav) : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (!ownedOnly || !o.gone))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
         : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at),
-  [owned, pool, country, region, tier, version, needle, sort])
+  [owned, pool, country, region, tier, version, needle, sort, ownedOnly])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
     const by = new Map<string, OwnedCard[]>()
@@ -193,7 +205,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     scroller.current?.scrollTo({ top: 0 })
     stopMotion(box.current!) // the exit's hidden end state, on every card React kept (dealt again or not)
     deal(box.current!.querySelectorAll('.deal'), 0)
-  }, { scope: box, dependencies: [country, region, tier, version, sort, page, view, size] })
+  }, { scope: box, dependencies: [country, region, tier, version, sort, page, view, size, ownedOnly] })
   // A country opening: its regions unroll and run down one by one
   useGSAP(() => {
     if (!expanded || REDUCE) return
@@ -227,8 +239,27 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const scope = region ? pool.regions[region]?.name ?? region : cur?.name ?? 'all places'
 
   let dealt = 0
+  const togglePick = useCallback((o: OwnedCard) => {
+    if (!sellOf(o).length) return
+    setPicked((s) => { const n = new Set(s); if (n.has(o.key)) n.delete(o.key); else n.add(o.key); return n })
+  }, [sellOf])
+  const selling = shown.filter((o) => picked.has(o.key)).flatMap(sellOf)
+  const pickable = shown.filter((o) => sellOf(o).length)
+  const allPicked = pickable.length > 0 && pickable.every((o) => picked.has(o.key))
+  const stopPicking = () => { setPicking(false); setPicked(new Set()) }
+  const sellPicked = async () => {
+    if (!market || !selling.length) return
+    try {
+      let got = 0
+      for (let i = 0; i < selling.length; i += 100) got += await market.calls.quickSell(selling.slice(i, i + 100).map((x) => x.pullId))
+      setSellMsg(`Sold ${selling.length} card${selling.length === 1 ? '' : 's'} for ${got.toLocaleString('en-US')} Stamps.`)
+      setPicked(new Set())
+    } catch (e) { setSellMsg((e as Error).message) }
+  }
+  useEffect(() => { if (!sellMsg) return; const t = setTimeout(() => setSellMsg(''), 5000); return () => clearTimeout(t) }, [sellMsg])
   const card = (o: OwnedCard, cls: string, lazy: boolean) => (
-    <Cell key={o.key} pool={pool} o={o} cls={cls} lazy={lazy} drawn={seen.has(o.key)} deal={dealt++ < DEAL_MAX} stamp={stampOf(o, state)} onOpen={setOpen} />
+    <Cell key={o.key} pool={pool} o={o} cls={cls} lazy={lazy} drawn={seen.has(o.key)} deal={dealt++ < DEAL_MAX} stamp={stampOf(o, state)} onOpen={picking ? togglePick : setOpen}
+      pick={picking ? (!sellOf(o).length ? 'no' : picked.has(o.key) ? 'on' : 'off') : undefined} />
   )
 
   const bar = (found: number, total: number) => <i className="at-bar" style={{ '--f': `${Math.max(1.5, (found / Math.max(1, total)) * 100)}%` } as CSSProperties} />
@@ -281,6 +312,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
             ))}
           </div>
           {stamps ? <SellDupes pool={pool} state={state} /> : null}
+          {market ? <button className={`at-btn at-select press ${picking ? 'on' : ''}`} aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? 'Done' : 'Select'}</button> : null}
           {stamps}
         </header>
         <div className="at-tools">
@@ -296,6 +328,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
             {(['foil', 'special', 'local', 'starred'] as const).map((v) => (
               <button key={v} aria-pressed={version === v} className={`press ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'starred' ? <i className="at-dot-star"><StarIcon on /></i> : <i className={`at-dot at-dot-${v}`} />}{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : v === 'local' ? 'Local' : 'Starred'}</button>
             ))}
+            <button aria-pressed={ownedOnly} className={`press ${ownedOnly ? 'on' : ''}`} onClick={() => change(() => { setOwnedOnly(!ownedOnly); setPage(0) })}><i className="at-dot at-dot-owned" />Owned only</button>
           </div>
           <div className="at-right">
           <select className="at-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
@@ -342,6 +375,19 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
             </footer>
           </>
         )}
+        {picking || sellMsg ? (
+          <div className="at-sel rise" role="region" aria-label="Quick sell selected cards">
+            {sellMsg ? <span className="at-sel-msg" role="status">{sellMsg}</span> : (
+              <>
+                <span className="at-sel-n"><b>{picked.size}</b> selected{selling.length !== picked.size ? ` · ${selling.length} cards` : ''}</span>
+                <button className="at-btn press" disabled={!pickable.length} onClick={() => setPicked(allPicked ? new Set() : new Set(pickable.map((o) => o.key)))}>{allPicked ? 'Clear' : `Select all ${fmt(pickable.length)}`}</button>
+                <span className="at-sel-note">Starred, listed and limited cards are skipped.</span>
+                <TwoStep className="at-sel-go press" disabled={!selling.length} confirm={`Tap again to sell ${selling.length}`}
+                  label={<>Quick sell · <Cost n={selling.reduce((t, x) => t + x.price, 0)} /></>} onGo={sellPicked} />
+              </>
+            )}
+          </div>
+        ) : null}
       </div>
       {open ? (
         <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)}
@@ -353,19 +399,22 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
 
 /** One card in the album. Memoised (2026-12-02, the Atlas lagged): a cell re-renders only when its own card changes,
  *  not every time more cards scroll into view or a filter elsewhere changes. */
-const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen }: {
+const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen, pick }: {
   pool: Pool; o: OwnedCard; cls: string; lazy: boolean; drawn: boolean; deal: boolean; stamp: Stamp | undefined; onOpen: (o: OwnedCard) => void
+  /** Selecting to quick sell: on, off, or no (can't be quick sold); undefined when not selecting */ pick?: 'on' | 'off' | 'no'
 }) {
   return (
-    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''} ${o.gone ? 'is-gone' : ''}`} onClick={() => onOpen(o)}
+    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''} ${o.gone ? 'is-gone' : ''} ${pick ? `pk-${pick}` : ''}`} onClick={() => onOpen(o)}
+      aria-pressed={pick ? pick === 'on' : undefined}
       aria-label={`${o.card.label}, ${o.card.tier}${o.gone ? ', sold' : ''}${o.each.some((c) => c.fav) ? ', starred' : ''}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
       {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="at-ph" />}
       {o.copies > 1 ? <span className="at-copies">×{o.copies}</span> : null}
       {o.gone ? <span className="at-gone">Sold</span> : null}
       {o.each.some((c) => c.fav) ? <span className="at-star" aria-label="Starred"><StarIcon on /></span> : null}
+      {pick && pick !== 'no' ? <span className="at-check" aria-hidden>{pick === 'on' ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="square"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}</span> : null}
     </button>
   )
-}, (a, b) => a.o === b.o && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool
+}, (a, b) => a.o === b.o && a.pick === b.pick && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool
   && a.stamp?.kind === b.stamp?.kind && a.stamp?.place === b.stamp?.place && a.stamp?.date === b.stamp?.date)
 
 // Card and row motion uses the browser's Web Animations API, not GSAP (2026-12-02, the Atlas lagged): GSAP reads each
