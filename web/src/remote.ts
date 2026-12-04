@@ -109,6 +109,7 @@ export interface MarketCalls {
   cancel: (listingId: string) => Promise<void>
   buy: (listingId: string) => Promise<void>
   report: (listingId: string, reason: 'price' | 'other') => Promise<void>
+  quickSell: (pullIds: string[]) => Promise<number> // resolves with the Stamps earned
 }
 
 async function call<T = unknown>(name: string, data: object): Promise<T> {
@@ -127,6 +128,7 @@ const MARKET: MarketCalls = {
   cancel: async (listingId) => { await call('cancelListing', { listingId }) },
   buy: async (listingId) => { await call('buyListing', { listingId }) },
   report: async (listingId, reason) => { await call('reportListing', { listingId, reason }) },
+  quickSell: async (pullIds) => (await call<{ stamps: number }>('quickSell', { pullIds })).stamps,
 }
 
 export function useRemote(pool: Pool | null): Remote {

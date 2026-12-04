@@ -13,6 +13,7 @@
 // owner, the listing closes), so a listing can sell only once and nobody pays for a card they don't get.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { emptyState, stampsOf, type PackState } from './packs.js'
+import { LIMITED, quickPrice, type Tier, type Variant } from './pool.js'
 
 export const FEE_RATE = 0.05 // taken from the seller, out of the game (a Stamps sink)
 export const MIN_PACKS_TO_SELL = 10 // stops fresh throwaway accounts feeding a main account
@@ -94,7 +95,8 @@ export async function buyListing(db: Firestore, uid: string, listingId: string):
     }, { merge: true })
     tx.update(pull.ref, { uid, listing: FieldValue.delete(), prevOwners: FieldValue.increment(1), boughtAt: FieldValue.serverTimestamp(), boughtFor: price })
     // The serial's owner moves too (serials/{key}_{n} is the source of truth for who owns which copy)
-    if (p.serial != null) tx.set(db.doc(`serials/${p.foil ? `${p.cardId}~foil` : p.cardId}_${p.serial}`), { uid }, { merge: true })
+    // (limited runs number their own copies, outside serials/)
+    if (p.serial != null && !(p.variant && LIMITED[p.variant as Variant])) tx.set(db.doc(`serials/${p.foil ? `${p.cardId}~foil` : p.cardId}_${p.serial}`), { uid }, { merge: true })
     tx.update(l.ref, { status: 'sold', buyerUid: uid, fee: cut, endedAt: FieldValue.serverTimestamp() })
     return { price, pullId: d.pullId as string, cardId: d.cardId as string }
   })
@@ -114,4 +116,36 @@ export async function reportListing(db: Firestore, uid: string, listingId: strin
   } catch (e) {
     if ((e as { code?: number }).code !== 6) throw e // already reported by this player: fine
   }
+}
+
+// ---- Quick sell (developer, 2026-12-03) ----
+
+export const MAX_QUICK_SELL = 100 // copies per call
+
+/** Sell copies straight back to the game for their fixed quick price (pool.ts quickPrice). The copies are gone for good;
+ *  limited runs and listed cards can't be quick sold. All or nothing. Returns the Stamps earned. */
+export async function quickSell(db: Firestore, uid: string, pullIds: unknown): Promise<{ stamps: number; sold: number }> {
+  if (!Array.isArray(pullIds) || !pullIds.length || pullIds.some((x) => typeof x !== 'string' || !x)) throw new MarketError('invalid-argument', 'Pick a card to sell.')
+  const ids = [...new Set(pullIds as string[])]
+  if (ids.length > MAX_QUICK_SELL) throw new MarketError('invalid-argument', `At most ${MAX_QUICK_SELL} cards at once.`)
+  return db.runTransaction(async (tx) => {
+    const [state, ...pulls] = await Promise.all([tx.get(stateRef(db, uid)), ...ids.map((id) => tx.get(pullRef(db, id)))])
+    let total = 0
+    for (const pull of pulls) {
+      const p = pull.data()
+      if (!p || p.uid !== uid) throw new MarketError('not-found', "That card isn't in your collection.")
+      if (p.listing) throw new MarketError('failed-precondition', 'Take that card off the market first.')
+      const price = quickPrice(p.tier as Tier, !!p.foil, (p.variant as Variant | undefined) ?? null)
+      if (price == null) throw new MarketError('failed-precondition', "Limited cards can't be quick sold.")
+      total += price
+    }
+    tx.set(state.ref, { ...(state.exists ? {} : emptyState()), stamps: stampsOf(state.data() as PackState | undefined) + total }, { merge: true })
+    for (const pull of pulls) {
+      const p = pull.data()!
+      tx.delete(pull.ref)
+      // The numbered copy no longer belongs to anyone (its number is never reused)
+      if (p.serial != null) tx.set(db.doc(`serials/${p.foil ? `${p.cardId}~foil` : p.cardId}_${p.serial}`), { uid: '', quickSold: true }, { merge: true })
+    }
+    return { stamps: total, sold: pulls.length }
+  })
 }

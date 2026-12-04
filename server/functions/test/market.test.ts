@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { MIN_PACKS_TO_SELL, MarketError, buyListing, cancelListing, fee, listCard, reportListing } from '../src/market.js'
-import { AREAS, BadPack, ROTATION, rotation, NotEnoughStamps, PACK_PRICE, PRICES, STAMPS_PER_PACK, STARTING_STAMPS, openLocalPack, openPack } from '../src/packs.js'
-import { loadPool } from '../src/pool.js'
+import { MIN_PACKS_TO_SELL, MarketError, buyListing, cancelListing, fee, listCard, quickSell, reportListing } from '../src/market.js'
+import { AREAS, BadPack, claimLimited, ROTATION, rotation, NotEnoughStamps, PACK_PRICE, PRICES, STAMPS_PER_PACK, STARTING_STAMPS, openLocalPack, openPack } from '../src/packs.js'
+import { LIMITED, VARIANTS, loadPool, quickPrice } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
 if (!getApps().length) initializeApp({ projectId: PROJECT })
@@ -203,5 +203,62 @@ describe('buying', () => {
     const r = await db.collection('reports').get()
     assert.equal(r.size, 1)
     assert.equal(r.docs[0].data().sellerUid, 'sam')
+  })
+})
+
+// Quick sell and limited runs (developer, 2026-12-03)
+describe('Quick sell', () => {
+  beforeEach(clearDb)
+  const pullOf = async (uid: string, data: Record<string, unknown>) => {
+    const ref = db.collection('pulls').doc()
+    await ref.set({ uid, cardId: 'x', tier: 'Common', serial: null, foil: false, ...data })
+    return ref.id
+  }
+
+  it('prices: by rarity, x1.5 foil or reverse, x2 other variants, none for limited runs', () => {
+    assert.equal(quickPrice('Common'), 4)
+    assert.equal(quickPrice('Mythic'), 200)
+    assert.equal(quickPrice('Rare', true), 15)
+    assert.equal(quickPrice('Epic', false, 'reverse'), 45)
+    assert.equal(quickPrice('Legendary', false, 'etched'), 160)
+    for (const v of ['obsidian', 'gold', 'glitch', 'starlight'] as const) assert.equal(quickPrice('Common', false, v), null)
+  })
+
+  it('pays the quick price and the copies are gone', async () => {
+    const a = await pullOf('ann', { tier: 'Common' }), b = await pullOf('ann', { tier: 'Rare', serial: 3, foil: true })
+    const r = await quickSell(db, 'ann', [a, b])
+    assert.deepEqual(r, { stamps: 4 + 15, sold: 2 })
+    assert.equal(await stamps('ann'), STARTING_STAMPS + 19)
+    assert.equal((await db.doc(`pulls/${a}`).get()).exists, false)
+    assert.equal((await db.doc('serials/x~foil_3').get()).data()?.quickSold, true)
+  })
+
+  it("won't sell limited cards, listed cards or someone else's, and sells nothing if one is refused", async () => {
+    const ok = await pullOf('ann', {}), gold = await pullOf('ann', { variant: 'gold', serial: 1 })
+    const listed = await pullOf('ann', { listing: 'L1' }), bobs = await pullOf('bob', {})
+    await assert.rejects(quickSell(db, 'ann', [ok, gold]), refused('failed-precondition'))
+    await assert.rejects(quickSell(db, 'ann', [listed]), refused('failed-precondition'))
+    await assert.rejects(quickSell(db, 'ann', [bobs]), refused('not-found'))
+    await assert.rejects(quickSell(db, 'ann', []), refused('invalid-argument'))
+    assert.equal((await db.doc(`pulls/${ok}`).get()).exists, true)
+    assert.equal(await stamps('ann'), undefined)
+  })
+})
+
+describe('Limited runs', () => {
+  beforeEach(clearDb)
+  it('every variant can land on every rarity', () => {
+    for (const { tiers } of VARIANTS) assert.equal(tiers.length, 5)
+  })
+  it('a run numbers its copies and stops at its cap', async () => {
+    await db.doc('limited/c1~gold').set({ minted: LIMITED.gold! - 1, cap: LIMITED.gold })
+    assert.equal(await claimLimited(db, 'c1', 'gold'), 50)
+    assert.equal(await claimLimited(db, 'c1', 'gold'), null)
+    assert.equal(await claimLimited(db, 'c1', 'starlight'), 1)
+  })
+  it('two players racing for the last copy: one gets it', async () => {
+    await db.doc('limited/c2~glitch').set({ minted: 99, cap: 100 })
+    const r = await Promise.all(['a', 'b', 'c', 'd'].map(() => claimLimited(db, 'c2', 'glitch')))
+    assert.deepEqual(r.filter((x) => x != null), [100])
   })
 })

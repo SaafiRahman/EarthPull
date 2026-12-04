@@ -17,7 +17,7 @@ const serialText = (l: { serial: number | null; foil: boolean; variant?: Variant
   [l.serial != null ? `#${l.serial.toLocaleString('en-US')}` : null, l.foil ? 'Foil' : null, l.variant ? VARIANT_LABEL[l.variant] : null].filter(Boolean).join(' · ')
 
 /** A button that needs a second tap within a few seconds (the page builds its own confirmation). */
-function TwoStep({ label, confirm, onGo, disabled, className }: { label: ReactNode; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string }) {
+export function TwoStep({ label, confirm, onGo, disabled, className }: { label: ReactNode; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t) }, [sure])
@@ -30,7 +30,7 @@ function TwoStep({ label, confirm, onGo, disabled, className }: { label: ReactNo
 }
 
 /** The card view's selling section: list one of your copies, see what the card sells for, cancel a listing. */
-export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) {
+export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Copy[]; /** quick sell price per copy, null for limited runs */ quick: number | null }) {
   const m = useMarket()
   const prices = useCardPrices(cardId)
   const free = copies.filter((c) => !c.listing)
@@ -87,6 +87,19 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
               <p className="text-xs text-muted">{ok ? <>You get <Cost n={n - fee(n)} /> when it sells (5% fee).</> : <>From <Cost n={MIN_PRICE} />.</>}</p>
             </form>
           ) : null}
+      {quick != null && free.length ? (
+        <div className="sell-quick">
+          <p className="text-sm text-muted">Quick sell: the game buys {free.length > 1 ? 'a copy' : 'it'} straight away for <Cost n={quick} />. The card is gone for good.</p>
+          <div className="sell-quick-row">
+            <TwoStep label={<>Quick sell for <Cost n={quick} /></>} confirm="Tap again to sell" className="at-btn press"
+              onGo={async () => { try { await m.calls.quickSell([pick]); setMsg('Sold.') } catch (e) { setMsg((e as Error).message) } }} />
+            {free.length > 1 ? (
+              <TwoStep label={<>Sell all but one, <Cost n={quick * (free.length - 1)} /></>} confirm={`Tap again to sell ${free.length - 1}`} className="at-btn press"
+                onGo={async () => { try { await m.calls.quickSell(free.slice(1).map((c) => c.pullId)); setMsg(`Sold ${free.length - 1}.`) } catch (e) { setMsg((e as Error).message) } }} />
+            ) : null}
+          </div>
+        </div>
+      ) : quick == null ? <p className="text-xs text-muted">Limited cards can't be quick sold. Sell them on the market.</p> : null}
       {msg ? <p className="text-sm" role="status">{msg}</p> : null}
     </section>
   )
@@ -169,7 +182,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
 }
 
 /** A price in Stamps: the stamp icon and the number (developer, 2026-12-03: the icon, not the word). */
-function Cost({ n }: { n: number }) {
+export function Cost({ n }: { n: number }) {
   return <span className="mk-cost" aria-label={`${n} Stamps`}><StampIcon />{n.toLocaleString('en-US')}</span>
 }
 

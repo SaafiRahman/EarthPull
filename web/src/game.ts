@@ -2,7 +2,7 @@
 // (Roadmap Phase 2). Serial numbers are simulated: each numbered card starts with a made-up count of copies already
 // claimed by "other players", so pulls feel like they land in a shared world.
 import type { Stamp } from './Card'
-import { CAPS, FOIL_CAPS, NUMBERED, ODDS, TIERS, distanceKm, rollVariant, variantRank, type IndexCard, type Pool, type Tier, type Variant } from './data'
+import { CAPS, FOIL_CAPS, LIMITED, NUMBERED, ODDS, TIERS, distanceKm, rollVariant, variantRank, type IndexCard, type Pool, type Tier, type Variant } from './data'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -152,6 +152,18 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
     const variant = v && v !== 'foil' ? v : undefined
     let serial: number | null = null
     let cap: number | null = null
+    // Limited runs (Gold 50, Glitched and Starlight 100 per place): their own numbers; a full run leaves the card plain
+    const lim = variant && variant !== 'obsidian' ? LIMITED[variant] : undefined
+    const limKey = `${card.id}~${variant}`
+    if (lim && (mints[limKey] ?? 0) < lim) {
+      serial = (mints[limKey] ?? 0) + 1
+      mints[limKey] = serial
+      cap = lim
+      taken.add(card.id)
+      pulls.push({ card, serial, cap, hometown, foil, variant, local: local?.label })
+      return true
+    }
+    const plainVariant = lim ? undefined : variant
     if (CAPS[card.tier] != null) {
       // Capped card (none since 2026-12-02): if the rolled run is all claimed, try the other.
       const left = (f: boolean) => (mints[f ? `${card.id}~foil` : card.id] ?? alreadyClaimed(card, f)) < ((f ? FOIL_CAPS : CAPS)[card.tier] ?? 0)
@@ -163,14 +175,14 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
       serial = (mints[key] ?? alreadyClaimed(card, foil)) + 1
       mints[key] = serial
       cap = (foil ? FOIL_CAPS : CAPS)[card.tier]
-    } else if (NUMBERED[card.tier] && variant !== 'obsidian') {
+    } else if (NUMBERED[card.tier] && plainVariant !== 'obsidian') {
       // Uncapped but numbered: the next number in pull order, plain and foil counted separately
       const key = foil ? `${card.id}~foil` : card.id
       serial = (mints[key] ?? alreadyClaimed(card, foil)) + 1
       mints[key] = serial
     }
     taken.add(card.id)
-    pulls.push({ card, serial, cap, hometown, foil, variant, local: local?.label })
+    pulls.push({ card, serial, cap, hometown, foil, variant: plainVariant, local: local?.label })
     return true
   }
 

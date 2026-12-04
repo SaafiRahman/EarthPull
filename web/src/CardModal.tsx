@@ -3,7 +3,7 @@
 // Market box (prices and selling). Phones: one column, the card first. Esc or the close button goes back.
 import { useEffect, useState } from 'react'
 import { CardFace, kindLabel, type Stamp } from './Card'
-import { VARIANT_LABEL, countryName, loadDetail, regionName, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
+import { VARIANT_LABEL, countryName, quickPrice, loadDetail, regionName, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
 import type { Copy } from './Collection'
 import { SellBox } from './Market'
 import { TIER_HEX } from './Survey'
@@ -83,7 +83,7 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
           ) : null}
         </div>
 
-        {each?.length ? <div className="cv-side rise"><SellBox cardId={card.id} copies={each} /></div> : null}
+        {each?.length ? <div className="cv-side rise"><SellBox cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} /></div> : null}
       </div>
       <button className="cv-close press" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" aria-hidden><path d="m6 6 12 12M18 6 6 18" /></svg>

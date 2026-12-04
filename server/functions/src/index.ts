@@ -3,7 +3,7 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, reportListing as report } from './market.js'
+import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, quickSell as qsell, reportListing as report } from './market.js'
 import { BadPack, LocalUsed, NoPacks, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
 import { NameError, setUsername as claimName } from './users.js'
@@ -152,4 +152,11 @@ export const reportListing = onCall(OPTS, async (req) => {
   const uid = signedIn(req.auth?.uid)
   await market(() => report(db, uid, String(req.data?.listingId ?? ''), String(req.data?.reason ?? '')))
   return { ok: true }
+})
+
+/** Quick sell copies back to the game for a small fixed price (developer, 2026-12-03). `pullIds`: the copies.
+ *  Returns { stamps, sold }. */
+export const quickSell = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return market(() => qsell(db, uid, req.data?.pullIds))
 })

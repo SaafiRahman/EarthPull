@@ -5,7 +5,7 @@ import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
-import { VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
+import { LIMITED, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
 initializeApp({ projectId: PROJECT })
@@ -57,17 +57,21 @@ describe('opening packs', () => {
     const all = (await Promise.all(Array.from({ length: 500 }, (_, i) => openPack(db, pool, `player${i}`)))).flat()
     assert.equal(all.length, 500 * 5)
     for (const p of all) {
-      assert.equal(p.serial == null, p.tier === 'Common' || p.variant === 'obsidian', `${p.tier} ${p.cardId} serial ${p.serial}`)
+      const limited = !!(p.variant && p.variant !== 'obsidian' && LIMITED[p.variant])
+      assert.equal(p.serial == null, (p.tier === 'Common' && !limited) || p.variant === 'obsidian', `${p.tier} ${p.cardId} ${p.variant} serial ${p.serial}`)
+      if (limited) assert.equal(p.cap, LIMITED[p.variant!])
       assert.ok(!p.breakout, 'Breakout is retired')
       assert.ok(!(p.variant && VARIANTS.find((x) => x.v === p.variant)?.tiers.includes(p.tier) === false), `a ${p.tier} ${p.variant}`)
     }
     const numbered = all.filter((p) => p.serial != null)
-    const keys = numbered.map((p) => `${p.cardId}${p.foil ? '~foil' : ''}#${p.serial}`)
+    const run = (p: typeof all[number]) => p.variant && LIMITED[p.variant] ? `${p.cardId}~${p.variant}` : `${p.cardId}${p.foil ? '~foil' : ''}`
+    const keys = numbered.map((p) => `${run(p)}#${p.serial}`)
     assert.equal(new Set(keys).size, keys.length, 'a serial was handed out twice')
     const perRun = new Map<string, number[]>()
-    for (const p of numbered) { const k = `${p.cardId}${p.foil ? '~foil' : ''}`; perRun.set(k, [...(perRun.get(k) ?? []), p.serial!]) }
+    for (const p of numbered) { const k = run(p); perRun.set(k, [...(perRun.get(k) ?? []), p.serial!]) }
     for (const [key, serials] of perRun) {
-      assert.equal((await db.doc(`mintCounts/${key}`).get()).data()?.minted, serials.length, `counter for ${key}`)
+      const counter = /~(gold|glitch|starlight)$/.test(key) ? `limited/${key}` : `mintCounts/${key}`
+      assert.equal((await db.doc(counter).get()).data()?.minted, serials.length, `counter for ${key}`)
       assert.deepEqual([...serials].sort((a, b) => a - b), serials.map((_, i) => i + 1), `${key} has a gap or repeat`)
     }
     // About 1 in 20 cards is foil
@@ -76,12 +80,13 @@ describe('opening packs', () => {
     assert.equal((await db.collection('pulls').count().get()).data().count, 2500)
   })
 
-  it('variants: one roll, rarest first, only on the rarities they allow', () => {
+  it('variants: one roll, rarest first, every variant on every rarity', () => {
     assert.equal(rollVariant('Common', () => 0), 'obsidian')
     assert.equal(rollVariant('Common', () => 0.99), null)
     assert.equal(rollVariant('Legendary', () => 1 / 20000 + 1e-6), 'gold')
-    assert.equal(rollVariant('Common', () => 1 / 20000 + 1e-6), 'glitch') // no Gold for Commons
-    assert.equal(rollVariant('Mythic', () => 0.5), null) // no Reverse foil above Epic
+    assert.equal(rollVariant('Common', () => 1 / 20000 + 1e-6), 'gold') // Gold on Commons too since 2026-12-03
+    assert.equal(rollVariant('Mythic', () => 0.18), 'reverse') // Reverse foil on Mythics too
+    assert.equal(rollVariant('Mythic', () => 0.5), null)
     let a = 3; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
     const n = 200000, got = Array.from({ length: n }, () => rollVariant('Rare', r))
     const rate = (v: string) => got.filter((x) => x === v).length / n

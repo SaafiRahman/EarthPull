@@ -9,7 +9,7 @@
 // black glass with only the rarity edge in colour.
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { StampSticker, factValue, fmtInt, kindLabel, type Stamp } from './Card'
-import { VARIANT_LABEL, regionName, imageUrl, type Fact, type IndexCard, type Pool, type Tier, type Variant } from './data'
+import { VARIANT_LABEL, regionName, imageUrl, type Fact, type IndexCard, type Pool, type Tier, type Variant, LIMITED } from './data'
 import './survey.css'
 
 /** Paint-safe rarity colours (for canvases, gradients and inline styles). */
@@ -155,7 +155,7 @@ export function SurveyFace({ pool, card, serial, stamp, foil: foilFlag = false, 
             <span>{setCode(pool, card)}</span>
             {v ? <span className="sv-var">· {glitch ? 'ERR_0x2F' : VARIANT_LABEL[v]}</span> : null}
             {v === 'obsidian' ? <span className="sv-ser">1 of 1</span>
-              : showSerial && serial != null ? <span className="sv-ser">No. {fmtInt(serial)}</span> : <span className="sv-ser is-none" />}
+              : showSerial && serial != null ? <span className="sv-ser">No. {fmtInt(serial)}{v && LIMITED[v] ? `/${LIMITED[v]}` : ''}</span> : <span className="sv-ser is-none" />}
             <TierMark tier={t} />
           </footer>
         </div>

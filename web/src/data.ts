@@ -15,18 +15,29 @@ export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065
 // Obsidian copy of each place can ever exist, so after the first it comes out plain. Breakout was retired 2026-12-03
 // (old Breakout copies show as plain cards). Must match server/functions/src/pool.ts.
 export type Variant = 'foil' | 'reverse' | 'etched' | 'starlight' | 'fullart' | 'glitch' | 'gold' | 'obsidian'
-const ALL: Tier[] = [...TIERS], EPIC_UP: Tier[] = ['Epic', 'Legendary', 'Mythic']
+const ALL: Tier[] = [...TIERS] // every variant on every rarity since 2026-12-03 (developer)
 /** Rarest first (also the order they rank in a pack). */
 export const VARIANTS: { v: Variant; label: string; odds: number; tiers: Tier[] }[] = [
   { v: 'obsidian', label: 'Obsidian', odds: 1 / 20000, tiers: ALL },
-  { v: 'gold', label: 'Gold', odds: 1 / 10000, tiers: ['Legendary', 'Mythic'] },
+  { v: 'gold', label: 'Gold', odds: 1 / 10000, tiers: ALL },
   { v: 'glitch', label: 'Glitched', odds: 1 / 2000, tiers: ALL },
   { v: 'starlight', label: 'Starlight', odds: 1 / 400, tiers: ALL },
-  { v: 'etched', label: 'Etched', odds: 1 / 200, tiers: EPIC_UP },
-  { v: 'fullart', label: 'Full art', odds: 1 / 150, tiers: EPIC_UP },
+  { v: 'etched', label: 'Etched', odds: 1 / 200, tiers: ALL },
+  { v: 'fullart', label: 'Full art', odds: 1 / 150, tiers: ALL },
   { v: 'foil', label: 'Foil', odds: 1 / 20, tiers: ALL },
-  { v: 'reverse', label: 'Reverse foil', odds: 1 / 8, tiers: ['Common', 'Rare', 'Epic'] },
+  { v: 'reverse', label: 'Reverse foil', odds: 1 / 8, tiers: ALL },
 ]
+/** Limited runs (developer, 2026-12-03): copies of each place a variant can ever have; numbered in their own run. Same
+ *  table as server/functions/src/pool.ts. */
+export const LIMITED: Partial<Record<Variant, number>> = { obsidian: 1, gold: 50, glitch: 100, starlight: 100 }
+/** Quick sell (developer, 2026-12-03): a copy sells back to the game for this, x2 for a variant, x1.5 for Foil and
+ *  Reverse foil. Limited runs can't be quick sold. The server has the same table and decides. */
+export const QUICK_PRICE: Record<Tier, number> = { Common: 4, Rare: 10, Epic: 30, Legendary: 80, Mythic: 200 }
+export function quickPrice(tier: Tier, foil?: boolean, variant?: Variant | null): number | null {
+  if (variant && LIMITED[variant]) return null
+  const x = foil || variant === 'foil' || variant === 'reverse' ? 1.5 : variant ? 2 : 1
+  return Math.round(QUICK_PRICE[tier] * x)
+}
 export const VARIANT_LABEL = Object.fromEntries(VARIANTS.map((x) => [x.v, x.label])) as Record<Variant, string>
 /** 0 for a plain card, higher for rarer variants (for sorting a pack worst first). */
 export const variantRank = (v?: Variant | null) => (v ? VARIANTS.length - VARIANTS.findIndex((x) => x.v === v) : 0)

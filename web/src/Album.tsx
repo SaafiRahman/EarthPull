@@ -12,7 +12,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
-import { TIERS, VARIANT_LABEL, variantRank, type Pool, type Tier } from './data'
+import { TIERS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier } from './data'
+import { Cost, TwoStep } from './Market'
+import { useMarket } from './marketData'
 import { stampOf, type GameState } from './game'
 import { fitTo } from './WorldMap'
 import './pages.css'
@@ -269,6 +271,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
               <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>{v === 'scroll' ? 'Scroll' : 'Pages'}</button>
             ))}
           </div>
+          {stamps ? <SellDupes pool={pool} state={state} /> : null}
           {stamps}
         </header>
         <div className="at-tools">
@@ -384,4 +387,38 @@ function deal(cards: ArrayLike<Element>, at: number) {
     motion(el, [{ transform: `translateY(26px) rotate(${r}deg) scale(.94)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
       { duration: 500, delay: at + i * 35, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' })
   })
+}
+
+/** Real game: quick sell every extra copy (developer, 2026-12-03). Keeps one copy of each card in each version (plain,
+ *  Foil, each variant, Local pull), the lowest number; never touches limited runs or listed cards. */
+function SellDupes({ pool, state }: { pool: Pool; state: GameState }) {
+  const m = useMarket()
+  const [msg, setMsg] = useState('')
+  const extra = useMemo(() => {
+    const keep = new Set<string>(), out: { pullId: string; price: number }[] = []
+    const sorted = [...state.owned].sort((a, b) => (a.serial ?? 0) - (b.serial ?? 0))
+    for (const o of sorted) {
+      const card = pool.byId.get(o.id)
+      const key = `${o.id}|${o.foil ? 'foil' : ''}|${o.variant ?? ''}|${o.local ?? ''}|${o.hometown ? 'h' : ''}`
+      if (!keep.has(key)) { keep.add(key); continue }
+      const price = card ? quickPrice(card.tier, o.foil, o.variant) : null
+      if (o.pullId && !o.listing && price != null) out.push({ pullId: o.pullId, price })
+    }
+    return out
+  }, [pool, state.owned])
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(''), 4000); return () => clearTimeout(t) }, [msg])
+  if (!m) return null
+  if (msg) return <span className="at-dupes-msg" role="status">{msg}</span>
+  if (!extra.length) return null
+  const total = extra.reduce((a, x) => a + x.price, 0)
+  return (
+    <TwoStep className="at-btn at-dupes press" label={<>Sell {extra.length} duplicate{extra.length === 1 ? '' : 's'} · <Cost n={total} /></>} confirm={`Tap again to sell ${extra.length}`}
+      onGo={async () => {
+        try {
+          let got = 0
+          for (let i = 0; i < extra.length; i += 100) got += await m.calls.quickSell(extra.slice(i, i + 100).map((x) => x.pullId))
+          setMsg(`Sold ${extra.length} for ${got.toLocaleString('en-US')} Stamps`)
+        } catch (e) { setMsg((e as Error).message) }
+      }} />
+  )
 }

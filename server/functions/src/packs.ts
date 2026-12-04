@@ -9,6 +9,7 @@
 //   mintCounts/{key}       { minted, cap }                        running total of numbered copies (public)
 //                          key = cardId for plain copies, cardId~foil for foils (a separate run)
 //   oneOfOne/{cardId}      { uid, at }                            the one Obsidian copy of a place (server only)
+//   limited/{cardId}~{v}   { minted, cap }                        Gold, Glitched, Starlight runs of a place (server only)
 //   pulls/{autoId}         { uid, packId, kind, cardId, tier, serial, foil, variant?, breakout? (old), hometown?, localTown?, at,
 //                            listing?, prevOwners?, boughtAt?, boughtFor? }   kind: normal | local | bought;
 //                          uid is the current owner (a market sale moves it, see market.ts)
@@ -16,7 +17,7 @@
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
-import { CAPS, NUMBERED, ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
+import { CAPS, LIMITED, NUMBERED, ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -107,6 +108,19 @@ export async function claimOneOfOne(db: Firestore, cardId: string, uid: string):
     if ((e as { code?: number }).code === 6) return false // ALREADY_EXISTS
     throw e
   }
+}
+
+/** Claim the next copy of a limited run (Gold, Glitched, Starlight) of a place. Its number, or null if the run is full. */
+export async function claimLimited(db: Firestore, cardId: string, v: Variant): Promise<number | null> {
+  const cap = LIMITED[v]
+  if (!cap) throw new Error(`${v} is not limited`)
+  const ref = db.doc(`limited/${cardId}~${v}`)
+  return db.runTransaction(async (tx) => {
+    const minted = ((await tx.get(ref)).data()?.minted as number | undefined) ?? 0
+    if (minted >= cap) return null
+    tx.set(ref, { minted: minted + 1, cap })
+    return minted + 1
+  })
 }
 
 export function refill(s: PackState, now: number): PackState {
@@ -257,7 +271,14 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
     if (v === 'foil' && !canBeFoil(card.tier)) v = null
     const foil = v === 'foil'
     let serial: number | null = null
-    if (NUMBERED[card.tier] && v !== 'obsidian') {
+    let cap: number | null = foil ? null : CAPS[card.tier]
+    // A limited run numbers its own copies (No. 7 of 50); a full run leaves the card plain
+    if (v && v !== 'obsidian' && LIMITED[v]) {
+      const n = await claimLimited(db, card.id, v)
+      if (n == null) v = null
+      else { serial = n; cap = LIMITED[v]! }
+    }
+    if (serial == null && NUMBERED[card.tier] && v !== 'obsidian') {
       serial = await mint(db, card, { uid, foil })
       if (serial == null) return false // a capped card that is minted out: re-roll this slot
     }
@@ -269,7 +290,7 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
     taken.add(card.id)
     const variant = v && v !== 'foil' ? v : undefined
     pulls.push({
-      cardId: card.id, tier: card.tier, serial, cap: foil || variant === 'obsidian' ? null : CAPS[card.tier], foil, ...(variant ? { variant } : {}),
+      cardId: card.id, tier: card.tier, serial, cap: variant === 'obsidian' ? 1 : cap, foil, ...(variant ? { variant } : {}),
       ...(hometown ? { hometown } : {}), ...(o.localTown ? { localTown: o.localTown } : {}),
     })
     return true

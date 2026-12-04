@@ -265,3 +265,9 @@
 .un-go:disabled { background: rgba(236,236,234,.14); color: #a3a6ab; cursor: not-allowed; }
 .mk-meta { display: flex; justify-content: space-between; gap: 8px; }
 .mk-seller { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9cbcf; }
+/* Quick sell (2026-12-03) */
+.sell-quick { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(236,236,234,.14); }
+.sell-quick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sell-quick .at-btn { display: inline-flex; align-items: center; gap: 6px; }
+.at-dupes { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.at-dupes-msg { font-size: 13px; color: #a3a6ab; white-space: nowrap; }
