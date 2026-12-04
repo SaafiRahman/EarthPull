@@ -242,3 +242,6 @@
   .mk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
   .mk-price { flex-wrap: wrap; }
 }
+.mk-cost { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.mk-cost .h-stamp-ico { width: 16px; height: 19px; transform: rotate(-4deg); }
+.mk-cta { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }

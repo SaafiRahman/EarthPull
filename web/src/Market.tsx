@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CardFace } from './Card'
 import { ODDS, TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
-import { StampsChip } from './Hud'
+import { StampIcon, StampsChip } from './Hud'
 import './pages.css'
 import type { Copy } from './Collection'
 import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type PackSpec } from './shop'
@@ -17,7 +17,7 @@ const serialText = (l: { serial: number | null; foil: boolean; variant?: Variant
   [l.serial != null ? `#${l.serial.toLocaleString('en-US')}` : null, l.foil ? 'Foil' : null, l.variant ? VARIANT_LABEL[l.variant] : null].filter(Boolean).join(' · ')
 
 /** A button that needs a second tap within a few seconds (the page builds its own confirmation). */
-function TwoStep({ label, confirm, onGo, disabled, className }: { label: string; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string }) {
+function TwoStep({ label, confirm, onGo, disabled, className }: { label: ReactNode; confirm: string; onGo: () => Promise<void>; disabled?: boolean; className?: string }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t) }, [sure])
@@ -168,6 +168,11 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   )
 }
 
+/** A price in Stamps: the stamp icon and the number (developer, 2026-12-03: the icon, not the word). */
+function Cost({ n }: { n: number }) {
+  return <span className="mk-cost"><StampIcon />{n.toLocaleString('en-US')}</span>
+}
+
 /** A listing's price, big, with its button beside it. */
 function Price({ l, children }: { l: Listing; children: ReactNode }) {
   return <div className="mk-price"><span><b>{l.price.toLocaleString('en-US')}</b> Stamps</span>{children}</div>
@@ -239,7 +244,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
   const left = DAY_MS - (now % DAY_MS)
   const pad = (n: number) => String(n).padStart(2, '0')
   const clock = `${Math.floor(left / 3_600_000)}:${pad(Math.floor((left % 3_600_000) / 60_000))}:${pad(Math.floor((left % 60_000) / 1000))}`
-  const buy = (spec: PackSpec, price: number, label: string) => (
+  const buy = (spec: PackSpec, price: number, label: ReactNode) => (
     <TwoStep label={label} confirm="Tap again to buy" disabled={m.stamps < price} className="mk-cta press" onGo={async () => onBuy(spec)} />
   )
   const stay = ['Leaves tonight', 'Here 1 more day', 'Here 2 more days']
@@ -262,7 +267,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
               <h3>{f.name}</h3>
               <p>{f.blurb.replace(/\.$/, '')}</p>
               <small className={i === 0 ? 'pk-leaving' : ''}>{stay[i]}</small>
-              {buy(r, PRICES[r.type], `Buy for ${PRICES[r.type]} Stamps`)}
+              {buy(r, PRICES[r.type], <>Buy for <Cost n={PRICES[r.type]} /></>)}
             </div>
           )
         })}
@@ -274,12 +279,12 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
             <div className="pk-row">
               <div className="pk-thumb"><PackFace art={0} /></div>
               <div className="flex-1"><h3>Pack</h3><p>Five places from anywhere in North America.</p></div>
-              {buy({ type: 'normal' }, PRICES.normal, `${PRICES.normal} Stamps`)}
+              {buy({ type: 'normal' }, PRICES.normal, <Cost n={PRICES.normal} />)}
             </div>
             <div className="pk-row">
               <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
               <div className="flex-1"><h3>Local pack</h3><p>Five places within 50 km of you, on top of your free one. Needs your location.</p></div>
-              {buy({ type: 'local' }, PRICES.local, `${PRICES.local} Stamps`)}
+              {buy({ type: 'local' }, PRICES.local, <Cost n={PRICES.local} />)}
             </div>
           </div>
           <p className="pk-odds"><b>Odds for every card in every pack</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(ODDS[t] * 100).toFixed(1)}%</span>)}</p>
