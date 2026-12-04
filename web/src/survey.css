@@ -178,20 +178,74 @@
 @keyframes sv-roll { to { background-position: 0 3px; } }
 .sv-v-glitch .sv-nm { animation: sv-jit 2.9s steps(1) infinite; }
 @keyframes sv-jit { 0%, 100% { translate: 0 0; } 70% { translate: .6cqw 0; text-shadow: -1.4cqw 0 rgba(255,0,90,.8), 1.4cqw 0 rgba(0,220,255,.8); } 73% { translate: -.4cqw 0; } 76% { translate: 0 0; } }
-/* Obsidian, the 1 of 1: black glass, only the rarity edge in colour */
-.tilt.sv-v-obsidian { --frame: #0d0d0f; --paper: linear-gradient(160deg, #1c1d21, #0b0b0d); --tick: #f1f1ee; --band: transparent; --bline: transparent; --fw: 1.6cqw;
-  --phc: rgba(241,241,238,.25); --phl: 1px; --cor: transparent; animation: none; }
-.sv-v-obsidian .sv-low { color: #f1f1ee; }
+/* Obsidian, the 1 of 1: volcanic glass (redone 2026-12-04, developer: "should look way cooler"). Black glass frame with
+   a light racing round it in the rarity's colour (--ob-c), a breathing violet halo, rainbow-obsidian fracture ripples
+   that catch the light as the card tilts, molten cracks and embers (drawn per place in Survey.tsx obsidianArt), glass
+   over the photo, a chrome name and a gem "1 of 1" seal. */
+@property --ob-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.tilt.sv-v-obsidian { --ob-c: #ece4d2; --frame: linear-gradient(145deg, #34343c, #0b0b0e 22%, #16161b 48%, #050506 70%, #1f1f26);
+  --paper: radial-gradient(120% 70% at 15% 105%, #1d1430, #0b0a10 55%, #060608); --tick: #f1f1ee; --band: transparent; --bline: transparent; --fw: 1.8cqw;
+  --phc: rgba(255,255,255,.3); --phl: 1px; --cor: transparent; --pedge: rgba(255,255,255,.06); --edge: color-mix(in srgb, var(--ob-c) 45%, #000); --e: 1px;
+  --glow: 0 0 9cqw rgba(110,70,230,.45), 0 0 3cqw rgba(255,110,40,.25); animation: none; }
+.tilt.sv-rare.sv-v-obsidian { --ob-c: #6fa6ff; }
+.tilt.sv-epic.sv-v-obsidian { --ob-c: #c194ff; }
+.tilt.sv-legendary.sv-v-obsidian { --ob-c: #ffcf6b; }
+.tilt.sv-mythic.sv-v-obsidian { --ob-c: #ff8fb1; }
+.sv-v-obsidian .sv-low { color: #f1f1ee; text-shadow: 0 0 .8cqw #000, 0 0 1.6cqw #000; }
 .sv-v-obsidian .sv-sub { color: #a9acb2; }
-.sv-v-obsidian .sv-facts { border-top-color: rgba(241,241,238,.2); }
+.sv-v-obsidian .sv-facts { border-top-color: rgba(241,241,238,.18); }
 .sv-v-obsidian .sv-facts dt { color: #8d9097; }
-.sv-v-obsidian .sv-ser { border-color: rgba(241,241,238,.6); }
-.sv-v-obsidian .sv-paper { box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-.sv-v-obsidian .sv-pat { opacity: .12; }
+.sv-v-obsidian .sv-pat { opacity: .1; }
+.sv-v-obsidian .sv-tier { color: var(--ob-c); letter-spacing: .06em; text-transform: uppercase; font-size: 3cqw; }
+.sv-v-obsidian .sv-var { opacity: 1; color: #b9a8ff; }
+.sv-v-obsidian .sv-nm { background: linear-gradient(180deg, #fff 0%, #e4e6ec 42%, #8c919c 50%, #c9ccd4 62%, #fdfdff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  filter: drop-shadow(0 .4cqw .6cqw rgba(0,0,0,.8)); }
+.sv-v-obsidian .sv-ph { box-shadow: 0 0 0 .6cqw #050506, 0 0 0 .8cqw rgba(255,255,255,.14), 0 0 5cqw rgba(120,80,255,.35); }
+/* The light racing round the frame: two glints on a ring the width of the frame's outer half */
+.sv-ob-ring { position: absolute; inset: -1px; z-index: 6; pointer-events: none; padding: 1cqw;
+  background: conic-gradient(from var(--ob-ang), transparent 0deg 100deg, color-mix(in srgb, var(--ob-c) 70%, transparent) 145deg, var(--ob-c) 165deg, #fff 176deg, transparent 180deg 280deg,
+    color-mix(in srgb, var(--ob-c) 70%, transparent) 325deg, var(--ob-c) 345deg, #fff 356deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  filter: drop-shadow(0 0 .8cqw var(--ob-c)); animation: sv-ob-race 5s linear infinite; }
+@keyframes sv-ob-race { to { --ob-ang: 360deg; } }
+/* The halo breathes (opacity only, so it stays cheap) */
+.sv-ob-halo { position: absolute; inset: 0; z-index: -1; pointer-events: none; box-shadow: 0 0 14cqw 2cqw rgba(120,70,255,.55), 0 0 5cqw rgba(255,120,50,.35);
+  animation: sv-ob-breathe 3.2s ease-in-out infinite alternate; }
+@keyframes sv-ob-breathe { from { opacity: .35; } to { opacity: 1; } }
+/* Rainbow obsidian: the fracture ripples are a mask, and the rainbow behind them slides with the light */
+.sv-ob-rip { position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: screen; -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  background: repeating-linear-gradient(125deg, #6a4dff 0%, #2fb4ff 6%, #35e0b0 12%, #ffd166 18%, #ff6a8a 24%, #6a4dff 30%) 0 0 / 200% 200%;
+  animation: sv-ob-drift 9s ease-in-out infinite alternate; }
+@keyframes sv-ob-drift { from { background-position: 0% 20%; } to { background-position: 100% 80%; } }
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-ob-rip { animation: none; opacity: .8; background-position: var(--mx) var(--my); }
+/* Molten cracks, pulsing */
+.sv-ob-crack { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
+  filter: drop-shadow(0 0 .5cqw #ff5a1f) drop-shadow(0 0 1.6cqw rgba(255,70,0,.55)); animation: sv-ob-pulse 2.6s ease-in-out infinite alternate; will-change: opacity; }
+.sv-ob-crack path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sv-ob-crack .glow { stroke: #ff4d12; stroke-width: 1.6; opacity: .6; }
+.sv-ob-crack .core { stroke: #ffe2b0; stroke-width: .5; }
+@keyframes sv-ob-pulse { from { opacity: .55; } to { opacity: 1; } }
+/* Embers rising off the cracks */
+.sv-ob-emb { position: absolute; bottom: 1cqw; width: .9cqw; height: .9cqw; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: #ffd08a; box-shadow: 0 0 1cqw .3cqw #ff6a1f; animation: sv-ob-rise 5s linear infinite; }
+@keyframes sv-ob-rise { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 12% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; transform: translate(var(--dx), -42cqw) scale(.25); } }
+/* Glass over the photo: a reflection that follows the light, and a dark edge */
+.sv-ob-glass { position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 5cqw rgba(0,0,0,.55);
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.22) 42%, rgba(255,255,255,.04) 47%, transparent 52%, rgba(255,255,255,.1) 56%, transparent 60%) 0 0 / 260% 100%;
+  animation: sv-sheen 6s ease-in-out infinite alternate; }
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-ob-glass { animation: none; background-position: var(--mx) 0; }
+/* The seal: a gem and "1 of 1" in rainbow-obsidian colours */
+.sv-ob-one { display: inline-flex; align-items: center; gap: .9cqw; padding: .5cqw 1.6cqw .5cqw 1cqw; color: #f1f1ee; border: 1px solid rgba(255,255,255,.4);
+  background: linear-gradient(90deg, rgba(106,77,255,.25), rgba(47,180,255,.12), rgba(255,106,138,.2)); box-shadow: 0 0 2.4cqw rgba(140,100,255,.45), inset 0 0 1cqw rgba(255,255,255,.08); }
+.sv-ob-one svg { width: 3.4cqw; height: 3.4cqw; flex: none; color: var(--ob-c); }
+.sv-ob-one b { font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: linear-gradient(90deg, #c9b8ff, #8fd8ff 35%, #9ff0d2 55%, #ffe39a 75%, #ffb0c4);
+  -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
 .sv-gloss { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.13) 44%, rgba(255,255,255,.02) 52%, transparent 60%) 0 0 / 260% 100%;
   animation: sv-sheen 5s ease-in-out infinite alternate; }
 
 /* Grids show many cards at once: keep them still */
-.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen, .sv-sm .sv-rev, .sv-sm .sv-rev::after, .sv-sm .sv-etch, .sv-sm .sv-etch::after, .sv-sm .sv-gloss, .sv-sm .sv-tw, .sv-sm .sv-slice img, .sv-sm .g1, .sv-sm .g2, .sv-sm .sv-scan, .sv-sm .sv-nm { animation: none; }
+.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen, .sv-sm .sv-rev, .sv-sm .sv-rev::after, .sv-sm .sv-etch, .sv-sm .sv-etch::after, .sv-sm .sv-gloss, .sv-sm .sv-tw, .sv-sm .sv-slice img, .sv-sm .g1, .sv-sm .g2, .sv-sm .sv-scan, .sv-sm .sv-nm,
+  .sv-sm .sv-ob-ring, .sv-sm .sv-ob-halo, .sv-sm .sv-ob-rip, .sv-sm .sv-ob-crack, .sv-sm .sv-ob-glass { animation: none; }
 .sv-sm .sv-shoot { display: none; }
-@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen, .sv .sv-rev, .sv .sv-rev::after, .sv .sv-etch, .sv .sv-etch::after, .sv .sv-gloss, .sv .sv-tw, .sv .sv-shoot, .sv .sv-slice img, .sv .g1, .sv .g2, .sv .sv-scan, .sv .sv-nm { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen, .sv .sv-rev, .sv .sv-rev::after, .sv .sv-etch, .sv .sv-etch::after, .sv .sv-gloss, .sv .sv-tw, .sv .sv-shoot, .sv .sv-slice img, .sv .g1, .sv .g2, .sv .sv-scan, .sv .sv-nm,
+  .sv .sv-ob-ring, .sv .sv-ob-halo, .sv .sv-ob-rip, .sv .sv-ob-crack, .sv .sv-ob-glass { animation: none !important; } .sv .sv-ob-emb { display: none; } }

@@ -44,6 +44,10 @@ export function CardPreview({ pool }: { pool: Pool }) {
           return <div key={v} className="flex flex-col gap-2"><div className="aspect-[5/7]"><CardFace pool={pool} card={byTier(t)} serial={SERIAL[t]} variant={v === 'foil' ? undefined : v} foil={v === 'foil'} /></div><p className="text-sm text-muted">{label}</p></div>
         })}
       </Row>
+      <Row title="Obsidian, the 1 of 1, on every rarity (and at collection size)" cols={6}>
+        {tiers.map((t) => <div key={t} className="aspect-[5/7]" data-obsidian={t}><CardFace pool={pool} card={byTier(t)} serial={null} variant="obsidian" /></div>)}
+        <div className="aspect-[5/7] w-[120px]" data-obsidian="sm"><CardFace pool={pool} card={byTier('Epic')} serial={null} variant="obsidian" size="sm" /></div>
+      </Row>
       <Row title="Stickers and cards without a photo">
         <div className="aspect-[5/7]"><CardFace pool={pool} card={common} serial={null} stamp={local('Halifax')} /></div>
         <div className="aspect-[5/7]"><CardFace pool={pool} card={epic} serial={12} stamp={local('Dartmouth')} foil /></div>
