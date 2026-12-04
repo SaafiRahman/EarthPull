@@ -128,6 +128,31 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
     throw new Error('Something went wrong. Try again in a moment.')
   }
 }
+/**
+ * Wake the game's server functions before the player needs them (2026-12-04: "everything is really slow"). Each Cloud
+ * Function is its own server that shuts down when nobody uses it for a while; the first call after that waits 2-3 s
+ * for it to start (measured: 2.3-3.1 s cold, 0.13 s warm). A request without a sign-in is turned away at once and
+ * changes nothing, but it starts the server, so the real call a moment later finds it running. Sent when the game
+ * loads and every 5 minutes while the tab is open.
+ */
+const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing']
+function warmUp() {
+  const project = import.meta.env.VITE_FIREBASE_PROJECT_ID
+  if (!LIVE || !project) return
+  for (const name of WARM) {
+    void fetch(`https://us-central1-${project}.cloudfunctions.net/${name}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"data":{}}', keepalive: true,
+    }).catch(() => { /* only a wake-up call */ })
+  }
+}
+let warming = 0
+function keepWarm() {
+  if (warming) return
+  warmUp()
+  warming = window.setInterval(() => { if (document.visibilityState === 'visible') warmUp() }, 5 * 60 * 1000)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') warmUp() })
+}
+
 const MARKET: MarketCalls = {
   list: async (pullId, price) => { await call('listCard', { pullId, price }) },
   cancel: async (listingId) => { await call('cancelListing', { listingId }) },
@@ -151,6 +176,7 @@ export function useRemote(pool: Pool | null): Remote {
   const [lastTown, setLastTown] = useState<string | undefined>()
 
   useEffect(() => (LIVE ? onAuthStateChanged(getAuth(firebase()), setUser) : undefined), [])
+  useEffect(() => { if (LIVE) keepWarm() }, [])
 
   // Live reads of this player's own documents
   useEffect(() => {
