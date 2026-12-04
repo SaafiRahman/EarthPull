@@ -108,6 +108,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: New cards pay Stamps.** A place entering your collection for the first time ever pays Common 5, Rare 15, Epic 40, Legendary 100, Mythic 250, on top of the 20 per pack. Remembered per player in `found/`, so quick selling and pulling again doesn't pay twice. An all-new pack averages about 75 in total, under the 100 a pack costs. Why: developer, packs "should give more than just 20 stamps", more for new and rarer cards.
 
+- **2026-12-03: Notifications live in Firestore, written only by the server.** `notifications/{id}` with `uid`, `kind`, `read`; the owner can read and set `read: true`, nothing else. First kind: a market sale (seller is told the price, what they got and the buyer's username). Trading will add kinds. No push or email yet. Why: developer wants to tell players about sales now and trades later.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

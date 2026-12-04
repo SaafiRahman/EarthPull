@@ -170,6 +170,14 @@ describe('buying', () => {
     const l = (await db.doc(`listings/${id}`).get()).data()!
     assert.equal(l.status, 'sold')
     assert.equal(l.buyerUid, 'bob')
+    // The seller hears about it (notifications, 2026-12-03); the buyer's name isn't set here, so null
+    const notes = (await db.collection('notifications').where('uid', '==', 'sam').get()).docs.map((d) => d.data())
+    assert.equal(notes.length, 1)
+    assert.equal(notes[0].kind, 'sold')
+    assert.equal(notes[0].price, 90)
+    assert.equal(notes[0].got, 90 - fee(90))
+    assert.equal(notes[0].read, false)
+    assert.equal(notes[0].buyer, null)
     // and it can't be cancelled or bought again
     await assert.rejects(cancelListing(db, 'sam', id), refused('failed-precondition'))
     await assert.rejects(buyListing(db, 'cat', id), refused('failed-precondition'))

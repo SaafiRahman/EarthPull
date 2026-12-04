@@ -1,7 +1,7 @@
 // The main screen around the globe (full redesign, 2026-12-03; mock-ups: Screens page, "B2" and "Phone"):
 // a side rail with every section (a tab bar along the bottom on phones), progress and Stamps top right, and the
 // latest finds bottom right. The free pack and local pack panels on the left are in PackScreen. Styles in hud.css.
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LogoMark } from './CardBack'
 import type { OwnedCard } from './Collection'
 import { TIERS, imageUrl, type Tier } from './data'
@@ -25,7 +25,7 @@ export function Icon({ name, className = 'h-ico' }: { name: Section; className?:
 }
 
 /** Every section in one fixed place: a rail on the left, a tab bar along the bottom on phones. */
-export function SideRail({ active, go, hide }: { active: Section; go: (s: Section) => void; hide?: Section[] }) {
+export function SideRail({ active, go, hide, extra }: { active: Section; go: (s: Section) => void; hide?: Section[]; /** at the foot (the bell) */ extra?: ReactNode }) {
   const items = (Object.keys(LABEL) as Section[]).filter((s) => !hide?.includes(s))
   return (
     <nav className="h-rail" aria-label="Sections">
@@ -35,6 +35,7 @@ export function SideRail({ active, go, hide }: { active: Section; go: (s: Sectio
           <Icon name={s} />{LABEL[s]}
         </button>
       ))}
+      {extra ? <div className="h-rail-foot">{extra}</div> : null}
     </nav>
   )
 }

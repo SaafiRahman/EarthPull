@@ -14,6 +14,7 @@
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { emptyState, stampsOf, type PackState } from './packs.js'
 import { LIMITED, quickPrice, type Tier, type Variant } from './pool.js'
+import { notifyIn } from './notify.js'
 
 export const FEE_RATE = 0.05 // taken from the seller, out of the game (a Stamps sink)
 export const MIN_PACKS_TO_SELL = 10 // stops fresh throwaway accounts feeding a main account
@@ -82,7 +83,7 @@ export async function buyListing(db: Firestore, uid: string, listingId: string):
     if (!d) throw new MarketError('not-found', 'Listing not found.')
     if (d.status !== 'open') throw new MarketError('failed-precondition', 'Someone else bought that card first.')
     if (d.sellerUid === uid) throw new MarketError('failed-precondition', "That's your own listing.")
-    const [buyer, seller, pull] = await Promise.all([tx.get(stateRef(db, uid)), tx.get(stateRef(db, d.sellerUid)), tx.get(pullRef(db, d.pullId))])
+    const [buyer, seller, pull, buyerUser] = await Promise.all([tx.get(stateRef(db, uid)), tx.get(stateRef(db, d.sellerUid)), tx.get(pullRef(db, d.pullId)), tx.get(db.doc(`users/${uid}`))])
     const p = pull.data()
     if (!p || p.uid !== d.sellerUid || p.listing !== listingId) throw new MarketError('failed-precondition', 'That listing is no longer available.')
     const price = d.price as number
@@ -98,6 +99,10 @@ export async function buyListing(db: Firestore, uid: string, listingId: string):
     // (limited runs number their own copies, outside serials/)
     if (p.serial != null && !(p.variant && LIMITED[p.variant as Variant])) tx.set(db.doc(`serials/${p.foil ? `${p.cardId}~foil` : p.cardId}_${p.serial}`), { uid }, { merge: true })
     tx.update(l.ref, { status: 'sold', buyerUid: uid, fee: cut, endedAt: FieldValue.serverTimestamp() })
+    notifyIn(tx, db, d.sellerUid, 'sold', {
+      cardId: d.cardId, tier: d.tier ?? null, foil: !!d.foil, ...(d.variant ? { variant: d.variant } : {}), serial: d.serial ?? null,
+      price, got: price - cut, buyer: (buyerUser.data()?.username as string | undefined) ?? null,
+    })
     return { price, pullId: d.pullId as string, cardId: d.cardId as string }
   })
 }

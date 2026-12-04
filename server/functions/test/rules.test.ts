@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 
 let env: RulesTestEnvironment
 
@@ -22,6 +22,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'mintCounts/wd:Q9202'), { minted: 1, cap: 1 })
     await setDoc(doc(db, 'listings/l1'), { status: 'open', sellerUid: 'alice', price: 50 })
     await setDoc(doc(db, 'reports/l1_bob'), { reporterUid: 'bob' })
+    await setDoc(doc(db, 'notifications/n1'), { uid: 'alice', kind: 'sold', price: 50, read: false })
   })
 })
 after(async () => { await env.cleanup() })
@@ -55,5 +56,15 @@ describe('security rules', () => {
     const db = env.authenticatedContext('alice').firestore()
     await assertFails(setDoc(doc(db, 'pack_state/alice'), { stamps: 1000000 }))
     await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'reports/l1_bob')))
+  })
+  it('notifications: read your own and mark them read; nothing else', async () => {
+    const alice = env.authenticatedContext('alice').firestore(), bob = env.authenticatedContext('bob').firestore()
+    await assertSucceeds(getDoc(doc(alice, 'notifications/n1')))
+    await assertFails(getDoc(doc(bob, 'notifications/n1')))
+    await assertSucceeds(updateDoc(doc(alice, 'notifications/n1'), { read: true }))
+    await assertFails(updateDoc(doc(alice, 'notifications/n1'), { price: 5000 }))
+    await assertFails(updateDoc(doc(bob, 'notifications/n1'), { read: true }))
+    await assertFails(setDoc(doc(alice, 'notifications/forged'), { uid: 'alice', kind: 'sold', read: false }))
+    await assertFails(deleteDoc(doc(alice, 'notifications/n1')))
   })
 })

@@ -9,6 +9,7 @@ import { loadPool, type Pool, type Tier } from './data'
 import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
 import { HometownLocate, HometownPicker } from './Hometown'
 import { UsernamePicker } from './Username'
+import { Bell } from './Notices'
 import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
 import { Profile } from './Profile'
 import './hud.css'
@@ -96,7 +97,7 @@ export default function App() {
     })) as unknown as Listing[] : undefined
     return (
       <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: remote.market }}>
-        <div className="dir-a atlas-root"><SideRail active={mk ? 'market' : 'packs'} go={() => {}} hide={[]} /><Market pool={pool} start={mk ? 'buy' : 'packs'} preview={preview} onClose={() => {}} onBuy={() => {}} /></div>
+        <div className="dir-a atlas-root"><SideRail active={mk ? 'market' : 'packs'} go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} /><Market pool={pool} start={mk ? 'buy' : 'packs'} preview={preview} onClose={() => {}} onBuy={() => {}} /></div>
       </MarketContext.Provider>
     )
   }
@@ -120,7 +121,8 @@ export default function App() {
       <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']} />
+          <SideRail active={section} go={(s) => { setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
+            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} /> : null} />
           {section === 'map' ? <div className="h-top">
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
