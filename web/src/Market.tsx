@@ -364,7 +364,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
           <div className="pk-always">
             <div className="pk-row">
               <div className="pk-thumb"><PackFace art={0} /></div>
-              <div className="flex-1"><h3>Pack</h3><p>Five places from anywhere in North America.</p></div>
+              <div className="flex-1"><h3>Standard pack</h3><p>Five places from anywhere in North America.</p></div>
               {buy({ type: 'normal' }, PRICES.normal, <Cost n={PRICES.normal} />)}
             </div>
             <div className="pk-row">

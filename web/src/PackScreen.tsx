@@ -634,7 +634,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
           {(() => {
             const slides = [
               {
-                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Pack', text: 'Five places from anywhere in North America.',
+                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Standard pack', text: 'Five places from anywhere in North America.',
                 acts: (
                   <>
                     {state.packs ? (
