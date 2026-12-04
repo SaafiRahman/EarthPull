@@ -29,20 +29,50 @@ export function flyTo(lon: number, lat: number, zoom: number) {
 }
 
 /** Frames a set of places (the album's "Show on map"): one place flies close, several fit the view around the HUD. */
-export function fitTo(pts: [number, number][], maxZoom = 8) {
+export function fitTo(all: [number, number][], maxZoom = 8, { trim = 0 } = {}) {
   const W = homeGlobe()
-  if (!W || !pts.length) return
-  if (pts.length === 1) return flyTo(pts[0][0], pts[0][1], maxZoom)
+  if (!W || !all.length) return
+  if (all.length === 1) return flyTo(all[0][0], all[0][1], maxZoom)
+  // trim: leave out the share of places farthest from the middle, so a few far-off ones (Alaska, the Arctic) don't
+  // pull the view out to the whole continent (developer, 2026-12-03: "doesn't show it zoomed in enough")
+  const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+  const mx = mid(all.map((p) => p[0])), my = mid(all.map((p) => p[1]))
+  const pts = trim && all.length >= 6
+    ? [...all].sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my)).slice(0, Math.ceil(all.length * (1 - trim)))
+    : all
   // places either side of the date line (the Aleutians): measure across it when that makes the box narrower
   const span = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
   const lons = pts.map((p) => p[0]), wrapped = lons.map((x) => (x < 0 ? x + 360 : x))
   const use = span(wrapped) < span(lons) ? wrapped : lons
   const b = new maplibregl.LngLatBounds([use[0], pts[0][1]], [use[0], pts[0][1]])
   pts.forEach((p, i) => b.extend([use[i], p[1]]))
-  const cam = W.cameraForBounds(b, { padding: { top: 150, bottom: 230, left: 120, right: 120 }, maxZoom })
+  // The map's own padding already keeps clear of the Shop panel (setPadding below), so the padding here is the same on
+  // both sides; uneven padding moves the centre a long way on the globe. Up a little, clear of the Latest finds strip.
+  const cam = W.cameraForBounds(b, { padding: { top: 110, bottom: 110, left: 70, right: 70 }, maxZoom })
   if (!cam?.center) return
   const c = maplibregl.LngLat.convert(cam.center).wrap()
-  flyTo(c.lng, c.lat, Math.max(1.6, cam.zoom ?? 3))
+  // On the globe that fit is cautious (it measures a flat map, where the north stretches). So try the view without
+  // drawing it: see where the places land, then correct the zoom and centre to fill the open box, twice; then animate.
+  const from = { center: W.getCenter(), zoom: W.getZoom() }
+  const pad = W.getPadding(), cont = W.getContainer()
+  // room for the card icons around each point, the zoom buttons on the right and the Latest finds strip below
+  const cw = cont.clientWidth, ch = cont.clientHeight
+  const box = cw >= 900 ? { l: (pad.left ?? 0) + 100, r: cw - 180, t: 130, b: ch - 240 }
+    : { l: 40, r: cw - 40, t: 130, b: ch - (pad.bottom ?? 0) - 60 } // phones: the sheet below is the map's bottom padding
+  let center = new maplibregl.LngLat(c.lng, c.lat), zoom = Math.min(maxZoom, Math.max(1.6, cam.zoom ?? 3))
+  for (let k = 0; k < 3; k++) {
+    W.jumpTo({ center, zoom })
+    const q = pts.map((p) => W.project(p)), xs = q.map((v) => v.x), ys = q.map((v) => v.y)
+    const ex = Math.max(...xs) - Math.min(...xs), ey = Math.max(...ys) - Math.min(...ys)
+    const mid = W.project(center)
+    center = W.unproject([mid.x + (Math.max(...xs) + Math.min(...xs)) / 2 - (box.l + box.r) / 2, mid.y + (Math.max(...ys) + Math.min(...ys)) / 2 - (box.t + box.b) / 2]).wrap()
+    const fit = Math.min((box.r - box.l) / Math.max(ex, 1), (box.b - box.t) / Math.max(ey, 1))
+    zoom = Math.min(maxZoom, Math.max(1.6, zoom + Math.log2(fit) * 0.9))
+  }
+  W.jumpTo(from)
+  const to = { center: [center.lng, center.lat] as [number, number], zoom }
+  if (REDUCE) W.easeTo({ ...to, duration: 0 })
+  else W.easeTo({ ...to, duration: 1600, easing: (t) => 1 - Math.pow(1 - t, 3) })
 }
 
 /** One feature per place. `best` ranks a group's best card (tier, then order); `pbest` the best one with a real

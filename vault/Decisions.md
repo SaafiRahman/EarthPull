@@ -126,6 +126,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - 2026-12-03: The Atlas has one view, Scroll; Pages (the book spread) was removed. Why: the developer said both aren't needed and Pages was from a previous design.
 
+- 2026-12-03: Sold places are hidden in the Atlas unless the player turns on "Show sold places". Why: the developer asked for it; sold entries cluttered the collection.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

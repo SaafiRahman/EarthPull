@@ -87,8 +87,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const [find, setFind] = useState('') // card search
   const [size, setSize] = useState<'S' | 'M' | 'L'>(() => (localStorage.getItem('ptp-album-size') as 'S' | 'M' | 'L') || 'M')
   const [open, setOpen] = useState<OwnedCard | null>(null)
-  // Owned only: hide places you sold (developer, 2026-12-03)
-  const [ownedOnly, setOwnedOnly] = useState(false)
+  // Sold places are hidden unless asked for (developer, 2026-12-03: "sold items should be hidden by default")
+  const [ownedOnly, setOwnedOnly] = useState(true)
   // Select cards to quick sell in one go (developer, 2026-12-03). Picking an entry sells its copies that can go: not
   // starred, not listed, not a limited run.
   const market = useMarket()
@@ -220,7 +220,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const showOnMap = () => {
     const pts = shown.map((o) => [o.card.lon, o.card.lat] as [number, number])
     close()
-    setTimeout(() => fitTo(pts), 60) // once the globe is back
+    setTimeout(() => fitTo(pts, 8, { trim: 0.1 }), 60) // once the globe is back; the farthest 10% left out
   }
 
   // Contents search: countries whose name matches, or that have a region that matches (then only those regions show)
@@ -319,14 +319,14 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
               { key: 'plain', label: 'Plain', dot: <i className="od-sw atb-sw od-sw-plain" />, on: variants.includes('plain') }]}
             onToggle={(k) => change(() => { const v = k as Variant | 'plain'; setVariants(variants.includes(v) ? variants.filter((x) => x !== v) : [...variants, v]) })}
             onClear={variants.length ? () => change(() => { setVariants([]) }) : undefined} />
-          <Menu label="Show" count={+localOnly + +starredOnly + +ownedOnly}
+          <Menu label="Show" count={+localOnly + +starredOnly + +!ownedOnly}
             items={[
               { key: 'local', label: 'Local only', dot: <i className="at-dot at-dot-local" />, on: localOnly },
               { key: 'starred', label: 'Starred only', dot: <i className="at-dot-star"><StarIcon on /></i>, on: starredOnly },
-              { key: 'owned', label: 'Hide sold places', dot: <i className="at-dot at-dot-owned" />, on: ownedOnly },
+              { key: 'owned', label: 'Show sold places', dot: <i className="at-dot at-dot-owned" />, on: !ownedOnly },
             ]}
             onToggle={(k) => change(() => { if (k === 'local') setLocalOnly(!localOnly); else if (k === 'starred') setStarredOnly(!starredOnly); else setOwnedOnly(!ownedOnly) })}
-            onClear={localOnly || starredOnly || ownedOnly ? () => change(() => { setLocalOnly(false); setStarredOnly(false); setOwnedOnly(false) }) : undefined} />
+            onClear={localOnly || starredOnly || !ownedOnly ? () => change(() => { setLocalOnly(false); setStarredOnly(false); setOwnedOnly(true) }) : undefined} />
           <select className="at-sort atb-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
             <option value="rarity">Rarest first</option>
             <option value="new">Newest first</option>
@@ -346,8 +346,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
             {variants.map((v) => <button key={v} className="atb-pill press" onClick={() => change(() => { setVariants(variants.filter((x) => x !== v)) })} aria-label={`Remove ${v === 'plain' ? 'Plain' : VARIANT_LABEL[v]}`}><i className={`od-sw atb-sw od-sw-${v}`} />{v === 'plain' ? 'Plain' : VARIANT_LABEL[v]}<b aria-hidden>×</b></button>)}
             {localOnly ? <button className="atb-pill press" onClick={() => change(() => { setLocalOnly(false) })} aria-label="Remove Local only"><i className="at-dot at-dot-local" />Local<b aria-hidden>×</b></button> : null}
             {starredOnly ? <button className="atb-pill press" onClick={() => change(() => { setStarredOnly(false) })} aria-label="Remove Starred only"><i className="at-dot-star"><StarIcon on /></i>Starred<b aria-hidden>×</b></button> : null}
-            {ownedOnly ? <button className="atb-pill press" onClick={() => change(() => { setOwnedOnly(false) })} aria-label="Show sold places again">Sold hidden<b aria-hidden>×</b></button> : null}
-            {tiers.length || variants.length || localOnly || starredOnly || ownedOnly ? <button className="atb-clear" onClick={() => change(() => { setTiers([]); setVariants([]); setLocalOnly(false); setStarredOnly(false); setOwnedOnly(false) })}>Clear all</button> : null}
+            {!ownedOnly ? <button className="atb-pill press" onClick={() => change(() => { setOwnedOnly(true) })} aria-label="Hide sold places again"><i className="at-dot at-dot-owned" />Sold shown<b aria-hidden>×</b></button> : null}
+            {tiers.length || variants.length || localOnly || starredOnly || !ownedOnly ? <button className="atb-clear" onClick={() => change(() => { setTiers([]); setVariants([]); setLocalOnly(false); setStarredOnly(false); setOwnedOnly(true) })}>Clear all</button> : null}
           </div>
           {market ? (
             <div className="atb-sell">
