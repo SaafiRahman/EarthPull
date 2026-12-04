@@ -10,7 +10,7 @@ export interface OwnedCard {
   /** Discovered but no copy left (sold): shown faded in the Atlas (2026-12-03) */
   gone?: boolean
 }
-export interface Copy { pullId: string; serial: number | null; listing?: string }
+export interface Copy { pullId: string; serial: number | null; listing?: string; fav?: boolean }
 
 /** One entry per card and variant (plain, foil, the other variants, Local-stamped): the lowest serial owned, copies, latest pull time. */
 export function ownedCards(pool: Pool, state: GameState): OwnedCard[] {
@@ -20,7 +20,7 @@ export function ownedCards(pool: Pool, state: GameState): OwnedCard[] {
     if (!card) continue
     const key = `${o.id}|${o.foil ? 'foil' : ''}|${o.variant ?? ''}|${o.local ?? ''}|${o.hometown ? 'home' : ''}`
     const cur = m.get(key)
-    const copy = o.pullId ? [{ pullId: o.pullId, serial: o.serial, listing: o.listing }] : []
+    const copy = o.pullId ? [{ pullId: o.pullId, serial: o.serial, listing: o.listing, fav: o.fav }] : []
     if (!cur) m.set(key, { key, card, serial: o.serial, copies: 1, at: o.at, hometown: !!o.hometown, foil: !!o.foil, variant: o.variant, local: o.local, each: copy })
     else {
       cur.each.push(...copy)

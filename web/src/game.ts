@@ -20,6 +20,7 @@ export interface Owned {
   local?: string // town the local pack was opened in
   pullId?: string // the real game: this copy's document, for selling it (market, 2026-12-03)
   listing?: string // the real game: the open market listing this copy is locked in
+  fav?: boolean // the real game: starred to keep; quick sell skips it (2026-12-03)
 }
 export interface Hometown { id: string; label: string; lat: number; lon: number }
 

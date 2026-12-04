@@ -44,6 +44,14 @@ describe('security rules', () => {
     await assertFails(setDoc(doc(db, 'pack_state/alice'), { packs: 99 }))
     await assertFails(setDoc(doc(db, 'mintCounts/wd:Q9202'), { minted: 0 }))
     await assertFails(setDoc(doc(db, 'pulls/forged'), { uid: 'alice', cardId: 'wd:Q9202', serial: 1 }))
+    await assertFails(updateDoc(doc(db, 'pulls/p1'), { serial: 2 }))
+  })
+  it('the owner may star a card, and change nothing else on it', async () => {
+    await assertSucceeds(updateDoc(doc(env.authenticatedContext('alice').firestore(), 'pulls/p1'), { fav: true }))
+    await assertFails(updateDoc(doc(env.authenticatedContext('alice').firestore(), 'pulls/p1'), { fav: 'yes' }))
+    await assertFails(updateDoc(doc(env.authenticatedContext('alice').firestore(), 'pulls/p1'), { fav: false, uid: 'bob' }))
+    await assertFails(updateDoc(doc(env.authenticatedContext('bob').firestore(), 'pulls/p1'), { fav: true }))
+    await assertFails(deleteDoc(doc(env.authenticatedContext('alice').firestore(), 'pulls/p1')))
   })
   it('serial counts are public', async () => {
     await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'mintCounts/wd:Q9202')))

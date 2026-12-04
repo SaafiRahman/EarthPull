@@ -250,6 +250,8 @@ describe('Quick sell', () => {
     await assert.rejects(quickSell(db, 'ann', [ok, gold]), refused('failed-precondition'))
     await assert.rejects(quickSell(db, 'ann', [listed]), refused('failed-precondition'))
     await assert.rejects(quickSell(db, 'ann', [bobs]), refused('not-found'))
+    const starred = await pullOf('ann', { fav: true })
+    await assert.rejects(quickSell(db, 'ann', [starred]), refused('failed-precondition'))
     await assert.rejects(quickSell(db, 'ann', []), refused('invalid-argument'))
     assert.equal((await db.doc(`pulls/${ok}`).get()).exists, true)
     assert.equal(await stamps('ann'), undefined)

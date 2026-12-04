@@ -30,6 +30,25 @@ export function TwoStep({ label, confirm, onGo, disabled, className }: { label: 
 }
 
 /** The card view's selling section: list one of your copies, see what the card sells for, cancel a listing. */
+/** A star: kept cards. Quick sell, Quick sell all and Sell duplicates skip starred cards (2026-12-03). */
+export function StarIcon({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" />
+    </svg>
+  )
+}
+export function StarButton({ on, onToggle, className = '', nested }: { on: boolean; onToggle: () => void; className?: string; /** inside another button: a span that acts as one */ nested?: boolean }) {
+  const props = {
+    className: `star press ${on ? 'is-on' : ''} ${className}`, 'aria-pressed': on, title: on ? 'Starred: quick sell leaves it alone' : 'Star to keep it',
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); onToggle() },
+  }
+  const body = <><StarIcon on={on} /><span>{on ? 'Starred' : 'Star'}</span></>
+  return nested
+    ? <span role="button" tabIndex={0} {...props} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onToggle() } }}>{body}</span>
+    : <button type="button" {...props}>{body}</button>
+}
+
 export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Copy[]; /** quick sell price per copy, null for limited runs */ quick: number | null }) {
   const m = useMarket()
   const prices = useCardPrices(cardId)
@@ -40,6 +59,11 @@ export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Cop
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const listed = copies.filter((c) => c.listing)
+  // Starred copies are kept: quick sell never takes them (developer, 2026-12-03)
+  const starred = copies.some((c) => c.fav)
+  const quickable = free.filter((c) => !c.fav)
+  const qPick = quickable.some((c) => c.pullId === pick) ? pick : quickable[0]?.pullId ?? ''
+  const extra = starred ? quickable : quickable.slice(1) // "the rest": keep one unless a starred copy is kept already
   if (!m || !copies.length) return null
   const n = Number(price)
   const ok = Number.isInteger(n) && n >= MIN_PRICE && n <= MAX_PRICE
@@ -51,7 +75,10 @@ export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Cop
   const left = MIN_PACKS_TO_SELL - m.opened
   return (
     <section className="sell" aria-label="Sell">
-      <h3 className="sell-h">Market</h3>
+      <div className="sell-top">
+        <h3 className="sell-h">Market</h3>
+        <StarButton on={starred} onToggle={async () => { try { await m.calls.star(copies.map((c) => c.pullId), !starred) } catch (e) { setMsg((e as Error).message) } }} />
+      </div>
       {prices ? (
         <div className="text-sm text-muted">
           {prices.lowest ? <p>Cheapest for sale: <b className="text-ink"><Cost n={prices.lowest.price} /></b>{serialText(prices.lowest) ? ` (${serialText(prices.lowest)})` : ''}</p> : <p>Nobody is selling this card right now.</p>}
@@ -87,19 +114,20 @@ export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Cop
               <p className="text-xs text-muted">{ok ? <>You get <Cost n={n - fee(n)} /> when it sells (5% fee).</> : <>From <Cost n={MIN_PRICE} />.</>}</p>
             </form>
           ) : null}
-      {quick != null && free.length ? (
+      {quick != null && quickable.length ? (
         <div className="sell-quick">
-          <p className="text-sm text-muted">Quick sell: the game buys {free.length > 1 ? 'a copy' : 'it'} straight away for <Cost n={quick} />. The card is gone for good.</p>
+          <p className="text-sm text-muted">Quick sell: the game buys {quickable.length > 1 ? 'a copy' : 'it'} straight away for <Cost n={quick} />. The card is gone for good.</p>
           <div className="sell-quick-row">
             <TwoStep label={<>Quick sell for <Cost n={quick} /></>} confirm="Tap again to sell" className="at-btn press"
-              onGo={async () => { try { await m.calls.quickSell([pick]); setMsg('Sold.') } catch (e) { setMsg((e as Error).message) } }} />
-            {free.length > 1 ? (
-              <TwoStep label={<>Sell all but one, <Cost n={quick * (free.length - 1)} /></>} confirm={`Tap again to sell ${free.length - 1}`} className="at-btn press"
-                onGo={async () => { try { await m.calls.quickSell(free.slice(1).map((c) => c.pullId)); setMsg(`Sold ${free.length - 1}.`) } catch (e) { setMsg((e as Error).message) } }} />
+              onGo={async () => { try { await m.calls.quickSell([qPick]); setMsg('Sold.') } catch (e) { setMsg((e as Error).message) } }} />
+            {extra.length > 1 || (starred && extra.length) ? (
+              <TwoStep label={<>{starred ? 'Sell the unstarred' : 'Sell all but one'}, <Cost n={quick * extra.length} /></>} confirm={`Tap again to sell ${extra.length}`} className="at-btn press"
+                onGo={async () => { try { await m.calls.quickSell(extra.map((c) => c.pullId)); setMsg(`Sold ${extra.length}.`) } catch (e) { setMsg((e as Error).message) } }} />
             ) : null}
           </div>
         </div>
-      ) : quick == null ? <p className="text-xs text-muted">Limited cards can't be quick sold. Sell them on the market.</p> : null}
+      ) : quick == null ? <p className="text-xs text-muted">Limited cards can't be quick sold. Sell them on the market.</p>
+        : starred && free.length ? <p className="text-xs text-muted">Starred, so quick sell leaves it alone. Unstar it to quick sell.</p> : null}
       {msg ? <p className="text-sm" role="status">{msg}</p> : null}
     </section>
   )

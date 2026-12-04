@@ -141,6 +141,7 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
       const p = pull.data()
       if (!p || p.uid !== uid) throw new MarketError('not-found', "That card isn't in your collection.")
       if (p.listing) throw new MarketError('failed-precondition', 'Take that card off the market first.')
+      if (p.fav) throw new MarketError('failed-precondition', 'Unstar that card first.')
       const price = quickPrice(p.tier as Tier, !!p.foil, (p.variant as Variant | undefined) ?? null)
       if (price == null) throw new MarketError('failed-precondition', "Limited cards can't be quick sold.")
       total += price

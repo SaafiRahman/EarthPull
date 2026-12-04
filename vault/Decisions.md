@@ -114,6 +114,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Discovered places count, not cards held.** A place counts as found once you've had it, even after selling it; the Atlas shows sold ones faded with "Sold". Quick sell all sells new cards too. Why: developer, "it's fine if they lose the place in the atlas, as long as it's been discovered".
 
+- **2026-12-03: Stars live on the card, written by the player.** `pulls/{id}.fav`, set straight from the game; rules let the owner change only that field, and quickSell refuses starred cards. Why: no server call needed for a toggle, and the server still enforces that a star protects the card.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

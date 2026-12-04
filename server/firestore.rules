@@ -15,7 +15,10 @@ service cloud.firestore {
     // Your own pulls only (friends' maps come later, through a function that checks the friendship)
     match /pulls/{pullId} {
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
-      allow write: if false;
+      // Star a card (2026-12-03): the owner may set `fav`, and nothing else
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fav']) && request.resource.data.fav is bool;
+      allow create, delete: if false;
     }
     // How many copies of each numbered card exist is public ("#7 of 10 claimed")
     // Who owns which copy stays private (serial documents carry the owner's uid); only functions read them

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CardBack, CardFace, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
 import { TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
-import { Cost, TwoStep } from './Market'
+import { Cost, StarButton, TwoStep } from './Market'
 import { useMarket } from './marketData'
 import { PACK_ARTS, Pack, PackFace, preloadPackArt } from './Pack'
 import { Reveal } from './Reveal'
@@ -146,10 +146,12 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         rotation: 0, scale: 0.08, autoAlpha: 0, duration: 0.34, ease: 'power2.in', stagger: 0.035 }, '+=0.06')
   }
   useEffect(() => { setSold([]); setSellNote('') }, [pulls])
+  // Starred cards (live from the player's cards, so the card view and the card agree) are kept
+  const favs = new Set(state.owned.filter((o) => o.fav && o.pullId).map((o) => o.pullId!))
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
-    // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not
-    return p.pullId && price != null && !sold.includes(p.pullId) ? [{ pullId: p.pullId, price }] : []
+    // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not, unless starred
+    return p.pullId && price != null && !sold.includes(p.pullId) && !favs.has(p.pullId) ? [{ pullId: p.pullId, price }] : []
   })
   const [phase, setPhase] = useState<'pack' | 'opening' | 'cards'>('pack')
   const [fakeFrom, setFakeFrom] = useState<Tier | null>(null)
@@ -484,6 +486,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 <div className="flip-face"><CardBack tier={p.card.tier} /></div>
                 <div className="flip-face flip-front">
                   {flipped[i] || featured === i ? <CardFace pool={pool} card={p.card} serial={p.serial} foil={p.foil} variant={p.variant} stamp={stamp(p)} /> : null}
+                  {market && flipped[i] && p.pullId && !sold.includes(p.pullId) ? (
+                    <StarButton nested className="rv-star" on={favs.has(p.pullId)} onToggle={() => { void market.calls.star([p.pullId!], !favs.has(p.pullId!)).catch((e) => setSellNote((e as Error).message)) }} />
+                  ) : null}
                   {flipped[i] && p.fresh ? <span className="rv-new" aria-label={`New card, ${p.fresh} Stamps`}>New <b>+<StampIcon />{p.fresh}</b></span> : null}
                 </div>
               </div>
@@ -535,7 +540,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         ) : null}
         {market && ready ? createPortal(<span ref={chip} className="op-stamps"><StampsChip stamps={heldStamps ?? market.stamps} onClick={() => {}} /></span>, document.body) : null}
         {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stamp(open)} onClose={() => setOpen(null)}
-          each={market && open.pullId && !sold.includes(open.pullId) ? [{ pullId: open.pullId, serial: open.serial }] : undefined} /> : null}
+          each={market && open.pullId && !sold.includes(open.pullId) ? [{ pullId: open.pullId, serial: open.serial, fav: favs.has(open.pullId) }] : undefined} /> : null}
         {featured >= 0 ? (
           <Reveal pool={pool} pull={pulls[featured]} stamp={stamp(pulls[featured])}
             onDone={() => {

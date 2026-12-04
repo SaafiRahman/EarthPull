@@ -13,7 +13,7 @@ import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
 import { TIERS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier } from './data'
-import { Cost, TwoStep } from './Market'
+import { Cost, TwoStep, StarIcon } from './Market'
 import { useMarket } from './marketData'
 import { discovered, stampOf, type GameState } from './game'
 import { fitTo } from './WorldMap'
@@ -358,10 +358,11 @@ const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen
 }) {
   return (
     <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''} ${o.gone ? 'is-gone' : ''}`} onClick={() => onOpen(o)}
-      aria-label={`${o.card.label}, ${o.card.tier}${o.gone ? ', sold' : ''}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
+      aria-label={`${o.card.label}, ${o.card.tier}${o.gone ? ', sold' : ''}${o.each.some((c) => c.fav) ? ', starred' : ''}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
       {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="at-ph" />}
       {o.copies > 1 ? <span className="at-copies">×{o.copies}</span> : null}
       {o.gone ? <span className="at-gone">Sold</span> : null}
+      {o.each.some((c) => c.fav) ? <span className="at-star" aria-label="Starred"><StarIcon on /></span> : null}
     </button>
   )
 }, (a, b) => a.o === b.o && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool
@@ -412,7 +413,7 @@ function SellDupes({ pool, state }: { pool: Pool; state: GameState }) {
       const key = `${o.id}|${o.foil ? 'foil' : ''}|${o.variant ?? ''}|${o.local ?? ''}|${o.hometown ? 'h' : ''}`
       if (!keep.has(key)) { keep.add(key); continue }
       const price = card ? quickPrice(card.tier, o.foil, o.variant) : null
-      if (o.pullId && !o.listing && price != null) out.push({ pullId: o.pullId, price })
+      if (o.pullId && !o.listing && !o.fav && price != null) out.push({ pullId: o.pullId, price })
     }
     return out
   }, [pool, state.owned])

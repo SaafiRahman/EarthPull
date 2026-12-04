@@ -8,7 +8,7 @@
 //   pulls (uid == me) every card they own
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
-import { collection, doc, getFirestore, onSnapshot, query, where, type Timestamp } from 'firebase/firestore'
+import { collection, doc, getFirestore, onSnapshot, query, updateDoc, where, type Timestamp } from 'firebase/firestore'
 import type { Daily } from './quests'
 import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
 import { useEffect, useMemo, useState } from 'react'
@@ -32,7 +32,7 @@ export function firebase(): FirebaseApp {
 }
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
-interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string }
+interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string; fav?: boolean }
 interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number; daily?: Daily }
 
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
@@ -113,6 +113,8 @@ export interface MarketCalls {
   buy: (listingId: string) => Promise<void>
   report: (listingId: string, reason: 'price' | 'other') => Promise<void>
   quickSell: (pullIds: string[]) => Promise<number> // resolves with the Stamps earned
+  /** Star a card to keep it (quick sell skips starred cards). Written straight to the card; the rules allow only `fav`. */
+  star: (pullIds: string[], on: boolean) => Promise<void>
 }
 
 async function call<T = unknown>(name: string, data: object): Promise<T> {
@@ -132,6 +134,10 @@ const MARKET: MarketCalls = {
   buy: async (listingId) => { await call('buyListing', { listingId }) },
   report: async (listingId, reason) => { await call('reportListing', { listingId, reason }) },
   quickSell: async (pullIds) => (await call<{ stamps: number }>('quickSell', { pullIds })).stamps,
+  star: async (pullIds, on) => {
+    const db = getFirestore(firebase())
+    try { await Promise.all(pullIds.map((id) => updateDoc(doc(db, 'pulls', id), { fav: on }))) } catch { throw new Error("Couldn't star that card. Try again in a moment.") }
+  },
 }
 
 export function useRemote(pool: Pool | null): Remote {
@@ -178,7 +184,7 @@ export function useRemote(pool: Pool | null): Remote {
     const owned: Owned[] = pulls.map((p) => ({
       id: p.cardId, serial: p.serial, at: p.at?.toMillis() ?? Date.now(),
       hometown: p.hometown || undefined, foil: p.foil || undefined, variant: p.variant, local: townOf(pool, p.localTown)?.label,
-      pullId: p.id, listing: p.listing,
+      pullId: p.id, listing: p.listing, fav: p.fav || undefined,
     })).sort((a, b) => a.at - b.at)
     // A brand-new player has no pack_state yet: the server starts them with a full stock
     const s: GameState = {
