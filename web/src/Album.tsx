@@ -300,58 +300,75 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
       </aside>
 
       <div className="at-main">
-        <header className="at-head">
-          <div className="at-title">
+        {/* The top of the Atlas, redesigned (developer, 2026-12-03: "fully redesign the entire top of this page"): the title
+            and progress with your Stamps; one toolbar (search, Rarity and Show menus, sort, view); then the filters in
+            use as pills, and the selling tools. */}
+        <header className="atb-head">
+          <div className="atb-title">
             <h1>Atlas</h1>
-            <p>{fmt(places)} of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · showing <b>{scope}</b></> : null}</p>
-          </div>
-          <label className="at-field at-find"><Icon i="search" /><input value={find} onChange={(e) => { setFind(e.target.value); setPage(0) }} placeholder="Search your places" aria-label="Search your places" /></label>
-          <div className="at-seg" role="tablist" aria-label="View">
-            {(['scroll', 'pages'] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>{v === 'scroll' ? 'Scroll' : 'Pages'}</button>
-            ))}
+            <p><b>{fmt(places)}</b> of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · <b>{scope}</b></> : null}</p>
+            <i className="atb-progress" aria-hidden><i style={{ width: `${Math.max(0.6, (places / pool.cards.length) * 100)}%` }} /></i>
           </div>
           {stamps}
         </header>
-        <div className="at-tools">
+
+        <div className="atb-bar">
           <button className="at-where-btn press" onClick={() => setWhereOpen(true)} aria-label="Choose a country or region">
             <span>{scope === 'all places' ? 'All places' : scope}</span><Icon i="chev" />
           </button>
-          <div className="at-chips" role="group" aria-label="Rarity">
-            {[null, ...TIERS].map((t) => (
-              <button key={t ?? 'all'} aria-pressed={t ? tiers.includes(t) : !tiers.length} className={`press ${(t ? tiers.includes(t) : !tiers.length) ? 'on' : ''}`}
-                onClick={() => { if (!t && !tiers.length) return; change(() => { setTiers(!t ? [] : tiers.includes(t) ? tiers.filter((x) => x !== t) : [...tiers, t]); setPage(0) }) }}>
-                {t ? <i className={`at-dot at-dot-${t.toLowerCase()}`} /> : null}{t ?? 'All rarities'}
-              </button>
-            ))}
-            {(['foil', 'special', 'local', 'starred'] as const).map((v) => (
-              <button key={v} aria-pressed={version === v} className={`press ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'starred' ? <i className="at-dot-star"><StarIcon on /></i> : <i className={`at-dot at-dot-${v}`} />}{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : v === 'local' ? 'Local' : 'Starred'}</button>
-            ))}
-            <button aria-pressed={ownedOnly} className={`press ${ownedOnly ? 'on' : ''}`} onClick={() => change(() => { setOwnedOnly(!ownedOnly); setPage(0) })}><i className="at-dot at-dot-owned" />Owned only</button>
-          </div>
-          <div className="at-right">
-          <select className="at-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
+          <label className="at-field atb-find"><Icon i="search" /><input value={find} onChange={(e) => { setFind(e.target.value); setPage(0) }} placeholder="Search your places" aria-label="Search your places" /></label>
+          <Menu label="Rarity" count={tiers.length} items={TIERS.map((t) => ({ key: t, label: t, dot: <i className={`at-dot at-dot-${t.toLowerCase()}`} />, on: tiers.includes(t) }))}
+            onToggle={(t) => change(() => { setTiers(tiers.includes(t as Tier) ? tiers.filter((x) => x !== t) : [...tiers, t as Tier]); setPage(0) })}
+            onClear={tiers.length ? () => change(() => { setTiers([]); setPage(0) }) : undefined} />
+          <Menu label="Show" count={(version ? 1 : 0) + (ownedOnly ? 1 : 0)}
+            items={[
+              ...(['foil', 'special', 'local', 'starred'] as const).map((v) => ({ key: v, label: VERSION_LABEL[v], dot: v === 'starred' ? <i className="at-dot-star"><StarIcon on /></i> : <i className={`at-dot at-dot-${v}`} />, on: version === v, group: 'Only' })),
+              { key: 'owned', label: 'Hide sold places', dot: <i className="at-dot at-dot-owned" />, on: ownedOnly, group: 'Places' },
+            ]}
+            onToggle={(k) => change(() => { if (k === 'owned') setOwnedOnly(!ownedOnly); else setVersion(version === k ? null : k as typeof version); setPage(0) })}
+            onClear={version || ownedOnly ? () => change(() => { setVersion(null); setOwnedOnly(false); setPage(0) }) : undefined} />
+          <select className="at-sort atb-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
             <option value="rarity">Rarest first</option>
             <option value="new">Newest first</option>
             <option value="name">A to Z</option>
           </select>
+          <span className="atb-gap" />
+          <div className="atb-seg" role="tablist" aria-label="View">
+            {(['scroll', 'pages'] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>{v === 'scroll' ? 'Scroll' : 'Pages'}</button>
+            ))}
+          </div>
           {view === 'scroll' ? (
-            <div className="at-sizes" role="group" aria-label="Card size">
+            <div className="at-sizes atb-sizes" role="group" aria-label="Card size">
               {(['S', 'M', 'L'] as const).map((z) => <button key={z} aria-pressed={size === z} className={`press ${size === z ? 'on' : ''}`} onClick={() => size !== z && change(() => setSize(z))} aria-label={`Card size ${z}`}><i className={`at-size-${z}`} /></button>)}
             </div>
           ) : null}
-          <button className="at-btn press" onClick={showOnMap} disabled={!shown.length}>Show on map</button>
-          </div>
+          <button className="atb-btn atb-map press" onClick={showOnMap} disabled={!shown.length}>Show on map</button>
         </div>
-        {/* Selling, under the Stamps count (developer, 2026-12-03) */}
-        {market ? (
-          <div className="at-sellrow">
-            {stamps ? <SellDupes pool={pool} state={state} /> : null}
-            <button className={`at-btn at-select press ${picking ? 'on' : ''}`} aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? 'Done selecting' : 'Select'}</button>
-            <button className="at-btn press" disabled={!pickable.length} onClick={() => { setPicking(true); setPicked(new Set(pickable.map((o) => o.key))) }}
-              title="Every card the filters show that can be quick sold">Select all{pickable.length ? ` ${fmt(pickable.length)}` : ''}</button>
+
+        <div className="atb-sub">
+          <div className="atb-pills">
+            <span className="atb-count">{fmt(shown.length)} shown</span>
+            {tiers.map((t) => <button key={t} className="atb-pill press" onClick={() => change(() => { setTiers(tiers.filter((x) => x !== t)); setPage(0) })} aria-label={`Remove ${t}`}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t}<b aria-hidden>×</b></button>)}
+            {version ? <button className="atb-pill press" onClick={() => change(() => { setVersion(null); setPage(0) })} aria-label={`Remove ${VERSION_LABEL[version]}`}>{VERSION_LABEL[version]}<b aria-hidden>×</b></button> : null}
+            {ownedOnly ? <button className="atb-pill press" onClick={() => change(() => { setOwnedOnly(false); setPage(0) })} aria-label="Show sold places again">Sold hidden<b aria-hidden>×</b></button> : null}
+            {tiers.length || version || ownedOnly ? <button className="atb-clear" onClick={() => change(() => { setTiers([]); setVersion(null); setOwnedOnly(false); setPage(0) })}>Clear all</button> : null}
           </div>
-        ) : null}
+          {market ? (
+            <div className="atb-sell">
+              {stamps ? <SellDupes pool={pool} state={state} /> : null}
+              {picking ? (
+                <button className="atb-btn press" onClick={stopPicking}>Cancel</button>
+              ) : (
+                <>
+                  <button className="atb-btn press" onClick={() => setPicking(true)}>Select</button>
+                  <button className="atb-btn press" disabled={!pickable.length} onClick={() => { setPicking(true); setPicked(new Set(pickable.map((o) => o.key))) }}
+                    title="Every card the filters show that can be quick sold">Select all {fmt(pickable.length)}</button>
+                </>
+              )}
+            </div>
+          ) : null}
+        </div>
 
         {!owned.length ? (
           <div className="at-scroll"><p className="at-none">Your atlas is empty. Open a pack to pull your first places.</p></div>
@@ -407,6 +424,49 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
 
 /** One card in the album. Memoised (2026-12-02, the Atlas lagged): a cell re-renders only when its own card changes,
  *  not every time more cards scroll into view or a filter elsewhere changes. */
+const VERSION_LABEL = { foil: 'Foil', special: 'Special', local: 'Local', starred: 'Starred' } as const
+
+/** A toolbar menu of on/off choices (the Atlas's Rarity and Show filters). Closes on a click outside or Escape. */
+function Menu({ label, count, items, onToggle, onClear }: {
+  label: string; count: number; items: { key: string; label: string; dot: ReactNode; on: boolean; group?: string }[]
+  onToggle: (key: string) => void; onClear?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('pointerdown', away); window.addEventListener('keydown', esc)
+    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', esc) }
+  }, [open])
+  const groups = [...new Set(items.map((x) => x.group ?? ''))]
+  return (
+    <div className="atb-menu" ref={box}>
+      <button className={`atb-btn atb-menu-btn press ${count ? 'is-set' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {label}{count ? <span className="atb-n">{count}</span> : null}
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open ? (
+        <div className="atb-pop rise" role="menu">
+          {groups.map((g) => (
+            <div key={g} className="atb-pop-group">
+              {g ? <span className="atb-pop-h">{g}</span> : null}
+              {items.filter((x) => (x.group ?? '') === g).map((x) => (
+                <button key={x.key} role="menuitemcheckbox" aria-checked={x.on} className={`atb-item ${x.on ? 'on' : ''}`} onClick={() => onToggle(x.key)}>
+                  <span className="atb-box" aria-hidden>{x.on ? <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}</span>
+                  {x.dot}{x.label}
+                </button>
+              ))}
+            </div>
+          ))}
+          {onClear ? <button className="atb-pop-clear" onClick={() => { onClear(); setOpen(false) }}>Clear</button> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen, pick }: {
   pool: Pool; o: OwnedCard; cls: string; lazy: boolean; drawn: boolean; deal: boolean; stamp: Stamp | undefined; onOpen: (o: OwnedCard) => void
   /** Selecting to quick sell: on, off, or no (can't be quick sold); undefined when not selecting */ pick?: 'on' | 'off' | 'no'
