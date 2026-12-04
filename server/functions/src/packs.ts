@@ -14,7 +14,8 @@
 //                            listing?, prevOwners?, boughtAt?, boughtFor? }   kind: normal | local | bought;
 //                          uid is the current owner (a market sale moves it, see market.ts)
 //   users/{uid}            { hometownCard? }                      the town picked for the first (hometown) pack
-//   found/{uid}~{cardId}   { at }                                 places this player has ever had (new-card Stamps)
+//   found/{uid}~{cardId}   { uid, cardId, at }                    places this player has ever had (new-card Stamps; the
+//                          Atlas shows sold ones as discovered, so the player may read their own)
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
@@ -352,7 +353,7 @@ async function payNew(db: Firestore, uid: string, pulls: Pull[], kind: 'normal' 
     const fresh = new Set(ids.filter((id, i) => !found[i].exists && !owned.has(id)))
     let bonus = 0
     for (const p of pulls) { delete p.fresh; if (fresh.has(p.cardId)) { p.fresh = NEW_CARD_STAMPS[p.tier]; bonus += p.fresh; fresh.delete(p.cardId) } }
-    refs.forEach((r, i) => { if (!found[i].exists) tx.set(r, { at: FieldValue.serverTimestamp() }) })
+    refs.forEach((r, i) => { if (!found[i].exists) tx.set(r, { uid, cardId: ids[i], at: FieldValue.serverTimestamp() }) })
     // Daily quests count the pack too (quests.ts); the whole daily field is rewritten so yesterday's counts don't linger
     const s = state.data() as PackState | undefined
     tx.set(state.ref, { stamps: stampsOf(s) + bonus, daily: bump(dailyOf(s, Date.now()), packProgress(kind, pulls)) }, { mergeFields: ['stamps', 'daily'] })

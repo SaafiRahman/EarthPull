@@ -140,6 +140,7 @@ export function useRemote(pool: Pool | null): Remote {
   const [home, setHome] = useState<string | undefined>()
   const [username, setName] = useState<string | null | undefined>()
   const [pulls, setPulls] = useState<PullDoc[] | null>(null)
+  const [found, setFound] = useState<string[]>([])
   const [location, setLocation] = useState<LocationAccess>('unknown')
   const [lastTown, setLastTown] = useState<string | undefined>()
 
@@ -153,6 +154,8 @@ export function useRemote(pool: Pool | null): Remote {
       onSnapshot(doc(db, 'pack_state', user.uid), (s) => setPack((s.data() as PackDoc | undefined) ?? {})),
       onSnapshot(doc(db, 'users', user.uid), (s) => { setHome(s.data()?.hometownCard as string | undefined); setName((s.data()?.username as string | undefined) ?? null) }),
       // Cards you buy arrive here and cards you sell leave (a sale moves the pull's uid)
+      // Every place ever had, sold ones too (the Atlas shows those as discovered)
+      onSnapshot(query(collection(db, 'found'), where('uid', '==', user.uid)), (s) => setFound(s.docs.map((d) => d.data().cardId as string)), () => setFound([])),
       onSnapshot(query(collection(db, 'pulls'), where('uid', '==', user.uid)), (s) => setPulls(s.docs.map((d) => ({ ...(d.data() as PullDoc), id: d.id })))),
     ]
     return () => offs.forEach((f) => f())
@@ -183,10 +186,10 @@ export function useRemote(pool: Pool | null): Remote {
       owned, mints: {}, hometown: townOf(pool, home),
       // Where the player is isn't known until they open a local pack; this only labels the section
       here: location === 'denied' ? null : { id: 'here', label: townOf(pool, lastTown)?.label ?? 'you', lat: 0, lon: 0 },
-      localDay: pack.localDay ?? null,
+      localDay: pack.localDay ?? null, found,
     }
     return refill(s)
-  }, [pool, pack, pulls, home, location, lastTown])
+  }, [pool, pack, pulls, home, location, lastTown, found])
 
   return {
     username,

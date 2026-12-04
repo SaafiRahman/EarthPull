@@ -7,6 +7,8 @@ export interface OwnedCard {
   hometown: boolean; foil: boolean; variant?: Variant; local?: string
   /** The real game: every copy in this entry, lowest serial first, for selling one (market, 2026-12-03) */
   each: Copy[]
+  /** Discovered but no copy left (sold): shown faded in the Atlas (2026-12-03) */
+  gone?: boolean
 }
 export interface Copy { pullId: string; serial: number | null; listing?: string }
 

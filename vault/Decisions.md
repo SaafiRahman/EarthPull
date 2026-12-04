@@ -112,6 +112,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Daily quests, counted and paid by the server.** Three a day from a list of eight, the same for everyone, reset at midnight UTC (a fixed time for all; local-time days would need the player's time zone on every call). Rewards 20 to 60 Stamps, about 90 a day if all three are done. Progress lives in `pack_state.daily`, rewritten whole so yesterday's counts never carry over. "Almost there" goals are only shown, not paid. Why: developer, "players love having something to work towards".
 
+- **2026-12-03: Discovered places count, not cards held.** A place counts as found once you've had it, even after selling it; the Atlas shows sold ones faded with "Sold". Quick sell all sells new cards too. Why: developer, "it's fine if they lose the place in the atlas, as long as it's been discovered".
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

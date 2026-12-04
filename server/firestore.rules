@@ -32,6 +32,11 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if false;
     }
+    // Places you have ever had (2026-12-03): your own, read only; the Atlas shows sold ones as discovered
+    match /found/{id} {
+      allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
     // Notifications (2026-12-03): your own only; the server writes them, you may only mark them read
     match /notifications/{id} {
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;

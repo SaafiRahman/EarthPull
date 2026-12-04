@@ -6,7 +6,7 @@ import { Album } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
 import { loadPool, type Pool, type Tier } from './data'
-import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
+import { MAX_PACKS, discovered, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
 import { HometownLocate, HometownPicker } from './Hometown'
 import { UsernamePicker } from './Username'
 import { Bell } from './Notices'
@@ -108,7 +108,7 @@ export default function App() {
   if (!state) return <p className="p-8 text-center text-muted">Loading your collection…</p>
   // The hometown question: the demo remembers it in this browser; the real game asks until the first pack is opened
   const skipKey = `ptp-skip-home-${remote.user?.uid ?? ''}`
-  const total = state.owned.length
+  const total = discovered(state).size // places discovered, sold ones too (2026-12-03; was every copy held)
   const counts = { Common: 0, Rare: 0, Epic: 0, Legendary: 0, Mythic: 0 } as Record<Tier, number>
   for (const o of state.owned) { const c = pool.byId.get(o.id); if (c) counts[c.tier]++ }
   const showHome = LIVE ? state.opened === 0 && !state.hometown && !skippedHome(skipKey) : askHome

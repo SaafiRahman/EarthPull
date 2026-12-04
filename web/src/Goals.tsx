@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react'
 import { STATES } from './Profile'
 import { StampIcon } from './Hud'
 import type { Pool } from './data'
-import type { GameState } from './game'
+import { discovered, type GameState } from './game'
 import { questsFor, todayOf, type Daily } from './quests'
 
 const LADDERS: { id: string; steps: number[]; label: (n: number) => string; count: (pool: Pool, s: GameState) => number }[] = [
   { id: 'places', steps: [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000], label: (n) => `Find ${n.toLocaleString('en-US')} places`,
-    count: (_, s) => new Set(s.owned.map((o) => o.id)).size },
+    count: (_, s) => discovered(s).size },
   { id: 'countries', steps: [3, 5, 9, 15, 25, 35], label: (n) => `Places in ${n} countries`,
     count: (pool, s) => new Set(s.owned.map((o) => { const r = pool.byId.get(o.id)?.region ?? ''; return pool.regions[r]?.country ?? r.slice(0, 2) })).size },
   { id: 'rare', steps: [5, 10, 25, 50, 100, 250, 500, 1000], label: (n) => `${n} Rare or better places`,

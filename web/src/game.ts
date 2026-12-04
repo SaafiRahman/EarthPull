@@ -32,7 +32,11 @@ export interface GameState {
   here: Hometown | null // where the player is, for local packs (demo: picked by hand; defaults to the hometown)
   localDay: string | null // day the last local pack was opened (YYYY-MM-DD, local time)
   opened: number // normal packs opened, ever
+  found?: string[] // real game: every place the player has ever had, sold ones too (server found/, 2026-12-03)
 }
+
+/** Places discovered: every place ever had, including ones sold since (the demo never sells, so it's what you hold). */
+export const discovered = (s: GameState): Set<string> => new Set([...s.owned.map((o) => o.id), ...(s.found ?? [])])
 
 const KEY = 'ptp-demo-v1'
 

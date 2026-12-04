@@ -15,7 +15,7 @@ import { ownedCards, type OwnedCard } from './Collection'
 import { TIERS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier } from './data'
 import { Cost, TwoStep } from './Market'
 import { useMarket } from './marketData'
-import { stampOf, type GameState } from './game'
+import { discovered, stampOf, type GameState } from './game'
 import { fitTo } from './WorldMap'
 import './pages.css'
 
@@ -59,7 +59,16 @@ function buildTree(pool: Pool, owned: OwnedCard[]): CountryRow[] {
 export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: GameState; onClose: () => void; /** the Stamps chip, top right */ stamps?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const owned = useMemo(() => ownedCards(pool, state), [pool, state])
+  // What you hold, plus places you discovered and sold since (developer, 2026-12-03: "as long as it's been discovered"),
+  // shown faded with "Sold"
+  const owned = useMemo(() => {
+    const held = ownedCards(pool, state), have = new Set(held.map((o) => o.card.id))
+    const gone: OwnedCard[] = [...discovered(state)].filter((id) => !have.has(id)).flatMap((id) => {
+      const card = pool.byId.get(id)
+      return card ? [{ key: `gone:${id}`, card, serial: null, copies: 0, at: 0, hometown: false, foil: false, each: [], gone: true }] : []
+    })
+    return [...held, ...gone]
+  }, [pool, state])
   const tree = useMemo(() => buildTree(pool, owned), [pool, owned])
   const places = useMemo(() => new Set(owned.map((o) => o.card.id)).size, [owned])
 
@@ -348,10 +357,11 @@ const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen
   pool: Pool; o: OwnedCard; cls: string; lazy: boolean; drawn: boolean; deal: boolean; stamp: Stamp | undefined; onOpen: (o: OwnedCard) => void
 }) {
   return (
-    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''}`} onClick={() => onOpen(o)}
-      aria-label={`${o.card.label}, ${o.card.tier}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
+    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''} ${o.gone ? 'is-gone' : ''}`} onClick={() => onOpen(o)}
+      aria-label={`${o.card.label}, ${o.card.tier}${o.gone ? ', sold' : ''}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
       {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="at-ph" />}
       {o.copies > 1 ? <span className="at-copies">×{o.copies}</span> : null}
+      {o.gone ? <span className="at-gone">Sold</span> : null}
     </button>
   )
 }, (a, b) => a.o === b.o && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool

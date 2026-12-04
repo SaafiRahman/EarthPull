@@ -22,6 +22,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'mintCounts/wd:Q9202'), { minted: 1, cap: 1 })
     await setDoc(doc(db, 'listings/l1'), { status: 'open', sellerUid: 'alice', price: 50 })
     await setDoc(doc(db, 'reports/l1_bob'), { reporterUid: 'bob' })
+    await setDoc(doc(db, 'found/alice~wd:Q9202'), { uid: 'alice', cardId: 'wd:Q9202' })
     await setDoc(doc(db, 'notifications/n1'), { uid: 'alice', kind: 'sold', price: 50, read: false })
   })
 })
@@ -66,5 +67,10 @@ describe('security rules', () => {
     await assertFails(updateDoc(doc(bob, 'notifications/n1'), { read: true }))
     await assertFails(setDoc(doc(alice, 'notifications/forged'), { uid: 'alice', kind: 'sold', read: false }))
     await assertFails(deleteDoc(doc(alice, 'notifications/n1')))
+  })
+  it('found places: read your own, write none', async () => {
+    await assertSucceeds(getDoc(doc(env.authenticatedContext('alice').firestore(), 'found/alice~wd:Q9202')))
+    await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'found/alice~wd:Q9202')))
+    await assertFails(setDoc(doc(env.authenticatedContext('alice').firestore(), 'found/alice~x'), { uid: 'alice', cardId: 'x' }))
   })
 })

@@ -4,7 +4,7 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import type { OwnedCard } from './Collection'
 import { TIERS, distanceKm, type Pool, type Tier } from './data'
-import type { GameState } from './game'
+import { discovered, type GameState } from './game'
 import { SettingsRows } from './Hud'
 import { TIER_HEX } from './Survey'
 
@@ -58,7 +58,7 @@ export function Profile({ pool, state, owned, onClose, account, name }: {
             <button className="h-close press" onClick={onClose} aria-label="Close">×</button>
           </header>
           <div className="h-panel h-stats">
-            {stat(owned.length ? new Set(owned.map((o) => o.card.id)).size : 0, `places found of ${pool.cards.length.toLocaleString('en-US')}`)}
+            {stat(discovered(state).size, `places found of ${pool.cards.length.toLocaleString('en-US')}`)}
             {stat(state.opened, 'packs opened')}
             {stat(countries, `of ${allCountries} countries`)}
             {stat(special, 'foil copies')}
