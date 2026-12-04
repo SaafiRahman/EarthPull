@@ -87,6 +87,13 @@
   animation: sv-sheen 5s ease-in-out infinite alternate; }
 .tilt.sv[data-on] .sv-sheen, .motion-tilt .jc > .tilt.sv .sv-sheen { animation: none; background-position: calc(var(--mx) * 1.2 - 10%) 0; }
 @keyframes sv-sheen { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+/* While the card is tilted (pointer over it, or a phone's motion sensor) every foil follows the light instead of its idle
+   loop (developer, 2026-12-03: reverse foil "doesn't move when you tilt"). Positions stay within 0-100% so the gradients never show their edge. */
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-fsheen,
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-rev::after,
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-etch::after { animation: none; background-position: var(--mx) 0; }
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) :is(.sv-rev, .sv-etch) { animation: none; background-position: 0 0, var(--mx) var(--my); }
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-rev { background-position: calc(var(--mx) * .4) calc(var(--my) * .4), var(--mx) var(--my); }
 
 /* The name, facts and footer (a box of their own so a full art can lay them over the photo) */
 .sv-low { flex: 1; min-height: 0; display: flex; flex-direction: column; }
