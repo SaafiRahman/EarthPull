@@ -2,6 +2,7 @@
 // as the screen allows on the left, then its tags, name, region, facts, your copies and links, and on the real game the
 // Market box (prices and selling). Phones: one column, the card first. Esc or the close button goes back.
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CardFace, kindLabel, type Stamp } from './Card'
 import { VARIANT_LABEL, countryName, quickPrice, loadDetail, regionName, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
 import type { Copy } from './Collection'
@@ -41,7 +42,9 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
   const region = regionName(pool, card.region), country = countryName(pool, card.region)
   const tier = TIER_HEX[card.tier]
 
-  return (
+  // In a portal on <body>: inside the Atlas (its own stacking context) the side rail covered the view's close button
+  // (developer, 2026-12-03: "there's no X button")
+  return createPortal(
     <div className="cv" role="dialog" aria-modal="true" aria-label={card.label}>
       <div className="cv-in">
         <div className="cv-card rise">
@@ -90,5 +93,5 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" aria-hidden><path d="m6 6 12 12M18 6 6 18" /></svg>
       </button>
     </div>
-  )
+  , document.body)
 }
