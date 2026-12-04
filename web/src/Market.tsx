@@ -40,10 +40,10 @@ export function StarIcon({ on }: { on: boolean }) {
 }
 export function StarButton({ on, onToggle, className = '', nested }: { on: boolean; onToggle: () => void; className?: string; /** inside another button: a span that acts as one */ nested?: boolean }) {
   const props = {
-    className: `star press ${on ? 'is-on' : ''} ${className}`, 'aria-pressed': on, title: on ? 'Starred: quick sell leaves it alone' : 'Star to keep it',
+    className: `star press ${on ? 'is-on' : ''} ${className}`, 'aria-pressed': on, 'aria-label': 'Star', title: on ? 'Starred: quick sell leaves it alone' : 'Star to keep it',
     onClick: (e: React.MouseEvent) => { e.stopPropagation(); onToggle() },
   }
-  const body = <><StarIcon on={on} /><span>{on ? 'Starred' : 'Star'}</span></>
+  const body = <><StarIcon on={on} /></>
   return nested
     ? <span role="button" tabIndex={0} {...props} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onToggle() } }}>{body}</span>
     : <button type="button" {...props}>{body}</button>

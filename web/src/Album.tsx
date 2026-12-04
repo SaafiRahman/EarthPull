@@ -79,7 +79,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const [allRegions, setAllRegions] = useState<string | null>(null)
   const [where, setWhere] = useState('') // contents search: countries and regions
   const [tier, setTier] = useState<Tier | null>(null)
-  const [version, setVersion] = useState<'foil' | 'special' | 'local' | null>(null) // only foils, other variants or Local-stamped cards
+  const [version, setVersion] = useState<'foil' | 'special' | 'local' | 'starred' | null>(null) // only foils, other variants, Local-stamped or starred cards
   const [sort, setSort] = useState<Sort>('rarity')
   const [find, setFind] = useState('') // card search
   const [view, setView] = useState<'scroll' | 'pages'>(() => (localStorage.getItem('ptp-album-view') === 'pages' ? 'pages' : 'scroll'))
@@ -103,7 +103,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const needle = find.trim().toLowerCase()
   const shown = useMemo(() => owned
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
+      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : version === 'starred' ? o.each.some((c) => c.fav) : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
         : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at),
@@ -293,8 +293,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
                 {t ? <i className={`at-dot at-dot-${t.toLowerCase()}`} /> : null}{t ?? 'All rarities'}
               </button>
             ))}
-            {(['foil', 'special', 'local'] as const).map((v) => (
-              <button key={v} aria-pressed={version === v} className={`press ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}><i className={`at-dot at-dot-${v}`} />{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : 'Local'}</button>
+            {(['foil', 'special', 'local', 'starred'] as const).map((v) => (
+              <button key={v} aria-pressed={version === v} className={`press ${version === v ? 'on' : ''}`} onClick={() => change(() => { setVersion(version === v ? null : v); setPage(0) })}>{v === 'starred' ? <i className="at-dot-star"><StarIcon on /></i> : <i className={`at-dot at-dot-${v}`} />}{v === 'foil' ? 'Foil' : v === 'special' ? 'Special' : v === 'local' ? 'Local' : 'Starred'}</button>
             ))}
           </div>
           <div className="at-right">

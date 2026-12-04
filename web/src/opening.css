@@ -72,5 +72,5 @@
 .op-stamps { position: fixed; z-index: 60; right: 36px; top: 36px; display: block; }
 @media (max-width: 899px) { .op-stamps { right: 12px; top: 12px; } }
 /* The star under a revealed card in the opening (developer: not over the card) */
-.star.rv-star { position: absolute; z-index: 8; left: 50%; top: calc(100% + 10px); translate: -50% 0; padding: 4px 10px; white-space: nowrap; }
+.star.rv-star { position: absolute; z-index: 8; left: 50%; top: calc(100% + 10px); translate: -50% 0; padding: 6px; }
 .pack-row.has-stars { padding-bottom: 46px; }
