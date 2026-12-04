@@ -124,6 +124,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - 2026-12-03: Atlas filters moved from eleven chips to two dropdowns (Rarity, Show) with the active ones as removable pills. Why: the developer said the top of the page didn't fit together; dropdowns keep one tidy toolbar and the pills still show what's filtered.
 
+- 2026-12-03: The Atlas has one view, Scroll; Pages (the book spread) was removed. Why: the developer said both aren't needed and Pages was from a previous design.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

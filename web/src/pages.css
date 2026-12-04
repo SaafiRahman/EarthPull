@@ -87,11 +87,6 @@
   color: #1c1d20; background: var(--ch-ink); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
 
 /* Pages: two leaves of six */
-.at-spread { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; padding: 16px 0 8px; }
-.at-leaf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 20px; background: #212226; border: 1px solid var(--ch-line); }
-.at-empty { display: flex; align-items: flex-end; padding: 8px; border: 1.5px dashed rgba(236,236,234,.22); color: var(--ch-dim); font: 700 11.5px var(--ch-font); }
-.at-foot { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 10px 0 22px; font: 600 14px var(--ch-font); color: var(--ch-muted); }
-.at-foot .at-btn { width: 38px; padding: 0; font-size: 20px; }
 
 @media (max-width: 1180px) { .at-contents { width: 236px; padding-left: 20px; padding-right: 18px; } .at-main { padding-left: 28px; padding-right: 28px; } .at-scroll { margin: 0 -28px; padding: 0 28px 40px; } .at-group > h3 { margin: 0 -28px; padding-left: 28px; padding-right: 28px; } .at-find { width: 180px; } .at-tools { flex-wrap: wrap; } .at-tools .at-chips { flex-basis: 100%; } }
 
@@ -117,8 +112,6 @@
   .at-group > h3 { margin: 0 -16px; padding: 14px 16px 10px; font-size: 17px; flex-wrap: wrap; }
   .at-scroll-S { --cw: 92px; } .at-scroll-M { --cw: 136px; } .at-scroll-L { --cw: 100%; }
   .at-grid { gap: 12px; }
-  .at-spread-one { grid-template-columns: 1fr; }
-  .at-spread-one .at-leaf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
 }
 
 /* ---- Card view: beside the rail, card | info | market */
