@@ -47,7 +47,7 @@ function coords(lat: number, lon: number) {
 }
 
 /** Stars for a Starlight card, scattered the same way every time for the same place. */
-function Stars({ seed, n }: { seed: string; n: number }) {
+function Stars({ seed, n, cls = '' }: { seed: string; n: number; cls?: string }) {
   let a = 7
   for (let i = 0; i < seed.length; i++) a = (a * 31 + seed.charCodeAt(i)) % 2147483647
   const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
@@ -57,10 +57,12 @@ function Stars({ seed, n }: { seed: string; n: number }) {
     const x = 2 + r() * 96, y = 2 + r() * 96, big = r() < 0.15, c = cols[Math.floor(r() * cols.length)]
     if (big) {
       const z = 3 + r() * 1.5
-      out.push(<path key={i} d={`M${x} ${y - z}L${x + 0.5} ${y - 0.5}L${x + z} ${y}L${x + 0.5} ${y + 0.5}L${x} ${y + z}L${x - 0.5} ${y + 0.5}L${x - z} ${y}L${x - 0.5} ${y - 0.5}Z`} fill={c} />)
-    } else out.push(<circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={(0.25 + r() * 0.45).toFixed(2)} fill={c} opacity={(0.5 + r() * 0.5).toFixed(2)} />)
+      out.push(<path key={i} className="sv-tw sv-tw-big" style={{ animationDelay: `-${(r() * 4).toFixed(2)}s`, animationDuration: `${(2.6 + r() * 2).toFixed(2)}s` }}
+        d={`M${x} ${y - z}L${x + 0.5} ${y - 0.5}L${x + z} ${y}L${x + 0.5} ${y + 0.5}L${x} ${y + z}L${x - 0.5} ${y + 0.5}L${x - z} ${y}L${x - 0.5} ${y - 0.5}Z`} fill={c} />)
+    } else out.push(<circle key={i} className="sv-tw" style={{ animationDelay: `-${(r() * 5).toFixed(2)}s`, animationDuration: `${(1.8 + r() * 3).toFixed(2)}s` }}
+      cx={x.toFixed(1)} cy={y.toFixed(1)} r={(0.25 + r() * 0.45).toFixed(2)} fill={c} opacity={(0.5 + r() * 0.5).toFixed(2)} />)
   }
-  return <svg className="sv-stars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>{out}</svg>
+  return <svg className={`sv-stars ${cls}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>{out}</svg>
 }
 
 function setCode(pool: Pool, card: IndexCard) {
@@ -116,7 +118,7 @@ export function SurveyFace({ pool, card, serial, stamp, foil: foilFlag = false, 
           {t === 'Epic' || t === 'Legendary' || t === 'Mythic' ? <svg className="sv-pat" viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice" aria-hidden><path d={CONTOURS} /></svg> : null}
           {t === 'Epic' || t === 'Legendary' || t === 'Mythic' ? <><i className="sv-cor tl" /><i className="sv-cor tr" /><i className="sv-cor bl" /><i className="sv-cor br" /></> : null}
           {t === 'Mythic' && v !== 'obsidian' ? [[8, 4], [88, 30], [12, 62], [90, 70], [50, 95]].map(([x, y], i) => <i key={i} className="sv-spark" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.45}s` }} />) : null}
-          {v === 'reverse' ? <i className="sv-rev" /> : v === 'etched' ? <i className="sv-etch" /> : v === 'obsidian' ? <i className="sv-gloss" /> : v === 'starlight' ? <Stars seed={card.id + 'p'} n={40} /> : null}
+          {v === 'reverse' ? <i className="sv-rev" /> : v === 'etched' ? <i className="sv-etch" /> : v === 'obsidian' ? <i className="sv-gloss" /> : v === 'starlight' ? <><Stars seed={card.id + 'p'} n={40} cls="sv-stars-far" /><i className="sv-shoot" /></> : null}
         </div> : null}
         <div className="sv-top">
           <svg viewBox="0 0 16 16" aria-hidden><path d={TYPE_ICON[card.type]} fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
@@ -134,7 +136,7 @@ export function SurveyFace({ pool, card, serial, stamp, foil: foilFlag = false, 
               ))}
             </> : null}
             {foil || v === 'etched' ? <i className="sv-sheen" /> : null}
-            {v === 'starlight' ? <Stars seed={card.id} n={28} /> : null}
+            {v === 'starlight' ? <Stars seed={card.id} n={28} cls="sv-stars-near" /> : null}
             {size !== 'sm' && !full ? <span className="sv-co tabular-nums">{glitch ? coords(card.lat, card.lon).replace(/[0-9](?=′)/, '█').replace(/0/g, 'Ø') : coords(card.lat, card.lon)}</span> : null}
             {t === 'Common' && !v ? <svg className="sv-x" viewBox="0 0 20 20" aria-hidden><path d="M10 0v7M10 13v7M0 10h7M13 10h7" /></svg> : null}
             {stamp ? <span className="sv-stamp"><StampSticker stamp={stamp} /></span> : null}

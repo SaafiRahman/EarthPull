@@ -150,6 +150,34 @@
 .sv-scan { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px); }
 .sv-v-glitch .sv-nm { text-shadow: -.8cqw 0 rgba(255,0,90,.75), .8cqw 0 rgba(0,220,255,.75); }
 .sv-v-glitch .sv-top { clip-path: polygon(0 0, 100% 0, 100% 40%, 92% 40%, 92% 62%, 100% 62%, 100% 100%, 0 100%); }
+/* Animated (developer, 2026-12-03). Starlight: stars twinkle, the two star layers drift apart as the card tilts (depth),
+   and a shooting star crosses now and then. Glitched: slices jump, the colour split flickers, scan lines roll. */
+.sv-tw { transform-box: fill-box; transform-origin: center; animation: sv-twinkle 3s ease-in-out infinite; }
+.sv-tw-big { animation-name: sv-sparkle; }
+@keyframes sv-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes sv-sparkle { 0%, 100% { opacity: .5; transform: scale(.55) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+.sv-stars { transition: transform .25s ease-out; }
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-stars-far { transform: translate(calc((var(--mx) - 50%) * -.03), calc((var(--my) - 50%) * -.03)); }
+:is(.tilt.sv[data-on], .motion-tilt .jc > .tilt.sv) .sv-stars-near { transform: translate(calc((var(--mx) - 50%) * .07), calc((var(--my) - 50%) * .07)); }
+.sv-shoot { position: absolute; z-index: 2; left: 0; top: 0; width: 22cqw; height: .5cqw; pointer-events: none; border-radius: 1cqw; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.95)); transform-origin: right center; animation: sv-shoot 7s ease-in 2s infinite; }
+@keyframes sv-shoot {
+  0% { opacity: 0; transform: translate(10cqw, 6cqw) rotate(22deg); }
+  2% { opacity: 1; }
+  9% { opacity: 0; transform: translate(70cqw, 30cqw) rotate(22deg); }
+  100% { opacity: 0; transform: translate(70cqw, 30cqw) rotate(22deg); }
+}
+.sv-v-glitch .sv-slice img { animation: sv-slip 3.2s steps(1) infinite; }
+.sv-v-glitch .sv-slice:nth-of-type(2) img { animation-duration: 4.1s; animation-delay: -1.3s; }
+.sv-v-glitch .sv-slice:nth-of-type(3) img { animation-duration: 2.7s; animation-delay: -.6s; }
+@keyframes sv-slip { 0%, 100% { translate: 0 0; } 62% { translate: -6cqw 0; } 66% { translate: 4cqw 0; } 70% { translate: 0 0; } 88% { translate: 9cqw 0; } 90% { translate: 0 0; } }
+.sv-v-glitch .sv-ph .g1 { animation: sv-split 2.3s steps(1) infinite; }
+.sv-v-glitch .sv-ph .g2 { animation: sv-split 2.3s steps(1) infinite reverse; }
+@keyframes sv-split { 0%, 100% { translate: 0 0; opacity: .45; } 40% { translate: -1.6cqw 0; opacity: .7; } 44% { translate: 1cqw .4cqw; } 48% { translate: 0 0; opacity: .45; } 80% { translate: 2cqw 0; opacity: .6; } 83% { translate: 0 0; opacity: .45; } }
+.sv-scan { animation: sv-roll 1.2s linear infinite; }
+@keyframes sv-roll { to { background-position: 0 3px; } }
+.sv-v-glitch .sv-nm { animation: sv-jit 2.9s steps(1) infinite; }
+@keyframes sv-jit { 0%, 100% { translate: 0 0; } 70% { translate: .6cqw 0; text-shadow: -1.4cqw 0 rgba(255,0,90,.8), 1.4cqw 0 rgba(0,220,255,.8); } 73% { translate: -.4cqw 0; } 76% { translate: 0 0; } }
 /* Obsidian, the 1 of 1: black glass, only the rarity edge in colour */
 .tilt.sv-v-obsidian { --frame: #0d0d0f; --paper: linear-gradient(160deg, #1c1d21, #0b0b0d); --tick: #f1f1ee; --band: transparent; --bline: transparent; --fw: 1.6cqw;
   --phc: rgba(241,241,238,.25); --phl: 1px; --cor: transparent; animation: none; }
@@ -164,5 +192,6 @@
   animation: sv-sheen 5s ease-in-out infinite alternate; }
 
 /* Grids show many cards at once: keep them still */
-.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen, .sv-sm .sv-rev, .sv-sm .sv-rev::after, .sv-sm .sv-etch, .sv-sm .sv-etch::after, .sv-sm .sv-gloss { animation: none; }
-@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen, .sv .sv-rev, .sv .sv-rev::after, .sv .sv-etch, .sv .sv-etch::after, .sv .sv-gloss { animation: none !important; } }
+.tilt.sv-sm, .sv-sm .sv-fsheen, .sv-sm .sv-spark, .sv-sm .sv-sheen, .sv-sm .sv-rev, .sv-sm .sv-rev::after, .sv-sm .sv-etch, .sv-sm .sv-etch::after, .sv-sm .sv-gloss, .sv-sm .sv-tw, .sv-sm .sv-slice img, .sv-sm .g1, .sv-sm .g2, .sv-sm .sv-scan, .sv-sm .sv-nm { animation: none; }
+.sv-sm .sv-shoot { display: none; }
+@media (prefers-reduced-motion: reduce) { .tilt.sv, .sv .sv-fsheen, .sv .sv-spark, .sv .sv-sheen, .sv .sv-rev, .sv .sv-rev::after, .sv .sv-etch, .sv .sv-etch::after, .sv .sv-gloss, .sv .sv-tw, .sv .sv-shoot, .sv .sv-slice img, .sv .g1, .sv .g2, .sv .sv-scan, .sv .sv-nm { animation: none !important; } }
