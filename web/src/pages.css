@@ -122,7 +122,7 @@
 }
 
 /* ---- Card view: beside the rail, card | info | market */
-.cv { position: fixed; z-index: 40; inset: 0 0 0 104px; overflow-y: auto; background: var(--ch-ground, #1c1d20); color: #ececea; font-family: "Public Sans", system-ui, sans-serif; }
+.cv { position: fixed; z-index: 40; inset: 0; /* whole screen: during a pack opening there's no side rail to sit beside (2026-12-03) */ overflow-y: auto; background: var(--ch-ground, #1c1d20); color: #ececea; font-family: "Public Sans", system-ui, sans-serif; }
 .cv-in { display: flex; align-items: flex-start; gap: 48px; max-width: 1320px; min-height: 100%; margin: 0 auto; padding: 64px 90px 48px 70px; box-sizing: border-box; }
 .cv-card { flex: none; width: min(410px, (100dvh - 128px) * 5 / 7); aspect-ratio: 5/7; }
 .cv-info { flex: 1; min-width: 0; max-width: 420px; display: flex; flex-direction: column; }
@@ -146,7 +146,7 @@
 .cv-credits { margin: 22px 0 0; font-size: 12px; line-height: 1.5; color: #7d8187; }
 .cv-credits a { color: #a3a6ab; }
 .cv-side { flex: none; width: 320px; }
-.cv-close { position: fixed; z-index: 41; top: 26px; right: 30px; width: 42px; height: 42px; display: grid; place-items: center; color: #ececea; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.3); }
+.cv-close { position: fixed; z-index: 41; top: 26px; left: 30px; /* left: the Stamps counter is top right */ width: 42px; height: 42px; display: grid; place-items: center; color: #ececea; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.3); }
 .cv-close:hover { border-color: #ececea; }
 .cv-close svg { width: 18px; height: 18px; }
 /* The Market box inside the card view */
@@ -155,6 +155,7 @@
 @media (max-width: 1180px) { .cv-in { flex-wrap: wrap; padding: 64px 40px 40px; gap: 32px; } .cv-side { width: 100%; max-width: 420px; margin-left: calc(min(410px, (100dvh - 128px) * 5 / 7) + 32px); } }
 @media (max-width: 899px) {
   .cv { inset: 0 0 calc(76px + env(safe-area-inset-bottom)) 0; }
+  .cv-close { top: calc(12px + env(safe-area-inset-top)); left: 12px; }
   .cv-in { flex-direction: column; gap: 22px; padding: calc(64px + env(safe-area-inset-top)) 16px 32px; }
   .cv-card { width: min(100%, (100dvh - 140px) * 5 / 7); margin: 0 auto; }
   .cv-info, .cv-side { max-width: none; width: 100%; margin: 0; }
