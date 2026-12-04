@@ -2,7 +2,7 @@
 // about 40). The server keeps a few running totals per player (pack_state/{uid}.stats) and, whenever they change (a
 // pack, a market sale or purchase, a quest claim), pays every achievement step newly reached in the same transaction:
 // pack_state.ach records { [id]: when }, pack_state.stamps goes up. Nothing can be claimed twice or faked from the
-// browser (pack_state is server-only). The website has the same list (web/src/achievements.ts): keep the two in step.
+// browser (pack_state is server-only). The website has the same list (web/src/awards.ts): keep the two in step.
 //
 // Players from before achievements: their totals are rebuilt once from their history (syncAchievements), and what
 // they had already reached is paid then.
