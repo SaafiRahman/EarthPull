@@ -93,9 +93,12 @@
 
 /* ── Variants (data.ts VARIANTS) ── */
 /* Reverse foil: the paper shines, the photo stays plain */
-.sv-rev { position: absolute; inset: 0; pointer-events: none; background-size: auto, 260% 100%; animation: sv-sheen 6s ease-in-out infinite alternate;
-  background-image: repeating-linear-gradient(135deg, transparent 0 1.2cqw, rgba(255,255,255,.55) 1.2cqw 1.6cqw), linear-gradient(115deg, #ffd0de, #fff0b8 30%, #c8f5ec 55%, #d3e2ff 75%, #e6d6ff); }
-.sv-rev::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.8) 45%, transparent 60%) 0 0 / 260% 100%; animation: sv-sheen 4s ease-in-out infinite alternate; }
+.sv-rev { position: absolute; inset: 0; pointer-events: none; background-size: auto, 240% 240%; animation: sv-sheen 6s ease-in-out infinite alternate;
+  /* Stronger (developer, 2026-12-03: "a bit too weak"): saturated rainbow bands, bolder foil lines, a brighter sweep */
+  background-image: repeating-linear-gradient(135deg, rgba(40,30,60,.07) 0 1cqw, rgba(255,255,255,.75) 1cqw 1.5cqw, transparent 1.5cqw 2cqw),
+    linear-gradient(115deg, #ff9cbd, #ffd86b 14%, #8ff0c9 28%, #7fb6ff 42%, #c79bff 56%, #ff9cbd 70%, #ffd86b 84%, #8ff0c9); }
+.sv-rev::after { content: ''; position: absolute; inset: 0; mix-blend-mode: overlay; background: linear-gradient(115deg, transparent 28%, rgba(255,255,255,1) 45%, transparent 62%) 0 0 / 260% 100%; animation: sv-sheen 4s ease-in-out infinite alternate; }
+.sv-v-reverse .sv-ph { box-shadow: 0 0 0 .5cqw rgba(255,255,255,.85); }
 /* Etched: silver foil paper with fine rings */
 .sv-etch { position: absolute; inset: 0; pointer-events: none; background-size: auto, 260% 100%; animation: sv-sheen 5s ease-in-out infinite alternate;
   background-image: repeating-radial-gradient(circle at 70% 25%, rgba(30,34,40,.32) 0 .45cqw, transparent .45cqw 1.5cqw), linear-gradient(120deg, #a9b0b8, #f4f6f8 28%, #8d949c 50%, #e6e9ec 70%, #9fa6ae); }
