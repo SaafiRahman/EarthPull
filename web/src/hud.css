@@ -341,3 +341,25 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-buy2-premium .ms-price2 { color: #f2d27a; border-left-color: rgba(242,210,122,.35); }
 @media (max-width: 899px) { .ms-premium { display: none; } }
 .gl-bonus { margin-top: 10px; padding: 7px 10px; font: 800 12.5px var(--ch-font); color: #f2d27a; background: rgba(232,194,90,.1); border-left: 3px solid #e8c25a; }
+/* The shop's pack carousel (2026-12-03): arrows and dots under the card, so it still lines up with the local pack */
+.ms-main { display: block; }
+.ms-main-in { display: flex; gap: 16px; align-items: center; animation: ms-in .25s ease-out; }
+@keyframes ms-in { from { opacity: 0; transform: translateX(10px); } }
+.ms-slide-premium { border-color: rgba(232,194,90,.45); background: linear-gradient(135deg, rgba(232,194,90,.1), rgba(232,194,90,.02)); }
+.ms-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; }
+.ms-arrow { position: relative; width: 34px; height: 26px; display: grid; place-items: center; font: 900 22px/1 var(--ch-font); color: #ececea;
+  background: rgba(236,236,234,.08); transition: background .15s; }
+.ms-arrow:hover { background: rgba(236,236,234,.18); }
+.ms-arrow-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #e8c25a; }
+.ms-dots { display: flex; gap: 6px; }
+.ms-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(236,236,234,.25); }
+.ms-dots i.is-on { background: #ececea; }
+.ms-premium-go .h-cost .h-stamp-ico { width: 13px; height: 15px; }
+.ms-premium-go { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ms-premium-go:disabled { opacity: .5; cursor: not-allowed; }
+.ms-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ms-title-row .ms-nav { margin: 0; gap: 6px; }
+.ms-title-row .ms-arrow { width: 26px; height: 26px; }
+.ms-region { padding: 8px 6px 7px; gap: 5px; }
+.ms-region-art { width: 52px; }
+.ms-panel { gap: 12px; }

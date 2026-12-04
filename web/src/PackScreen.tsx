@@ -185,7 +185,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
 
   const summonFrom = useRef<DOMRect | null>(null)
   const mainPack = useRef<HTMLDivElement>(null) // the shop's pack: openings fly from it
-  const premiumArt = useRef<HTMLSpanElement>(null)
+  const [slide, setSlide] = useState(0) // the shop's pack carousel
   const localIcon = useRef<HTMLSpanElement>(null)
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   // Effects "full": the globe tour behind the pack (TourMap.tsx). Null when off, or when the browser has no WebGL.
@@ -259,7 +259,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
 
   const start = async (k: Kind, lk: PackLook = k === 'local' ? 'local' : k === 'premium' ? 'premium' : 'normal') => {
     if (busy) return
-    const fromEl = (lk === 'local' ? localIcon.current : lk === 'premium' ? premiumArt.current : mainPack.current) ?? mainPack.current
+    const fromEl = (lk === 'local' ? localIcon.current : mainPack.current) ?? mainPack.current
     summonFrom.current = fromEl?.getBoundingClientRect() ?? null
     sfx.unlock()
     setNotice('')
@@ -630,24 +630,61 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             {next != null ? ` · next in ${countdown(next)}` : ' · all ready'}
           </p>
 
-          {/* The pack */}
-          <div className="ms-main">
-            <div ref={mainPack} className="ms-main-art"><PackFace art={0} /></div>
-            <div className="ms-main-text">
-              <h3>Pack</h3>
-              <p>Five places from anywhere in North America.</p>
-              {state.packs ? (
-                <button disabled={!!busy} onClick={() => start('normal')} className="h-cta ms-go press">
-                  {busy === 'normal' ? 'Opening…' : 'Open free'}
-                </button>
-              ) : live ? (
-                <button disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })} className="h-cta ms-go press">
-                  {busy === 'bought' ? 'Opening…' : <>Buy <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
-                </button>
-              ) : <button disabled className="h-cta ms-go">No free packs</button>}
-              {state.packs && live ? <button className="ms-buy2 press" disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })}>Buy one <span className="ms-price2"><StampIcon />{PACK_PRICE}</span></button> : null}
-            </div>
-          </div>
+          {/* The packs, one at a time with arrows (developer, 2026-12-03: the panel was too tall; more packs can join) */}
+          {(() => {
+            const slides = [
+              {
+                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Pack', text: 'Five places from anywhere in North America.',
+                acts: (
+                  <>
+                    {state.packs ? (
+                      <button disabled={!!busy} onClick={() => start('normal')} className="h-cta ms-go press">{busy === 'normal' ? 'Opening…' : 'Open free'}</button>
+                    ) : live ? (
+                      <button disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })} className="h-cta ms-go press">
+                        {busy === 'bought' ? 'Opening…' : <>Buy <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
+                      </button>
+                    ) : <button disabled className="h-cta ms-go">No free packs</button>}
+                    {state.packs && live ? <button className="ms-buy2 press" disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })}>Buy one <span className="ms-price2"><StampIcon />{PACK_PRICE}</span></button> : null}
+                  </>
+                ),
+              },
+              ...(live ? [{
+                id: 'premium', look: 'premium' as PackLook, art: 3, title: 'Premium pack', text: "About three times the chance of anything rare. Clear today's quests for a free one.",
+                acts: state.premium ? (
+                  <button disabled={!!busy} onClick={() => start('premium')} className="ms-premium-go press">{busy === 'premium' ? 'Opening…' : 'Open free'}</button>
+                ) : (
+                  <button className="ms-premium-go press" disabled={stamps < PRICES.premium || !!busy} onClick={() => buyIt({ type: 'premium' })}>
+                    Buy <span className="h-cost" aria-label={`${PRICES.premium} Stamps`}><StampIcon />{PRICES.premium}</span>
+                  </button>
+                ),
+              }] : []),
+            ]
+            const i = Math.min(slide, slides.length - 1), cur = slides[i]
+            const go = (d: number) => setSlide((i + d + slides.length) % slides.length)
+            return (
+              <div className={`ms-main ms-slide-${cur.id}`}>
+                <div key={cur.id} className="ms-main-in">
+                  <div ref={mainPack} className="ms-main-art"><PackFace kind={cur.look} art={cur.art} /></div>
+                  <div className="ms-main-text">
+                    <div className="ms-title-row">
+                      <h3>{cur.title}</h3>
+                      {slides.length > 1 ? (
+                        <div className="ms-nav">
+                          <button className="ms-arrow press" onClick={() => go(-1)} aria-label="Previous pack"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden><path d="M15 5l-7 7 7 7" /></svg></button>
+                          <span className="ms-dots" aria-hidden>{slides.map((x, k) => <i key={x.id} className={k === i ? 'is-on' : ''} />)}</span>
+                          <button className="ms-arrow press" onClick={() => go(1)} aria-label="Next pack">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden><path d="M9 5l7 7-7 7" /></svg>{state.premium && cur.id !== 'premium' ? <i className="ms-arrow-dot" aria-label="Free premium pack ready" /> : null}
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                    <p>{cur.text}</p>
+                    {cur.acts}
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
 
           {/* The local pack, explained */}
           <div className={`ms-local ${localOk ? 'is-ready' : ''}`}>
@@ -668,22 +705,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 )}
             </div>
           </div>
-
-          {/* The premium pack (developer, 2026-12-03): dearer, better odds; free for clearing the day's quests */}
-          {live ? (
-            <div className="ms-premium">
-              <span ref={premiumArt} className="ms-local-art" aria-hidden><PackFace kind="premium" art={3} /></span>
-              <div className="ms-local-text">
-                <h3>Premium pack</h3>
-                <p>Five places with about three times the chance of anything rare. Clear today's quests for a free one.</p>
-                {state.premium ? (
-                  <button disabled={!!busy} onClick={() => start('premium')} className="ms-premium-go press">{busy === 'premium' ? 'Opening…' : 'Open free'}</button>
-                ) : (
-                  <button className="ms-buy2 ms-buy2-premium press" disabled={stamps < PRICES.premium || !!busy} onClick={() => buyIt({ type: 'premium' })}>Buy <span className="ms-price2"><StampIcon />{PRICES.premium}</span></button>
-                )}
-              </div>
-            </div>
-          ) : null}
 
           {/* Today's region packs (real game: bought with Stamps) */}
           {live ? (
