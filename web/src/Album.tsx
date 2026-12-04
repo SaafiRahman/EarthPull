@@ -78,7 +78,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const [allCountries, setAllCountries] = useState(false)
   const [allRegions, setAllRegions] = useState<string | null>(null)
   const [where, setWhere] = useState('') // contents search: countries and regions
-  const [tier, setTier] = useState<Tier | null>(null)
+  const [tiers, setTiers] = useState<Tier[]>([]) // rarities shown; none picked = all (multi-select, 2026-12-03)
   const [version, setVersion] = useState<'foil' | 'special' | 'local' | 'starred' | null>(null) // only foils, other variants, Local-stamped or starred cards
   const [sort, setSort] = useState<Sort>('rarity')
   const [find, setFind] = useState('') // card search
@@ -115,11 +115,11 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const needle = find.trim().toLowerCase()
   const shown = useMemo(() => owned
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tier || o.card.tier === tier) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : version === 'starred' ? o.each.some((c) => c.fav) : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (!ownedOnly || !o.gone))
+      && (!tiers.length || tiers.includes(o.card.tier)) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : version === 'starred' ? o.each.some((c) => c.fav) : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (!ownedOnly || !o.gone))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
         : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at),
-  [owned, pool, country, region, tier, version, needle, sort, ownedOnly])
+  [owned, pool, country, region, tiers, version, needle, sort, ownedOnly])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
     const by = new Map<string, OwnedCard[]>()
@@ -205,7 +205,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     scroller.current?.scrollTo({ top: 0 })
     stopMotion(box.current!) // the exit's hidden end state, on every card React kept (dealt again or not)
     deal(box.current!.querySelectorAll('.deal'), 0)
-  }, { scope: box, dependencies: [country, region, tier, version, sort, page, view, size, ownedOnly] })
+  }, { scope: box, dependencies: [country, region, tiers, version, sort, page, view, size, ownedOnly] })
   // A country opening: its regions unroll and run down one by one
   useGSAP(() => {
     if (!expanded || REDUCE) return
@@ -311,8 +311,6 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
               <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>{v === 'scroll' ? 'Scroll' : 'Pages'}</button>
             ))}
           </div>
-          {stamps ? <SellDupes pool={pool} state={state} /> : null}
-          {market ? <button className={`at-btn at-select press ${picking ? 'on' : ''}`} aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? 'Done' : 'Select'}</button> : null}
           {stamps}
         </header>
         <div className="at-tools">
@@ -321,7 +319,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           </button>
           <div className="at-chips" role="group" aria-label="Rarity">
             {[null, ...TIERS].map((t) => (
-              <button key={t ?? 'all'} aria-pressed={tier === t} className={`press ${tier === t ? 'on' : ''}`} onClick={() => tier !== t && change(() => { setTier(t); setPage(0) })}>
+              <button key={t ?? 'all'} aria-pressed={t ? tiers.includes(t) : !tiers.length} className={`press ${(t ? tiers.includes(t) : !tiers.length) ? 'on' : ''}`}
+                onClick={() => { if (!t && !tiers.length) return; change(() => { setTiers(!t ? [] : tiers.includes(t) ? tiers.filter((x) => x !== t) : [...tiers, t]); setPage(0) }) }}>
                 {t ? <i className={`at-dot at-dot-${t.toLowerCase()}`} /> : null}{t ?? 'All rarities'}
               </button>
             ))}
@@ -344,6 +343,15 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           <button className="at-btn press" onClick={showOnMap} disabled={!shown.length}>Show on map</button>
           </div>
         </div>
+        {/* Selling, under the Stamps count (developer, 2026-12-03) */}
+        {market ? (
+          <div className="at-sellrow">
+            {stamps ? <SellDupes pool={pool} state={state} /> : null}
+            <button className={`at-btn at-select press ${picking ? 'on' : ''}`} aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? 'Done selecting' : 'Select'}</button>
+            <button className="at-btn press" disabled={!pickable.length} onClick={() => { setPicking(true); setPicked(new Set(pickable.map((o) => o.key))) }}
+              title="Every card the filters show that can be quick sold">Select all{pickable.length ? ` ${fmt(pickable.length)}` : ''}</button>
+          </div>
+        ) : null}
 
         {!owned.length ? (
           <div className="at-scroll"><p className="at-none">Your atlas is empty. Open a pack to pull your first places.</p></div>

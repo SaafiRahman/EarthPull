@@ -352,3 +352,5 @@ td.od-prem { background: rgba(232,194,90,.05); }
 .at-sel-go:disabled { opacity: .45; cursor: not-allowed; }
 .at-sel-msg { flex: 1; font-weight: 800; color: #fff; }
 @media (max-width: 900px) { .at-sel-note { display: none; } .at-sel { gap: 10px; flex-wrap: wrap; } }
+/* The selling buttons, a row under the Stamps count (2026-12-03) */
+.at-sellrow { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -4px 0 6px; }
