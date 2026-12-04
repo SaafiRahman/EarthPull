@@ -19,6 +19,8 @@ async function clearDb() {
   await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' })
 }
 const stamps = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()?.stamps as number
+/** Stamps the pulls paid for being new (NEW_CARD_STAMPS, 2026-12-03) */
+const fresh = (ps: { fresh?: number }[]) => ps.reduce((a, p) => a + (p.fresh ?? 0), 0)
 const refused = (code: MarketError['code']) => (e: unknown) => e instanceof MarketError && e.code === code
 
 /** A seller who may sell (enough packs opened) and one numbered card of theirs. */
@@ -33,17 +35,18 @@ async function seller(uid = 'sam') {
 describe('Stamps', () => {
   beforeEach(clearDb)
 
-  it('a new player starts with 100 and every opened pack pays 20', async () => {
-    await openPack(db, pool, 'ann')
-    assert.equal(await stamps('ann'), STARTING_STAMPS + STAMPS_PER_PACK)
-    await openPack(db, pool, 'ann')
-    assert.equal(await stamps('ann'), STARTING_STAMPS + 2 * STAMPS_PER_PACK)
+  it('a new player starts with 100 and every opened pack pays 20, plus its new cards', async () => {
+    const a = await openPack(db, pool, 'ann')
+    assert.equal(await stamps('ann'), STARTING_STAMPS + STAMPS_PER_PACK + fresh(a))
+    const b = await openPack(db, pool, 'ann')
+    assert.equal(await stamps('ann'), STARTING_STAMPS + 2 * STAMPS_PER_PACK + fresh(a) + fresh(b))
   })
 
   it('a bought pack costs 100, opens at once, pays its 20 back and is marked bought', async () => {
     const pulls = await openPack(db, pool, 'ann', { bought: true })
     assert.equal(pulls.length, 5)
-    assert.equal(await stamps('ann'), STARTING_STAMPS - PACK_PRICE + STAMPS_PER_PACK)
+    assert.equal(await stamps('ann'), STARTING_STAMPS - PACK_PRICE + STAMPS_PER_PACK + fresh(pulls))
+    await db.doc('pack_state/ann').set({ stamps: 20 }, { merge: true })
     const docs = await db.collection('pulls').where('uid', '==', 'ann').get()
     assert.ok(docs.docs.every((d) => d.data().kind === 'bought'))
     // 20 left: not enough for another, and nothing is spent or opened
@@ -71,7 +74,7 @@ describe('Stamps', () => {
     const arctic = await openPack(db, pool, 'ann', { bought: true, now, spec: { type: 'area', id: 'arctic' } })
     const codes = AREAS.arctic.codes
     assert.ok(arctic.every((p) => { const r = pool.byId.get(p.cardId)!.region; return codes.includes(r) || codes.includes(r.split('-')[0]) }))
-    assert.equal(await stamps('ann'), 1000 - PRICES.country - PRICES.area + 2 * STAMPS_PER_PACK)
+    assert.equal(await stamps('ann'), 1000 - PRICES.country - PRICES.area + 2 * STAMPS_PER_PACK + fresh(mx) + fresh(arctic))
   })
 
   it('three featured packs a day, each one fills packs on its days', async () => {
@@ -103,8 +106,8 @@ describe('Stamps', () => {
     const toronto = { lat: 43.65, lon: -79.38 }
     await assert.rejects(openLocalPack(db, pool, 'ann', toronto, { bought: true }), NotEnoughStamps) // a new player has 100
     await db.doc('pack_state/ann').set({ stamps: 200 }, { merge: true })
-    await openLocalPack(db, pool, 'ann', toronto, { bought: true })
-    assert.equal(await stamps('ann'), 200 - PRICES.local + STAMPS_PER_PACK)
+    const { pulls } = await openLocalPack(db, pool, 'ann', toronto, { bought: true })
+    assert.equal(await stamps('ann'), 200 - PRICES.local + STAMPS_PER_PACK + fresh(pulls))
     await openLocalPack(db, pool, 'ann', toronto) // the free one is still there today
     assert.ok(PRICES.local > PRICES.normal)
   })

@@ -438,6 +438,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 <div className="flip-face"><CardBack tier={p.card.tier} /></div>
                 <div className="flip-face flip-front">
                   {flipped[i] || featured === i ? <CardFace pool={pool} card={p.card} serial={p.serial} foil={p.foil} variant={p.variant} stamp={stamp(p)} /> : null}
+                  {flipped[i] && p.fresh ? <span className="rv-new" aria-label={`New card, ${p.fresh} Stamps`}>New <b>+<StampIcon />{p.fresh}</b></span> : null}
                 </div>
               </div>
             </button>

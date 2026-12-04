@@ -112,7 +112,9 @@ function rollTier(rand: () => number): Tier {
 
 const pick = <T,>(xs: T[], rand: () => number) => xs[Math.floor(rand() * xs.length)]
 
-export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; variant?: Variant; local?: string }
+export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; variant?: Variant; local?: string
+  fresh?: number // real game: new to the player's collection, and the Stamps it paid (developer, 2026-12-03)
+}
 
 /** Cards for a local pack, by tier: the nearest ring that has any, else the province or state. */
 function localPools(pool: Pool, here: Hometown): Record<Tier, IndexCard[]> {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
+import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
 import { LIMITED, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
@@ -212,3 +212,32 @@ describe('local packs', () => {
 })
 
 after(async () => { await clearDb() })
+
+describe('Stamps for new cards (developer, 2026-12-03)', () => {
+  beforeEach(clearDb)
+  const pool = loadPool()
+  const stamps = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()?.stamps as number
+
+  it('a place you never had pays NEW_CARD_STAMPS once, ever', async () => {
+    const pulls = await openPack(db, pool, 'nina')
+    const bonus = pulls.reduce((a, p) => a + (p.fresh ?? 0), 0)
+    assert.equal(pulls.filter((p) => p.fresh).length, new Set(pulls.map((p) => p.cardId)).size)
+    for (const p of pulls) assert.equal(p.fresh, NEW_CARD_STAMPS[p.tier])
+    assert.equal(await stamps('nina'), STARTING_STAMPS + STAMPS_PER_PACK + bonus)
+    // Sell every copy, pull the same places again: no bonus the second time
+    const mine = await db.collection('pulls').where('uid', '==', 'nina').get()
+    await Promise.all(mine.docs.map((d) => d.ref.delete()))
+    const again = await openPack(db, pool, 'nina', { rand: (() => { let a = 1; return () => { a = (a * 16807) % 2147483647; return a / 2147483647 } })() })
+    const seen = new Set(pulls.map((p) => p.cardId))
+    for (const p of again) if (seen.has(p.cardId)) assert.equal(p.fresh, undefined)
+  })
+
+  it('a place you already own (from before found/ existed) is not new', async () => {
+    const card = pool.byTier.Common[0]
+    await db.collection('pulls').add({ uid: 'old', cardId: card.id, tier: 'Common' })
+    const tiny = makePool(Array.from({ length: 5 }, (_, i) => ({ ...pool.byTier.Common[i] })))
+    const pulls = await openPack(db, tiny, 'old')
+    assert.equal(pulls.find((p) => p.cardId === card.id)?.fresh, undefined)
+    assert.equal(pulls.filter((p) => p.fresh === NEW_CARD_STAMPS.Common).length, 4)
+  })
+})

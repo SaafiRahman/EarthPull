@@ -54,3 +54,12 @@
 .rv-globe .maplibregl-canvas { filter: none; }
 /* The globe dive's ping as the camera reaches the place: the tier colour, not gold */
 .rv-ping { border-color: #ececea !important; box-shadow: 0 0 14px rgba(236,236,234,.6) !important; }
+
+/* New card (developer, 2026-12-03): a place new to the collection pays Stamps; the tag pops in on its flip */
+.rv-new { position: absolute; z-index: 6; left: 50%; top: -14px; translate: -50% 0; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; background: #ff7a3d; color: #1c1d20; font: 900 13px "Public Sans", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(0,0,0,.4); animation: rv-new-in .45s cubic-bezier(.34,1.56,.64,1) .35s both; white-space: nowrap; pointer-events: none; }
+.rv-new b { display: inline-flex; align-items: center; gap: 3px; font-weight: 900; }
+.rv-new .h-stamp-ico { width: 13px; height: 15px; }
+@keyframes rv-new-in { from { opacity: 0; transform: translateY(8px) scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-new { animation: none; } }

@@ -106,6 +106,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 - **2026-12-03: Quick sell is in.** Replaces "no quick-sell; the only way to turn a card into Stamps is another player buying it" (earlier the same day). Any copy sells back to the game for a fixed low price: Common 4, Rare 10, Epic 30, Legendary 80, Mythic 200; x2 for a variant, x1.5 for Foil and Reverse foil. An average pack quick sells for about 40, plus the 20 every pack pays, still under the 100 a pack costs. Limited runs can't be quick sold. No 10-pack minimum (that guards the market against alt accounts; quick sell moves nothing between players). Why: developer wants a quick way to earn Stamps.
 - **2026-12-03: Limited variant runs, every variant on every rarity.** Gold 1 of 50, Glitched and Starlight 1 of 100 per place, numbered as their own run ("No. 7/50"); a full run leaves the card plain. Obsidian stays 1 of 1. Gold, Etched, Full art and Reverse foil now land on every rarity. Why: developer.
 
+- **2026-12-03: New cards pay Stamps.** A place entering your collection for the first time ever pays Common 5, Rare 15, Epic 40, Legendary 100, Mythic 250, on top of the 20 per pack. Remembered per player in `found/`, so quick selling and pulling again doesn't pay twice. An all-new pack averages about 75 in total, under the 100 a pack costs. Why: developer, packs "should give more than just 20 stamps", more for new and rarer cards.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

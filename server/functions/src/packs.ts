@@ -14,6 +14,7 @@
 //                            listing?, prevOwners?, boughtAt?, boughtFor? }   kind: normal | local | bought;
 //                          uid is the current owner (a market sale moves it, see market.ts)
 //   users/{uid}            { hometownCard? }                      the town picked for the first (hometown) pack
+//   found/{uid}~{cardId}   { at }                                 places this player has ever had (new-card Stamps)
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
@@ -29,6 +30,10 @@ export const HOMETOWN_KM = 50
 export const STARTING_STAMPS = 100
 export const STAMPS_PER_PACK = 20
 export const PACK_PRICE = 100
+// New cards (developer, 2026-12-03): a place entering your collection for the first time ever pays extra, more for rarer
+// ones. "Ever": found/{uid}~{cardId} remembers it, so selling a card and pulling it again doesn't pay twice. An all-new
+// pack pays about 55 on average on top of STAMPS_PER_PACK, still under PACK_PRICE.
+export const NEW_CARD_STAMPS: Record<Tier, number> = { Common: 5, Rare: 15, Epic: 40, Legendary: 100, Mythic: 250 }
 
 // The pack shop (developer, 2026-12-03): a normal pack, an area or country pack (every card from there, normal odds), or
 // an extra local pack (near where you are, on top of the free daily one; costs a bit more). The web's shop lists the
@@ -97,6 +102,7 @@ export interface Pull {
   variant?: Variant // any variant but foil (foil keeps its own flag and run); see pool.ts
   breakout?: boolean // retired 2026-12-03, only on old pulls
   hometown?: boolean; localTown?: string
+  fresh?: number // first time this player ever has this place: the Stamps it paid (NEW_CARD_STAMPS)
 }
 
 /** Claim the one Obsidian copy of a place for `uid`. False if someone already has it. */
@@ -324,10 +330,29 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
 }
 
 async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'bought', pulls: Pull[]): Promise<void> {
+  await payNew(db, uid, pulls)
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
   for (const p of pulls) batch.create(db.collection('pulls').doc(), { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() })
   await batch.commit()
+}
+
+/** Mark the pulls that are new to this player (never had the place before) with `fresh` and pay their Stamps, in one
+ *  transaction with the found/ records so two packs opened at once can't both pay for the same place. Players from
+ *  before found/ existed: a place they still own counts as found. */
+async function payNew(db: Firestore, uid: string, pulls: Pull[]): Promise<void> {
+  const ids = [...new Set(pulls.map((p) => p.cardId))]
+  if (!ids.length) return
+  const owned = new Set((await db.collection('pulls').where('uid', '==', uid).where('cardId', 'in', ids).get()).docs.map((d) => d.data().cardId as string))
+  await db.runTransaction(async (tx) => {
+    const refs = ids.map((id) => db.doc(`found/${uid}~${id}`))
+    const [state, ...found] = await Promise.all([tx.get(db.doc(`pack_state/${uid}`)), ...refs.map((r) => tx.get(r))])
+    const fresh = new Set(ids.filter((id, i) => !found[i].exists && !owned.has(id)))
+    let bonus = 0
+    for (const p of pulls) { delete p.fresh; if (fresh.has(p.cardId)) { p.fresh = NEW_CARD_STAMPS[p.tier]; bonus += p.fresh; fresh.delete(p.cardId) } }
+    refs.forEach((r, i) => { if (!found[i].exists) tx.set(r, { at: FieldValue.serverTimestamp() }) })
+    if (bonus) tx.set(state.ref, { stamps: stampsOf(state.data() as PackState | undefined) + bonus }, { merge: true })
+  })
 }
 
 /** Open one of the player's timed packs, or with `bought`, a pack paid for with Stamps: a normal, area or country pack
