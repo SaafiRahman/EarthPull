@@ -66,5 +66,11 @@
 /* Quick sell from the opening (2026-12-03) */
 .op-qs { display: inline-flex; align-items: center; gap: 6px; }
 .op-qs .h-stamp-ico { width: 13px; height: 15px; }
-.rv-sold { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; background: rgba(28,29,32,.62);
-  color: #fff; font: 900 20px "Public Sans", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+/* Quick sold cards drop off the screen one after another (developer, 2026-12-03: "flowing down off the screen") */
+.flip.is-sold { pointer-events: none; z-index: 20; animation: rv-sold-fall .8s cubic-bezier(.5,0,.9,.4) calc(var(--sold-i, 0) * 110ms) both; }
+@keyframes rv-sold-fall {
+  0% { translate: 0 0; rotate: 0deg; opacity: 1; }
+  18% { translate: 0 -18px; rotate: calc(var(--sold-r, 1) * -2deg); opacity: 1; }
+  100% { translate: 0 115vh; rotate: calc(var(--sold-r, 1) * 18deg); opacity: .9; }
+}
+@media (prefers-reduced-motion: reduce) { .flip.is-sold { animation: rv-sold-fade .3s both; } @keyframes rv-sold-fade { to { opacity: 0; } } }

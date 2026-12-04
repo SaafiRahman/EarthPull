@@ -110,8 +110,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // Quick sell from the opening (developer, 2026-12-03): every card that isn't a limited run, in one go
   const market = useMarket()
   const [sold, setSold] = useState<string[]>([])
-  const [sellErr, setSellErr] = useState('')
-  useEffect(() => { setSold([]); setSellErr('') }, [pulls])
+  const [sellNote, setSellNote] = useState('') // what the quick sell earned, or why it failed
+  useEffect(() => { setSold([]); setSellNote('') }, [pulls])
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
     // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not
@@ -420,13 +420,14 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} max-sm:min-h-[100dvh] max-sm:justify-end max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {pulls[0]?.local ? <p className="op-kicker">Local pack · near {pulls[0].local}</p> : null}
-        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : sellErr ? sellErr : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
+        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : sellNote ? sellNote : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
         <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-430px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
             <button
               key={p.card.id}
               ref={(el) => { cardEls.current[i] = el }}
-              className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
+              className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
+              style={p.pullId && sold.includes(p.pullId) ? { '--sold-i': sold.indexOf(p.pullId), '--sold-r': i % 2 ? '1' : '-1' } as CSSProperties : undefined}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) setOpen(p); else flip(i)
@@ -450,7 +451,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 <div className="flip-face"><CardBack tier={p.card.tier} /></div>
                 <div className="flip-face flip-front">
                   {flipped[i] || featured === i ? <CardFace pool={pool} card={p.card} serial={p.serial} foil={p.foil} variant={p.variant} stamp={stamp(p)} /> : null}
-                  {p.pullId && sold.includes(p.pullId) ? <span className="rv-sold">Sold</span> : null}
                   {flipped[i] && p.fresh ? <span className="rv-new" aria-label={`New card, ${p.fresh} Stamps`}>New <b>+<StampIcon />{p.fresh}</b></span> : null}
                 </div>
               </div>
@@ -484,7 +484,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               {market && sellable.length ? (
                 <TwoStep className="op-ghost op-qs press" confirm={`Tap again to sell ${sellable.length}`}
                   label={<>Quick sell {sellable.length} · <Cost n={sellable.reduce((a, x) => a + x.price, 0)} /></>}
-                  onGo={async () => { const ids = sellable.map((x) => x.pullId); try { await market.calls.quickSell(ids); setSold((s) => [...s, ...ids]) } catch (e) { setSellErr((e as Error).message) } }} />
+                  onGo={async () => { const ids = sellable.map((x) => x.pullId); try { const got = await market.calls.quickSell(ids); setSold((s) => [...s, ...ids]); setSellNote(`Sold ${ids.length} card${ids.length === 1 ? '' : 's'}: +${got.toLocaleString('en-US')} Stamps`) } catch (e) { setSellNote((e as Error).message) } }} />
               ) : null}
               <button className="op-ghost press" onClick={() => setPulls(null)}>Done</button>
               {state.packs > 0 ? (
