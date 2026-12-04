@@ -663,20 +663,21 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             const go = (d: number) => setSlide((i + d + slides.length) % slides.length)
             return (
               <div className={`ms-main ms-slide-${cur.id}`}>
+                {/* Outside the keyed part: the arrows and dots stay put, only the pack, text and price change */}
+                {slides.length > 1 ? (
+                  <div className="ms-nav">
+                    <button className="ms-arrow press" onClick={() => go(-1)} aria-label="Previous pack"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden><path d="M15 5l-7 7 7 7" /></svg></button>
+                    <span className="ms-dots" aria-hidden>{slides.map((x, k) => <i key={x.id} className={k === i ? 'is-on' : ''} />)}</span>
+                    <button className="ms-arrow press" onClick={() => go(1)} aria-label="Next pack">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden><path d="M9 5l7 7-7 7" /></svg>{state.premium && cur.id !== 'premium' ? <i className="ms-arrow-dot" aria-label="Free premium pack ready" /> : null}
+                    </button>
+                  </div>
+                ) : null}
                 <div key={cur.id} className="ms-main-in">
                   <div ref={mainPack} className="ms-main-art"><PackFace kind={cur.look} art={cur.art} /></div>
                   <div className="ms-main-text">
                     <div className="ms-title-row">
                       <h3>{cur.title}</h3>
-                      {slides.length > 1 ? (
-                        <div className="ms-nav">
-                          <button className="ms-arrow press" onClick={() => go(-1)} aria-label="Previous pack"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden><path d="M15 5l-7 7 7 7" /></svg></button>
-                          <span className="ms-dots" aria-hidden>{slides.map((x, k) => <i key={x.id} className={k === i ? 'is-on' : ''} />)}</span>
-                          <button className="ms-arrow press" onClick={() => go(1)} aria-label="Next pack">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden><path d="M9 5l7 7-7 7" /></svg>{state.premium && cur.id !== 'premium' ? <i className="ms-arrow-dot" aria-label="Free premium pack ready" /> : null}
-                          </button>
-                        </div>
-                      ) : null}
                     </div>
                     <p>{cur.text}</p>
                     {cur.acts}

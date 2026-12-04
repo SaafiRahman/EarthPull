@@ -363,3 +363,7 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-region { padding: 8px 6px 7px; gap: 5px; }
 .ms-region-art { width: 52px; }
 .ms-panel { gap: 12px; }
+.ms-main { position: relative; }
+.ms-main > .ms-nav { position: absolute; z-index: 2; top: 14px; right: 14px; margin: 0; gap: 6px; }
+.ms-main > .ms-nav .ms-arrow { width: 26px; height: 26px; }
+.ms-main .ms-title-row h3 { padding-right: 96px; }
