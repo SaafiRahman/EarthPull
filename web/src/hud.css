@@ -239,3 +239,72 @@ body:has(.atlas-root) { background: #1c1d20; }
 .h-buy:disabled { opacity: .45; cursor: not-allowed; }
 .h-shop-link { display: inline-flex; align-items: center; gap: 7px; }
 .h-dot { width: 8px; height: 8px; border-radius: 50%; background: #d0574e; box-shadow: 0 0 0 3px rgba(208,87,78,.3); }
+
+/* ---- The map's mini shop (2026-12-03, replaces the free pack panel and the local pack panel) ---- */
+.h-packs.ms { width: 400px; gap: 16px; }
+.ms-panel { padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 14px; }
+.ms-head { display: flex; align-items: baseline; justify-content: space-between; }
+.ms-head h2 { font: 900 22px var(--ch-font); color: #fff; }
+.ms-all { font: 800 14px var(--ch-font); color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.ms-all:hover { color: var(--ch-act); }
+.ms-panel h3 { font: 900 16px var(--ch-font); color: #fff; }
+.ms-note { margin-top: -6px; font-size: 13px; color: var(--ch-muted); }
+
+/* Vouchers: tickets with notched sides */
+.ms-vouchers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.vc { position: relative; overflow: hidden; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  color: rgba(236,236,234,.35); background: rgba(236,236,234,.06); border: 1.5px dashed rgba(236,236,234,.22);
+  -webkit-mask: radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.vc-k { position: relative; z-index: 1; font: 800 10px var(--ch-font); letter-spacing: .14em; text-transform: uppercase; }
+.vc-v { position: relative; z-index: 1; font: 900 17px var(--ch-font); }
+.vc-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,122,61,.18); }
+.vc.is-on { color: #1c1d20; background: #f4e3c8; border: 1.5px dashed rgba(28,29,32,.35); cursor: pointer; transition: transform .15s, filter .15s; }
+.vc.is-on:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); }
+.vc-local.is-on { background: #f2c7bf; }
+.vc-local.is-on .vc-v { color: #b03c33; }
+.vc:disabled { cursor: default; }
+
+/* The pack */
+.ms-main { display: flex; gap: 16px; align-items: center; padding: 14px; background: rgba(236,236,234,.05); border: 1px solid rgba(236,236,234,.1); }
+.ms-main-art { width: 104px; flex: none; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); transform: rotate(-4deg); }
+.ms-main-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ms-main-text p { font-size: 13px; color: var(--ch-muted); line-height: 1.4; }
+.ms-go { margin-top: 4px; padding: 11px 0; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ms-sub { font-weight: 700; font-size: 14px; opacity: .7; }
+.ms-also { align-self: center; display: inline-flex; align-items: center; gap: 4px; font: 700 13px var(--ch-font); color: #ececea; text-decoration: underline; text-underline-offset: 3px; }
+.ms-also:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Today's region packs */
+.ms-row-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.ms-row-head span { font-size: 12px; color: var(--ch-muted); }
+.ms-region-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ms-region { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; background: rgba(236,236,234,.05); border: 1px solid rgba(236,236,234,.1);
+  transition: border-color .15s, transform .15s; }
+.ms-region:hover:not(:disabled) { border-color: var(--ch-act); transform: translateY(-2px); }
+.ms-region:disabled { opacity: .5; cursor: not-allowed; }
+.ms-region-art { width: 64px; filter: drop-shadow(0 5px 8px rgba(0,0,0,.4)); }
+.ms-region b { font: 800 12.5px var(--ch-font); color: #fff; text-align: center; line-height: 1.2; min-height: 2.4em; display: grid; place-items: center; }
+.ms-price { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; background: var(--ch-act); color: #1c1d20; font: 900 13px var(--ch-font); }
+.ms-price .h-stamp-ico, .ms-also .h-stamp-ico { width: 11px; height: 13px; }
+
+/* The local pack */
+.ms-local { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px solid rgba(208,87,78,.35); background: rgba(208,87,78,.07); }
+.ms-local.is-ready { border-color: #d0574e; }
+.ms-local .h-topo { width: 64px; height: 64px; flex: none; }
+.ms-local-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ms-local-text p { font-size: 12.5px; color: var(--ch-muted); line-height: 1.4; }
+.ms-local-text .h-local-go { align-self: flex-start; }
+.ms-local-wait { font-size: 12.5px; color: #ececea; }
+.ms-warn { color: #f2c7bf !important; }
+.ms-tools { text-align: center; }
+.ms-tools:empty { display: none; }
+
+@media (max-width: 1280px) { .h-packs.ms { width: 360px; } .ms-main-art { width: 86px; } }
+/* Phones: the shop sits at the bottom; keep it to vouchers and the pack */
+@media (max-width: 899px) {
+  .h-packs.ms { width: auto; }
+  .ms-regions, .ms-local, .ms-note { display: none; }
+  .ms-panel { padding: 14px; gap: 10px; }
+  .vc { height: 46px; }
+}

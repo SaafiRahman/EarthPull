@@ -93,6 +93,13 @@ export default function App() {
   if (import.meta.env.DEV && location.hash === '#username') {
     return <UsernamePicker onSave={async () => { throw new Error('That username is taken.') }} />
   }
+  // Dev preview of the map's mini shop as the signed-in game shows it
+  if (import.meta.env.DEV && location.hash === '#minishop') return (
+    <div className="dir-a atlas-root"><main className="atlas-stage">
+      <PackScreen pool={pool} state={demo} onOpen={async () => []} onAddPack={() => {}} onChangeHere={() => {}} onResetLocal={() => {}} onActive={() => {}}
+        live={{ location: 'prompt', stamps: 1195 }} onShop={() => {}} onBuy={() => {}} />
+    </main></div>
+  )
   if (import.meta.env.DEV && (location.hash === '#shop' || location.hash === '#market')) {
     const mk = location.hash === '#market'
     const preview = mk ? pool.cards.filter((c) => c.image && !c.image.includes('minimap')).filter((_, i) => i % 997 === 0).slice(0, 12).map((c, i) => ({
@@ -137,7 +144,7 @@ export default function App() {
         </>
       ) : null}
       <main className={`atlas-stage ${packOpen ? 'is-open' : ''}`}>
-        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined, stamps: remote.stamps } : undefined} request={request} onShop={LIVE ? () => setSection('packs') : undefined}
+        <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined, stamps: remote.stamps } : undefined} request={request} onShop={LIVE ? () => setSection('packs') : undefined} onBuy={LIVE ? buy : undefined}
           onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
           onChangeHere={() => setAskHere(true)}
           onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
