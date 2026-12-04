@@ -3,6 +3,8 @@ import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
 import { CardPreview, seedVariants } from './CardPreview'
 import { SoundBoard } from './SoundBoard'
+import { AchievementToast, Achievements } from './Achievements'
+import { localStats, progressOf, stepId } from './awards'
 import { Album } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
@@ -69,6 +71,24 @@ export default function App() {
     const seen = new Set<string>()
     return ownedCards(pool, current).filter((o) => (seen.has(o.card.id) ? false : (seen.add(o.card.id), true)))
   }, [pool, current])
+  // Achievements (2026-12-04): the server's totals and record in the real game (local ones until it has them), the
+  // demo's worked out from its cards
+  const achStats = useMemo(() => (LIVE ? remote.achievements?.stats : null) ?? (pool && current ? localStats(pool, current) : null), [pool, current, remote.achievements])
+  const achEarned = LIVE ? remote.achievements?.earned : undefined
+  const achieved = useMemo(() => (achStats ? progressOf(achStats, current?.opened ?? 0, achEarned) : null), [achStats, current?.opened, achEarned])
+  // Steps earned since this visit began pop up (the first set seen is the baseline: nothing pops for old ones)
+  const seenSteps = useRef<Set<string> | null>(null)
+  const [toasts, setToasts] = useState<string[][]>([])
+  useEffect(() => {
+    if (!achieved || (LIVE && !remote.achievements)) return
+    const now = achieved.flatMap((p) => p.a.steps.map((_, i) => (p.at[i] ? stepId(p.a.key, i, p.a.steps.length) : '')).filter(Boolean))
+    if (!seenSteps.current) { seenSteps.current = new Set(now); return }
+    const fresh = now.filter((id) => !seenSteps.current!.has(id))
+    if (!fresh.length) return
+    fresh.forEach((id) => seenSteps.current!.add(id))
+    setToasts((q) => [...q, ...(fresh.length > 3 ? [fresh] : fresh.map((id) => [id]))])
+  }, [achieved, remote.achievements])
+  const nextToast = useCallback(() => setToasts((q) => q.slice(1)), [])
   const onOpen = useCallback(async (kind: Kind) => {
     if (LIVE) {
       const spec = kind === 'bought' ? buySpec.current : undefined
@@ -152,7 +172,7 @@ export default function App() {
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}
           {section === 'map' ? <LatestFinds owned={owned} onOpen={setMapCard} onAtlas={() => setSection('atlas')} /> : null}
-          {section === 'map' ? <Goals pool={pool} state={state} daily={LIVE ? remote.daily : undefined} onClaim={LIVE ? remote.claimQuest : undefined} /> : null}
+          {section === 'map' ? <Goals achieved={achieved} onAchievements={() => setSection('achievements')} live={LIVE} daily={LIVE ? remote.daily : undefined} onClaim={LIVE ? remote.claimQuest : undefined} /> : null}
           {!LIVE ? <p className="h-demo">Demo</p> : import.meta.env.MODE !== 'prod' ? <p className="h-demo">Staging</p> : null}
         </>
       ) : null}
@@ -188,8 +208,12 @@ export default function App() {
       ) : null}
       {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
         free={{ state, location: remote.location, onOpen: openFree }} /> : null}
+      {section === 'achievements' && achStats ? (
+        <Achievements stats={achStats} opened={state.opened} earned={achEarned} live={LIVE} onClose={toMap} />
+      ) : null}
+      {toasts.length && !packOpen ? <AchievementToast key={toasts[0].join()} ids={toasts[0]} live={LIVE} onDone={nextToast} onOpen={() => { nextToast(); setSection('achievements') }} /> : null}
       {section === 'profile' ? (
-        <Profile pool={pool} state={state} owned={owned} onClose={toMap} name={remote.username ?? undefined} account={LIVE ? (<>
+        <Profile pool={pool} state={state} owned={owned} onClose={toMap} achieved={achieved} onAchievements={() => setSection('achievements')} name={remote.username ?? undefined} account={LIVE ? (<>
           <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings</small></span>
             <button className="h-ghost press" onClick={() => setRenaming(true)}>Change</button></div>
           <div className="h-row"><span>Signed in with Google<small>Nobody else sees your Google name or email</small></span>

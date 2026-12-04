@@ -11,6 +11,7 @@ import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signO
 import { collection, doc, getFirestore, onSnapshot, query, updateDoc, where, type Timestamp } from 'firebase/firestore'
 import type { Daily } from './quests'
 import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
+import type { Stats } from './awards'
 import { useEffect, useMemo, useState } from 'react'
 import type { Pool, Tier, Variant } from './data'
 import type { PackSpec } from './shop'
@@ -33,7 +34,10 @@ export function firebase(): FirebaseApp {
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string; fav?: boolean }
-interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number }
+interface PackDoc {
+  packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number
+  stats?: Stats & { v?: number }; ach?: Record<string, number> // achievements (server achievements.ts)
+}
 
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
 export const STARTING_STAMPS = 100
@@ -104,6 +108,8 @@ export interface Remote {
   username: string | null | undefined // undefined while loading, null until the player picks one
   setUsername: (name: string) => Promise<void> // throws an Error with a sentence for the player (taken, too short)
   resetForTesting: (which: 'normal' | 'local') => Promise<void>
+  /** Achievements: the server's totals (null until kept: syncAchievements builds them) and the steps earned, with when */
+  achievements: { stats: Stats | null; earned: Record<string, number> } | null
 }
 
 /** The market's server calls (functions/src/market.ts). Each throws an Error with a sentence for the player. */
@@ -135,7 +141,7 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
  * changes nothing, but it starts the server, so the real call a moment later finds it running. Sent when the game
  * loads and every 5 minutes while the tab is open.
  */
-const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing']
+const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'syncAchievements']
 function warmUp() {
   const project = import.meta.env.VITE_FIREBASE_PROJECT_ID
   if (!LIVE || !project) return
@@ -177,6 +183,15 @@ export function useRemote(pool: Pool | null): Remote {
 
   useEffect(() => (LIVE ? onAuthStateChanged(getAuth(firebase()), setUser) : undefined), [])
   useEffect(() => { if (LIVE) keepWarm() }, [])
+  // Achievements: a player whose totals aren't kept yet (from before achievements) has them rebuilt from their history
+  // once; the server pays what they had already reached. Once per signed-in session at most.
+  const [synced, setSynced] = useState<string | null>(null)
+  useEffect(() => {
+    if (!LIVE || !user || !pack || synced === user.uid) return
+    if (pack.stats?.v === 1 || !pack.opened) return
+    setSynced(user.uid)
+    void call('syncAchievements', {}).catch(() => setSynced(null))
+  }, [user, pack, synced])
 
   // Live reads of this player's own documents
   useEffect(() => {
@@ -229,6 +244,7 @@ export function useRemote(pool: Pool | null): Remote {
     user, state, location, market: MARKET,
     stamps: pack ? pack.stamps ?? STARTING_STAMPS : null,
     daily: pack ? pack.daily ?? null : null,
+    achievements: pack ? { stats: pack.stats?.v === 1 ? pack.stats : null, earned: pack.ach ?? {} } : null,
     claimQuest: async (id: string) => (await call<{ stamps: number }>('claimQuest', { id })).stamps,
     opened: pack?.opened ?? 0,
     signIn: async () => { await signInWithPopup(getAuth(firebase()), new GoogleAuthProvider()) },

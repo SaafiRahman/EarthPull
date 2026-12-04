@@ -367,3 +367,7 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-main > .ms-nav { position: absolute; z-index: 2; top: 14px; right: 14px; margin: 0; gap: 6px; }
 .ms-main > .ms-nav .ms-arrow { width: 26px; height: 26px; }
 .ms-main .ms-title-row h3 { padding-right: 96px; }
+/* Achievements link in "Almost there" (2026-12-04) */
+.gl-all { font: 700 12px var(--ch-font); color: var(--ch-muted); text-decoration: underline; text-underline-offset: 3px; }
+.gl-all:hover { color: #fff; }
+.gl li .gl-row b { color: #fff; font-weight: 800; }

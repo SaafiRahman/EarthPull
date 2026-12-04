@@ -1,38 +1,20 @@
 // The player's own page (developer, 2026-12-03: "make a profile page too", "I want milestones anyways"). The game is
-// anonymous, so nobody else sees it. Mock-up: Screens page, "Profile". Milestones are worked out from the cards owned,
-// so they need no server. Still to come: "your best three" (picked in the Atlas), moving home, Stamps history.
+// anonymous, so nobody else sees it. Mock-up: Screens page, "Profile". The milestones row became achievements
+// (2026-12-04): the latest earned, then the nearest to come, and a link to them all. Still to come: "your best three" (picked in the Atlas), moving home, Stamps history.
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import type { OwnedCard } from './Collection'
-import { TIERS, distanceKm, type Pool, type Tier } from './data'
+import { TIERS, type Pool, type Tier } from './data'
+import { TOTAL_STEPS, type Progress } from './awards'
+import { medalOf } from './Achievements'
 import { discovered, type GameState } from './game'
 import { SettingsRows } from './Hud'
 import { TIER_HEX } from './Survey'
 
 export const STATES = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 
-export interface Milestone { id: string; mark: string; title: string; sub: string; got: boolean; colour: string; progress?: string }
-
-/** Every milestone, done or not, from the places owned. */
-export function milestones(pool: Pool, state: GameState, owned: OwnedCard[]): Milestone[] {
-  const places = new Set(owned.map((o) => o.card.id))
-  const tiers = new Set(owned.map((o) => o.card.tier))
-  const countries = new Set(owned.map((o) => pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)))
-  const states = new Set(owned.filter((o) => o.card.region.startsWith('US-')).map((o) => o.card.region.slice(3)).filter((s) => STATES.includes(s)))
-  const home = state.hometown
-  const near = home ? owned.filter((o) => distanceKm(home.lat, home.lon, o.card.lat, o.card.lon) <= 50).length : 0
-  const firstMythic = owned.filter((o) => o.card.tier === 'Mythic').sort((a, b) => a.at - b.at)[0]
-  return [
-    { id: 'first100', mark: '100', title: 'First 100', sub: 'places found', got: places.size >= 100, colour: '#ff7a3d', progress: `${Math.min(places.size, 100)} of 100` },
-    { id: 'mythic', mark: '★', title: 'First Mythic', sub: firstMythic ? firstMythic.card.label : 'pull a Mythic', got: !!firstMythic, colour: '#ff8fb1' },
-    { id: 'rainbow', mark: '5', title: 'Every rarity', sub: 'one of each rarity', got: TIERS.every((t) => tiers.has(t)), colour: '#a970f7', progress: `${tiers.size} of 5` },
-    { id: 'home', mark: '10', title: 'Close to home', sub: '10 places within 50 km of home', got: near >= 10, colour: '#4fc7b5', progress: home ? `${Math.min(near, 10)} of 10` : 'no home set' },
-    { id: 'countries', mark: '9', title: 'Nine countries', sub: 'places in 9 countries', got: countries.size >= 9, colour: '#4f8ef7', progress: `${Math.min(countries.size, 9)} of 9` },
-    { id: 'states', mark: 'US', title: 'Every state', sub: 'a place in all 50 states', got: states.size >= 50, colour: '#f3b63f', progress: `${states.size} of 50` },
-  ]
-}
-
-export function Profile({ pool, state, owned, onClose, account, name }: {
+export function Profile({ pool, state, owned, onClose, account, name, achieved, onAchievements }: {
   pool: Pool; state: GameState; owned: OwnedCard[]; onClose: () => void; account: ReactNode; /** the username, real game */ name?: string
+  achieved: Progress[] | null; onAchievements: () => void
 }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
   const counts = { Common: 0, Rare: 0, Epic: 0, Legendary: 0, Mythic: 0 } as Record<Tier, number>
@@ -43,8 +25,12 @@ export function Profile({ pool, state, owned, onClose, account, name }: {
   const allCountries = new Set(pool.cards.map((c) => pool.regions[c.region]?.country ?? c.region.slice(0, 2))).size
   const special = state.owned.filter((o) => o.foil).length
   const first = state.owned.reduce((m, o) => Math.min(m, o.at), Infinity)
-  const ms = milestones(pool, state, owned)
-  const done = ms.filter((m) => m.got).length
+  // Six medals: the latest earned first, then the nearest to come
+  const all = achieved ?? []
+  const done = all.reduce((a, p) => a + p.done, 0)
+  const got = all.filter((p) => p.done).sort((a, b) => Math.max(...b.at) - Math.max(...a.at))
+  const near = all.filter((p) => !p.done).sort((a, b) => b.have / b.a.steps[0][0] - a.have / a.a.steps[0][0])
+  const ms = [...got, ...near].slice(0, 6)
   const stat = (v: number, l: string) => <div><b className="tabular-nums">{v.toLocaleString('en-US')}</b><span>{l}</span></div>
 
   return (
@@ -74,11 +60,12 @@ export function Profile({ pool, state, owned, onClose, account, name }: {
             ))}
           </div>
           <div className="h-panel h-miles">
-            <div><b>Milestones</b><span className="tabular-nums">{done} of {ms.length}</span></div>
+            <div><b>Achievements</b><span className="tabular-nums">{done} of {TOTAL_STEPS} steps · <button className="gl-all press" onClick={onAchievements}>See all</button></span></div>
             <ul>
-              {ms.map((m) => (
-                <li key={m.id} className={m.got ? 'is-got' : ''} style={{ '--c': m.colour } as CSSProperties}>
-                  <i>{m.mark}</i><b>{m.title}</b><span>{m.got ? m.sub : m.progress ?? m.sub}</span>
+              {ms.map((p) => (
+                <li key={p.a.key} className={p.done ? 'is-got' : ''} style={{ '--c': medalOf(p) } as CSSProperties}>
+                  <i>{p.a.mark}</i><b>{p.a.name}</b>
+                  <span>{p.next == null ? 'Complete' : `${Math.min(p.have, p.next).toLocaleString('en-US')} of ${p.next.toLocaleString('en-US')}`}</span>
                 </li>
               ))}
             </ul>

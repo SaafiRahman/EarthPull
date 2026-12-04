@@ -1,36 +1,17 @@
 // Goals on the right of the map (developer, 2026-12-03: "players love having something to work towards", use the empty
 // right side). "Today": the daily quests, real game only (the server counts and pays, quests.ts). "Almost there": the
-// three nearest steps on a few ladders (places, countries, Rares, variants, states, local pulls), worked out here.
+// three nearest achievement steps not yet earned (2026-12-04; awards.ts), with what each pays, and a link to them all.
 import { useEffect, useState } from 'react'
-import { STATES } from './Profile'
 import { StampIcon } from './Hud'
-import type { Pool } from './data'
-import { discovered, type GameState } from './game'
+import type { Progress } from './awards'
 import { questsFor, todayOf, type Daily } from './quests'
 
-const LADDERS: { id: string; steps: number[]; label: (n: number) => string; count: (pool: Pool, s: GameState) => number }[] = [
-  { id: 'places', steps: [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000], label: (n) => `Find ${n.toLocaleString('en-US')} places`,
-    count: (_, s) => discovered(s).size },
-  { id: 'countries', steps: [3, 5, 9, 15, 25, 35], label: (n) => `Places in ${n} countries`,
-    count: (pool, s) => new Set(s.owned.map((o) => { const r = pool.byId.get(o.id)?.region ?? ''; return pool.regions[r]?.country ?? r.slice(0, 2) })).size },
-  { id: 'rare', steps: [5, 10, 25, 50, 100, 250, 500, 1000], label: (n) => `${n} Rare or better places`,
-    count: (pool, s) => new Set(s.owned.filter((o) => pool.byId.get(o.id)?.tier !== 'Common').map((o) => o.id)).size },
-  { id: 'variant', steps: [1, 3, 10, 25, 50, 100], label: (n) => (n === 1 ? 'Pull a Foil or a variant' : `${n} Foils or variants`),
-    count: (_, s) => s.owned.filter((o) => o.foil || o.variant).length },
-  { id: 'states', steps: [5, 10, 20, 35, 50], label: (n) => `A place in ${n} US states`,
-    count: (pool, s) => new Set(s.owned.map((o) => pool.byId.get(o.id)?.region ?? '').filter((r) => r.startsWith('US-')).map((r) => r.slice(3)).filter((x) => STATES.includes(x))).size },
-  { id: 'local', steps: [1, 5, 10, 25, 50], label: (n) => (n === 1 ? 'Your first local pull' : `${n} local pulls`),
-    count: (_, s) => s.owned.filter((o) => o.local).length },
-]
-
-/** The next step on every ladder, nearest first. */
-export function nearGoals(pool: Pool, s: GameState, n = 3) {
-  return LADDERS.map((l) => {
-    const have = l.count(pool, s)
-    const next = l.steps.find((x) => x > have)
-    return next ? { id: l.id, label: l.label(next), have, need: next } : null
-  }).filter((g): g is NonNullable<typeof g> => !!g)
-    .sort((a, b) => b.have / b.need - a.have / a.need).slice(0, n)
+/** The nearest steps not yet earned, nearest first (achievements: awards.ts). */
+export function nearGoals(all: Progress[], n = 3) {
+  return all.filter((p) => p.next != null).map((p) => {
+    const i = p.at.findIndex((x) => !x)
+    return { id: p.a.key, name: p.a.name, label: p.a.label(p.next!), have: Math.min(p.have, p.next!), need: p.next!, pay: p.a.steps[i][1] }
+  }).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, n)
 }
 
 const untilUtcMidnight = (now: number) => {
@@ -43,13 +24,15 @@ function Bar({ have, need }: { have: number; need: number }) {
   return <i className="gl-bar"><i style={{ width: `${Math.min(100, (have / need) * 100)}%` }} /></i>
 }
 
-export function Goals({ pool, state, daily, onClaim }: { pool: Pool; state: GameState; daily?: Daily | null; onClaim?: (id: string) => Promise<number> }) {
+export function Goals({ achieved, onAchievements, daily, onClaim, live }: {
+  achieved: Progress[] | null; onAchievements: () => void; daily?: Daily | null; onClaim?: (id: string) => Promise<number>; live: boolean
+}) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const today = onClaim ? todayOf(daily ?? undefined, now) : null
-  const near = nearGoals(pool, state)
+  const near = achieved ? nearGoals(achieved) : []
   return (
     <aside className="gl h-panel" aria-label="Goals">
       {today ? (
@@ -79,11 +62,11 @@ export function Goals({ pool, state, daily, onClaim }: { pool: Pool; state: Game
       ) : null}
       {near.length ? (
         <section>
-          <header><h2>Almost there</h2></header>
+          <header><h2>Almost there</h2><button className="gl-all press" onClick={onAchievements}>All achievements</button></header>
           <ul>
             {near.map((g) => (
               <li key={g.id}>
-                <div className="gl-row"><span>{g.label}</span></div>
+                <div className="gl-row"><span><b>{g.name}</b> {g.label}</span>{live ? <span className="gl-reward"><StampIcon />{g.pay}</span> : null}</div>
                 <div className="gl-row gl-prog"><Bar have={g.have} need={g.need} /><span className="tabular-nums">{g.have.toLocaleString('en-US')}/{g.need.toLocaleString('en-US')}</span></div>
               </li>
             ))}
