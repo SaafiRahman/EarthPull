@@ -309,3 +309,13 @@ body:has(.atlas-root) { background: #1c1d20; }
   .vc { height: 46px; }
 }
 .ms-local-art { width: 76px; flex: none; display: block; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); transform: rotate(-4deg); }
+/* Secondary buy buttons in the mini shop (were underlined links) */
+.ms-buy2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 7px 7px 14px; font: 800 14px var(--ch-font); color: #fff;
+  background: transparent; border: 1.5px solid rgba(236,236,234,.35); transition: border-color .15s, background .15s; }
+.ms-buy2:hover:not(:disabled) { border-color: var(--ch-act); background: rgba(255,122,61,.08); }
+.ms-buy2:disabled { opacity: .45; cursor: not-allowed; }
+.ms-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: var(--ch-act); color: #1c1d20; font: 900 13px var(--ch-font); }
+.ms-chip .h-stamp-ico { width: 11px; height: 13px; }
+.ms-buy2-local { align-self: flex-start; border-color: rgba(208,87,78,.6); }
+.ms-buy2-local:hover:not(:disabled) { border-color: #d0574e; background: rgba(208,87,78,.12); }
+.ms-buy2-local .ms-chip { background: #d0574e; color: #fff; }

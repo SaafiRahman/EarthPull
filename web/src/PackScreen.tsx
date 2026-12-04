@@ -637,7 +637,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                   {busy === 'bought' ? 'Opening…' : <>Buy <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
                 </button>
               ) : <button disabled className="h-cta ms-go">No free packs</button>}
-              {state.packs && live ? <button className="ms-also press" disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })}>or buy one <span className="h-cost"><StampIcon />{PACK_PRICE}</span></button> : null}
+              {state.packs && live ? <button className="ms-buy2 press" disabled={!canBuy || !!busy} onClick={() => buyIt({ type: 'normal' })}>Buy one <span className="ms-chip"><StampIcon />{PACK_PRICE}</span></button> : null}
             </div>
           </div>
 
@@ -672,10 +672,10 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                     {busy === 'local' ? 'Finding places near you…' : !here && !live ? 'Pick where you are' : live && live.location !== 'granted' ? 'Allow location & open' : 'Open free'}
                   </button>
                 ) : (
-                  <span className="ms-local-wait tabular-nums">
-                    Next free one in {countdown(localLeft)}
-                    {live ? <> · <button className="ms-also press" disabled={stamps < PRICES.local || !!busy} onClick={() => buyIt({ type: 'local' })}>buy an extra <span className="h-cost"><StampIcon />{PRICES.local}</span></button></> : null}
-                  </span>
+                  <>
+                    <span className="ms-local-wait tabular-nums">Next free one in {countdown(localLeft)}</span>
+                    {live ? <button className="ms-buy2 ms-buy2-local press" disabled={stamps < PRICES.local || !!busy} onClick={() => buyIt({ type: 'local' })}>Buy an extra <span className="ms-chip"><StampIcon />{PRICES.local}</span></button> : null}
+                  </>
                 )}
             </div>
           </div>
