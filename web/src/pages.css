@@ -300,3 +300,38 @@
 .pk-free-local .pk-flag-free { background: #d0574e; }
 .pk-local-go:not(:disabled) { background: #d0574e; color: #fff; }
 @media (max-width: 900px) { .pk-free { grid-template-columns: 1fr; } }
+/* The odds section on the Packs page (2026-12-03) */
+.od { margin-top: 36px; }
+.od-head p { margin: -6px 0 14px; font-size: 14px; color: #a3a6ab; }
+.od-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+.od-card { padding: 18px 20px; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.14); }
+.od-card h3 { margin-bottom: 10px; font: 900 18px "Public Sans", system-ui, sans-serif; color: #fff; }
+.od-t { width: 100%; border-collapse: collapse; font-size: 13.5px; color: #c9cbc8; font-variant-numeric: tabular-nums; }
+.od-t th { padding: 0 8px 8px; text-align: left; font: 800 11px "Public Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8d9096; }
+.od-t td { padding: 9px 8px; border-top: 1px solid rgba(236,236,234,.08); vertical-align: middle; }
+.od-t tbody tr { transition: background .15s; }
+.od-t tbody tr:hover { background: rgba(236,236,234,.04); }
+.od-t b { color: #fff; }
+th.od-prem { color: #e8c25a; }
+td.od-prem { background: rgba(232,194,90,.05); }
+.od-tier, .od-var { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; color: #fff; white-space: nowrap; }
+.od-bar { display: block; height: 8px; margin-bottom: 5px; background: rgba(236,236,234,.08); }
+.od-fill { display: block; height: 100%; }
+.od-fill-common { background: #d9d3c4; } .od-fill-rare { background: #4f8cff; } .od-fill-epic { background: #a46bff; }
+.od-fill-legendary { background: #ffb238; } .od-fill-mythic { background: linear-gradient(90deg, #ff6b9d, #ffd36b, #6bffd9, #8a6bff); }
+.od-num { font-size: 12.5px; }
+.od-sw { width: 22px; height: 30px; flex: none; border: 1px solid rgba(0,0,0,.4); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.od-sw-plain { background: #eef1ea; }
+.od-sw-reverse { background: repeating-linear-gradient(135deg, #ffd1e8 0 3px, #c8f1ff 3px 6px, #e6ffc8 6px 9px, #e9d6ff 9px 12px); }
+.od-sw-foil { background: linear-gradient(135deg, #ff9ad5, #9ae7ff 35%, #d8ff9a 65%, #c49aff); }
+.od-sw-fullart { background: linear-gradient(160deg, #5aa0d8, #8fc46b 55%, #d9b26b); }
+.od-sw-etched { background: repeating-radial-gradient(circle at 30% 30%, #e9ebee 0 2px, #9aa1a8 2px 3px); }
+.od-sw-starlight { background: radial-gradient(1px 1px at 30% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 45% 80%, #fff, transparent), linear-gradient(160deg, #1b1f4a, #3a1d5c); }
+.od-sw-glitch { background: linear-gradient(90deg, #ff2f6d 0 33%, #23f0c7 33% 66%, #5b6cff 66%); }
+.od-sw-gold { background: linear-gradient(135deg, #fff1b0, #e8c25a 45%, #a9801f); }
+.od-sw-obsidian { background: linear-gradient(135deg, #3a3b41, #0c0d10 60%, #2a2440); border-color: #8a6bff; }
+.od-lim { display: inline-block; padding: 2px 8px; background: #e8c25a; color: #1c1d20; font-weight: 900; font-size: 12px; white-space: nowrap; }
+.od-unl { color: #8d9096; }
+.od-plain td { color: #8d9096; }
+.od-foot { margin-top: 10px; font-size: 12.5px; line-height: 1.45; color: #8d9096; }
+@media (max-width: 1100px) { .od-grid { grid-template-columns: 1fr; } }

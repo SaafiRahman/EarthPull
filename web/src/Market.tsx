@@ -4,7 +4,7 @@
 // "Market"): Packs (the shop) and Market (cards for sale, your listings); the globe is hidden under them.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CardFace } from './Card'
-import { ODDS, PREMIUM_ODDS, TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
+import { LIMITED, ODDS, PREMIUM_ODDS, TIERS, VARIANTS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
 import { StampIcon, StampsChip } from './Hud'
 import './pages.css'
 import type { Copy } from './Collection'
@@ -378,8 +378,6 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
               {buy({ type: 'premium' }, PRICES.premium, <Cost n={PRICES.premium} />)}
             </div>
           </div>
-          <p className="pk-odds"><b>Odds for every card</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(ODDS[t] * 100).toFixed(1)}%</span>)}</p>
-          <p className="pk-odds"><b>Premium pack</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(PREMIUM_ODDS[t] * 100).toFixed(1)}%</span>)}</p>
         </section>
         <section>
           <h2 className="pk-h">Coming up</h2>
@@ -390,6 +388,67 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
           </ul>
         </section>
       </div>
+      <Odds />
     </>
+  )
+}
+
+const pct = (x: number) => (x > 0.995 ? '99%+' : x >= 0.1 ? `${+(x * 100).toFixed(0)}%` : x >= 0.01 ? `${+(x * 100).toFixed(1)}%` : `${+(x * 100).toFixed(2)}%`)
+const oneIn = (x: number) => `1 in ${Math.round(1 / x).toLocaleString('en-US')}`
+/** Chance of at least one in a pack of 5 */
+const perPack = (x: number) => 1 - (1 - x) ** 5
+// Bars on a square-root scale, so a 0.1% Mythic still shows
+const bar = (x: number) => `${Math.max(2, Math.sqrt(x) * 100)}%`
+
+/** Every odd in the game, in two tables (developer, 2026-12-03: "make it its own section ... in a fun table"). */
+function Odds() {
+  const plain = 1 - VARIANTS.reduce((a, x) => a + x.odds, 0)
+  return (
+    <section className="od" aria-label="Odds">
+      <header className="od-head">
+        <h2 className="pk-h">The odds</h2>
+        <p>Every card is rolled twice: once for its rarity, once for its variant. These are the exact numbers the server uses.</p>
+      </header>
+      <div className="od-grid">
+        <div className="od-card">
+          <h3>Rarity</h3>
+          <table className="od-t">
+            <thead><tr><th>Rarity</th><th>Standard, region and local packs</th><th className="od-prem">Premium pack</th></tr></thead>
+            <tbody>
+              {[...TIERS].reverse().map((t) => (
+                <tr key={t}>
+                  <td><span className={`od-tier od-tier-${t.toLowerCase()}`}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t}</span></td>
+                  {[ODDS, PREMIUM_ODDS].map((o, k) => (
+                    <td key={k} className={k ? 'od-prem' : ''}>
+                      <span className="od-bar"><i className={`od-fill od-fill-${t.toLowerCase()}`} style={{ width: bar(o[t]) }} /></span>
+                      <span className="od-num"><b>{pct(o[t])}</b> a card · {pct(perPack(o[t]))} a pack</span>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="od-foot">"A pack" is the chance of at least one in its five cards. Local packs use the standard odds among places near you; if there's no place that rare nearby, the card comes one rarity lower.</p>
+        </div>
+        <div className="od-card">
+          <h3>Variants</h3>
+          <table className="od-t">
+            <thead><tr><th>Variant</th><th>A card</th><th>A pack</th><th>Copies</th></tr></thead>
+            <tbody>
+              {VARIANTS.map((x) => (
+                <tr key={x.v}>
+                  <td><span className="od-var"><i className={`od-sw od-sw-${x.v}`} />{x.label}</span></td>
+                  <td><b>{oneIn(x.odds)}</b></td>
+                  <td>{pct(perPack(x.odds))}</td>
+                  <td>{LIMITED[x.v] ? <span className="od-lim">{LIMITED[x.v] === 1 ? '1 of 1' : `${LIMITED[x.v]} per place`}</span> : <span className="od-unl">Unlimited</span>}</td>
+                </tr>
+              ))}
+              <tr className="od-plain"><td><span className="od-var"><i className="od-sw od-sw-plain" />Plain</span></td><td><b>{pct(plain)}</b></td><td>–</td><td>–</td></tr>
+            </tbody>
+          </table>
+          <p className="od-foot">Same on every rarity and in every pack. Limited variants are numbered in their own run (No. 7/50); once a place's run is gone, that variant comes out plain.</p>
+        </div>
+      </div>
+    </section>
   )
 }
