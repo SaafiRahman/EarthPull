@@ -701,7 +701,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 ) : (
                   <>
                     <span className="ms-local-wait tabular-nums">Next free one in {countdown(localLeft)}</span>
-                    {live ? <button className="ms-buy2 ms-buy2-local press" disabled={stamps < PRICES.local || !!busy} onClick={() => buyIt({ type: 'local' })}>Buy an extra <span className="ms-price2"><StampIcon />{PRICES.local}</span></button> : null}
+                    {live ? <button className="ms-buy2 ms-buy2-local press" disabled={stamps < PRICES.local || !!busy} onClick={() => buyIt({ type: 'local' })}>Buy <span className="ms-price2"><StampIcon />{PRICES.local}</span></button> : null}
                   </>
                 )}
             </div>
