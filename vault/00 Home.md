@@ -10,6 +10,8 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 **Gate to Phase 2: met 2026-11-28.** The pipeline runs for any country with one command, has been run for all of North America (86,371 cards), and the 100-card sample looks right. The "clean machine" part was dropped for a card pool backup (developer: solo dev, only live matters; see [[Decisions]]). Phase 1 is done; next is **Phase 2, the MVP build**, which the web demo and the `server/` logic have already started.
 
 ## What to do next
+**Obsidian 1 of 1 redone (2026-12-04, developer approved, merged into main as `d20d7f2`):** volcanic glass with a racing frame light, rainbow fracture ripples, molten cracks and embers unique to each place. Not pushed or deployed yet. See [[Dev Log/2026-12-04]].
+
 **World data run (running since 2026-12-04 00:37):** brief in [[World Data Run]]. Pipeline made world-ready, Iceland pilot checked, page-view dumps checked against Canada; `bash pipeline/world_run.sh` is going through Europe, Oceania, South America, Asia, Africa (progress in `pipeline/data/logs/world_run.log`). Expect ~2 days: Wikimedia now allows 200 requests a minute. See [[Dev Log/2026-12-04]].
 
 **Live on prod 2026-12-03 (end of day): everything.** The economy (usernames, quick sell, market, quests, stars, premium pack, mini shop) and the Atlas pass (select and quick sell, Rarity / Variant / Show menus, sold hidden by default, Show on map zooms to fit) are on https://pulltheplanet.com. Next: sign in on prod and try it; see [[Tasks]] and [[Dev Log/2026-12-03]].
