@@ -395,7 +395,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const cards = cardEls.current.filter(Boolean) as HTMLElement[]
     const before = Flip.getState(cards)
     flushSync(() => { setCompact(small); setGrowing(true) })
-    Flip.from(before, { duration: calm() ? 0 : 0.75, ease: 'power3.inOut', stagger: 0.03 })
+    // scale: the cards grow as a transform. Flip's default animates width and height, which re-laid out and repainted
+    // every card (all sized in cqw) on every frame (developer, 2026-12-04: the grow was laggy)
+    Flip.from(before, { duration: calm() ? 0 : 0.75, ease: 'power3.inOut', stagger: 0.03, scale: true })
     window.setTimeout(() => setGrowing(false), 950)
   }
   const toggleRoute = () => {
@@ -413,7 +415,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       const cards = cardEls.current.filter(Boolean) as HTMLElement[]
       const before = Flip.getState(cards)
       flushSync(() => { setCompact(false); setGrowing(true) })
-      Flip.from(before, { duration: 0.75, ease: 'power3.inOut', stagger: 0.03 })
+      Flip.from(before, { duration: 0.75, ease: 'power3.inOut', stagger: 0.03, scale: true }) // a transform, see resize()
       // Clicks come back when the grow is over (0.75 s + 4 x 0.03 s stagger). A timer, not the animation's onComplete,
       // which did not fire in testing and left Done hidden for good.
       window.setTimeout(() => setGrowing(false), 950)
@@ -480,7 +482,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <button
               key={p.card.id}
               ref={(el) => { cardEls.current[i] = el }}
-              className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
+              className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10 is-charging' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) { openStamps.current = market?.stamps ?? 0; setOpen(p) } else flip(i)

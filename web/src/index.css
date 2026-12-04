@@ -117,6 +117,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   animation: pack-sheen 3.6s ease-in-out infinite;
 }
 @keyframes pack-sheen { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
+/* The pack's text shadow (Pack.tsx Shadowed): a dark copy, thickened with a round stroke so it reads soft, no blur filter */
+.pk-shadow { opacity: .42; }
+.pk-shadow, .pk-shadow * { fill: #000; stroke: #000; stroke-width: 2.2px; stroke-linejoin: round; stroke-opacity: .55; }
 /* Burst of light at the rip, bridging the pack and the cards */
 .pack-flash {
   position: absolute; z-index: 5; left: 50%; top: 14%; width: 10px; height: 10px; margin: -5px;
@@ -343,34 +346,39 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flip-front { transform: rotateY(180deg); }
 
-/* Rarity glow on the face-down card: a hint of what's inside before the flip */
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 14px 2px var(--glow); }
-  50% { box-shadow: 0 0 30px 8px var(--glow); }
-}
-.glow { animation: pulse-glow 1.8s ease-in-out infinite; }
+/* Rarity glow on the face-down card: a hint of what's inside before the flip. Cheap to draw (2026-12-04, developer: the
+   opening lagged): each glow is painted once and only opacity and transform animate, which the GPU does on its own.
+   Animating box-shadow, a blurred conic gradient and the sparks' `bottom` had repainted or re-laid out the page every
+   frame, and kept doing it behind cards already turned over. */
+.glow { box-shadow: 0 0 14px 2px var(--glow); }
+.glow::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: 0 0 30px 8px var(--glow); opacity: 0;
+  animation: glow-pulse 1.8s ease-in-out infinite; }
+@keyframes glow-pulse { 50% { opacity: 1; } }
+/* While a card charges up, PackScreen grows its glow itself */
+.is-charging .glow::after { animation: none; opacity: 0; }
+/* Once turned, the back is out of sight: stop its loops where they are (paused, so nothing jumps mid-turn) */
+.flip.flipped .glow, .flip.flipped .glow::after, .flip.flipped .mythic-aura i, .flip.flipped .back-sparks span { animation-play-state: paused; }
 /* Spotlight on the best card of a pack with nothing special in it */
 .spotlight { animation: spotlight 1.4s ease-out; z-index: 2; }
 @keyframes spotlight { 0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,214,107,0)); } 25% { transform: scale(1.06); filter: drop-shadow(0 0 22px rgba(255,214,107,.75)); } 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,214,107,0)); } }
-.glow-strong { animation: pulse-glow-strong 1.3s ease-in-out infinite; }
-@keyframes pulse-glow-strong {
-  0%, 100% { box-shadow: 0 0 18px 4px var(--glow), 0 0 40px 6px rgba(255,214,107,.25); transform: translateY(0); }
-  50% { box-shadow: 0 0 40px 12px var(--glow), 0 0 80px 18px rgba(255,214,107,.35); transform: translateY(-3px); }
-}
-/* Mythic: a rainbow aura that turns, behind the card */
-.glow-mythic { animation: none; isolation: isolate; }
-.glow-mythic::before {
-  content: ''; position: absolute; inset: -8%; z-index: -1; border-radius: 12%;
-  background: conic-gradient(from var(--ang), #ff5f8f, #ffd66b, #5fd4c4, #7aa8ff, #c58bff, #ff5f8f);
-  filter: blur(14px); opacity: .9; animation: mythic-spin 3s linear infinite;
-}
+.glow-strong { box-shadow: 0 0 18px 4px var(--glow), 0 0 40px 6px rgba(255,214,107,.25); animation: glow-bob 1.3s ease-in-out infinite; }
+.glow-strong::after { box-shadow: 0 0 40px 12px var(--glow), 0 0 80px 18px rgba(255,214,107,.35); animation-duration: 1.3s; }
+@keyframes glow-bob { 50% { transform: translateY(-3px); } }
+/* Mythic: a rainbow aura that turns, behind the card. The blurred box stays still and a square of colour turns inside it */
+.glow-mythic { box-shadow: none; isolation: isolate; }
+.glow-mythic::after { content: none; }
+.mythic-aura { position: absolute; inset: -8%; z-index: -1; border-radius: 12%; overflow: hidden; filter: blur(14px); opacity: .9; pointer-events: none; }
+.mythic-aura i { position: absolute; left: 50%; top: 50%; width: 180%; aspect-ratio: 1; margin: -90% 0 0 -90%;
+  background: conic-gradient(#ff5f8f, #ffd66b, #5fd4c4, #7aa8ff, #c58bff, #ff5f8f); animation: aura-turn 3s linear infinite; }
+@keyframes aura-turn { to { transform: rotate(360deg); } }
+/* Sparkles rise the full height of the card: a transform in the box's own height units (cqh), not `bottom` */
+.back-sparks { container-type: size; }
 .back-sparks span {
   position: absolute; bottom: 0; border-radius: 50%;
   background: radial-gradient(circle, #fff7d6, #ffd66b 60%, transparent 70%);
   animation: spark-rise 2.2s ease-out infinite; opacity: 0;
 }
-/* Sparkles travel the full height of the card (bottom is relative to the card, unlike a transform) */
-@keyframes spark-rise { 0% { bottom: 0%; transform: scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { bottom: 100%; transform: scale(1.1); opacity: 0; } }
+@keyframes spark-rise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-100cqh) scale(1.1); opacity: 0; } }
 
 /* Serial number appears a beat after the flip */
 @keyframes serial-in {
@@ -393,7 +401,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   .pack-holo, .pack-float, .pack-sheen, .pack-floor, .pack-rays, .pack-seams, .pack-glow, .pack-hint-legendary .pack-shake, .pack-hint-mythic .pack-shake { animation: none; }
   .flip-inner { transition: none; }
-  .charge-spark, .charge-light, .charge-core, .rv-rays-spin, .epic-pop, .epic-ring, .epic-spark, .glow, .glow-strong, .glow-mythic::before, .back-sparks span, .mythic-frame, .rise { animation: none; }
+  .charge-spark, .charge-light, .charge-core, .rv-rays-spin, .epic-pop, .epic-ring, .epic-spark, .glow, .glow::after, .glow-strong, .mythic-aura i, .back-sparks span, .mythic-frame, .rise { animation: none; }
   .serial-in { animation-duration: 0.01s; animation-delay: 0s; }
 }
 

@@ -71,6 +71,7 @@ export const CardBack = memo(function CardBack({ tier }: { tier: Tier }) {
           {SPARKS.map((p, i) => <span key={i} style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s` }} />)}
         </div>
       ) : null}
+      {tier === 'Mythic' ? <span className="mythic-aura" aria-hidden><i /></span> : null}
       <div className="h-full w-full shadow-[0_0_0_1px_rgba(236,236,234,.18),0_12px_24px_-10px_rgba(0,0,0,.8)]"><BackArt /></div>
     </div>
   )

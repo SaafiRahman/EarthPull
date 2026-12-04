@@ -5,7 +5,7 @@
 // The local pack is copper film with a contour map and a pin instead of a photo. Swipe across the top to tear it open,
 // or tap it (it tears itself). The pulls are already decided when the pack appears, like TCG Pocket.
 import gsap from 'gsap'
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { SurveyMark } from './CardBack'
 import type { Tier } from './data'
 import { sfx } from './sfx'
@@ -67,6 +67,13 @@ const TOPO = (() => {
   return d
 })()
 
+/** Light print with a soft dark shadow under it, so it reads on any photo. Drawn as a dark, slightly thickened copy
+ *  1.5 units lower (`.pk-shadow` in index.css), not an SVG drop-shadow filter: the blur filters had to be redrawn
+ *  whenever the pack moved or its cut changed, a ~120 ms stall when the tear began (developer, 2026-12-04). */
+function Shadowed({ children }: { children: ReactNode }) {
+  return <><g className="pk-shadow" transform="translate(0 1.5)" aria-hidden>{children}</g>{children}</>
+}
+
 function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string; art: number; place?: string; /** a region pack: its name instead of the photo's */ name?: string; /** the shop's Today only strip */ today?: boolean }) {
   const t = THEMES[kind], a = PACK_ARTS[art % PACK_ARTS.length]
   const local = kind === 'local'
@@ -93,7 +100,6 @@ function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string
           <stop offset=".92" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".4" />
         </linearGradient>
         <clipPath id={`photo${id}`}><rect x={px} y={py} width={pw} height={ph} /></clipPath>
-        <filter id={`txt${id}`} x="-10%" y="-40%" width="120%" height="180%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.4" floodColor="#000" floodOpacity=".7" /></filter>
       </defs>
 
       {/* Film, then the photo (or the local map) inside it */}
@@ -129,22 +135,22 @@ function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string
       {/* Tear line with a notch */}
       <line x1="14" y1={TEAR_Y} x2={W - 14} y2={TEAR_Y} stroke="#ff7a3d" strokeWidth="1.2" strokeDasharray="5 4" />
       <path d={`M0 ${TEAR_Y - 5}L7 ${TEAR_Y}L0 ${TEAR_Y + 5}Z`} fill="#1c1d20" />
-      <text x={W - 16} y={TEAR_Y - 8} textAnchor="end" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="7" letterSpacing="1.5" fill="#fff" opacity=".85" filter={`url(#txt${id})`}>TEAR HERE →</text>
+      <Shadowed><text x={W - 16} y={TEAR_Y - 8} textAnchor="end" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="7" letterSpacing="1.5" fill="#fff" opacity=".85">TEAR HERE →</text></Shadowed>
 
       {/* The mark and the name of the game */}
-      <g filter={`url(#txt${id})`}>
+      <Shadowed>
         <SurveyMark x={W / 2 - 11} y={66} size={22} />
         <text x={W / 2} y="112" textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="900" fontSize="23" letterSpacing="-.3" fill="#fff">Pull the Planet</text>
-      </g>
+      </Shadowed>
 
       {/* The place, the series and the band */}
-      <g filter={`url(#txt${id})`}>
+      <Shadowed>
         <text x="20" y={H - 92} fontFamily="Public Sans, sans-serif" fontWeight="900" fontSize={title.length > 14 ? 20 : 25} letterSpacing="-.4" fill="#fff">{title}</text>
         <text x="20" y={H - 74} fontFamily="Source Serif 4, Georgia, serif" fontStyle="italic" fontWeight="500" fontSize="11" fill="#e6e8ea">{sub}</text>
-      </g>
+      </Shadowed>
       <rect x="20" y={H - 62} width={local ? 62 : kind === 'premium' ? 50 : 54} height="15" fill={t.band} />
       <text x={local ? 51 : kind === 'premium' ? 45 : 47} y={H - 51.5} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill={t.bandInk}>{local ? 'Local pack' : kind === 'premium' ? 'Premium' : '5 places'}</text>
-      <text x={W - 20} y={H - 51.5} textAnchor="end" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill="#fff" filter={`url(#txt${id})`}>NA · Series 1</text>
+      <Shadowed><text x={W - 20} y={H - 51.5} textAnchor="end" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill="#fff">NA · Series 1</text></Shadowed>
       {!local ? <text x={W / 2} y={H - 33} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="600" fontSize="4.4" fill="#1c1d20" opacity=".6">Photo: {a.credit} · Wikimedia Commons</text> : null}
 
       {/* Pillow shading over the whole foil */}
