@@ -58,7 +58,7 @@ export function StampsChip({ stamps, onClick }: { stamps: number; onClick: () =>
   return (
     <button className="h-stamps press" onClick={onClick} title="Spend Stamps in the pack shop">
       <StampIcon />
-      <b className="tabular-nums">{stamps.toLocaleString('en-US')}</b><span>Stamps</span>
+      <b className="tabular-nums">{stamps.toLocaleString('en-US')}</b><span className="sr-only">Stamps</span>
     </button>
   )
 }
