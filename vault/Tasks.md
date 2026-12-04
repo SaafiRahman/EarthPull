@@ -50,6 +50,7 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
 - [x] Developer: keep offshore landmarks like the Hibernia platform? No: offshore platforms are not cards (2026-11-23)
 - [x] (done 2026-11-24, export) Same-name cards need a place in the name: two "CN Tower" cards (Toronto, and a skyscraper in Edmonton). Use the Wikipedia title's disambiguation or add the town at export
 - [x] Drop never-built structures (CalgaryNEXT): done 2026-11-23 by hand fix in `pipeline/overrides.csv`
+- [ ] (in progress 2026-12-03) Card data for the rest of the world, run by another agent; brief: [[World Data Run]]
 - [ ] Pick the rest of the ~50 Mythics when the pool goes worldwide (3 Canadian so far)
 - [ ] Before launch: check location accuracy across the whole pool, not just Canada
 - [x] Fetch page views for every place that has an article; places without one get a fame score of zero. (done 2026-11-23 for Canada: 13,391 candidates in `pool_ca.parquet`)
