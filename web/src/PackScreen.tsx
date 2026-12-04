@@ -97,7 +97,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // Absent in the demo, which shows its testing buttons instead.
   live?: { location: LocationAccess; reset?: (which: 'normal' | 'local') => Promise<void>; stamps: number | null } // reset: staging testing tools
   /** A pack opened from the Packs page (Market.tsx): bought, or a free one; a new `n` opens it here, with the usual opening */
-  request?: { kind: Kind; n: number; look?: PackLook } | null
+  request?: { kind: Kind; n: number; look?: PackLook; spec?: PackSpec } | null
   /** The real game: go to the Packs page (more packs, the free local pack) */ onShop?: () => void
   /** The real game: buy a pack from the map's shop (App.tsx buy: it comes back here as a request) */ onBuy?: (spec: PackSpec) => void
 }) {
@@ -259,6 +259,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     opening.current = tl
   }, { dependencies: [phase], scope: stage })
 
+  // The kind of pack on screen, so "Buy another" buys the same one (developer, 2026-12-04: "there is no buy another
+  // button when you open a pack": Open another only showed while free packs were left)
+  const lastSpec = useRef<PackSpec>({ type: 'normal' })
   const start = async (k: Kind, lk: PackLook = k === 'local' ? 'local' : k === 'premium' ? 'premium' : 'normal') => {
     if (busy) return
     const fromEl = (lk === 'local' ? localIcon.current : mainPack.current) ?? mainPack.current
@@ -266,6 +269,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     sfx.unlock()
     setNotice('')
     setBusy(k)
+    if (k !== 'bought') lastSpec.current = { type: k === 'local' ? 'local' : k === 'premium' ? 'premium' : 'normal' }
     let p: Pulled[]
     try {
       p = await onOpen(k)
@@ -466,7 +470,11 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // opening ("Rendered fewer hooks than expected", found 2026-12-03)
   const startRef = useRef(start)
   startRef.current = start
-  useEffect(() => { if (request) void startRef.current(request.kind, request.look) }, [request])
+  useEffect(() => {
+    if (!request) return
+    if (request.kind === 'bought') lastSpec.current = request.spec ?? { type: 'normal' }
+    void startRef.current(request.kind, request.look)
+  }, [request])
 
   if (pulls) {
     const best = pulls[pulls.length - 1]
@@ -550,6 +558,10 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               {state.packs > 0 ? (
                 <button className="op-cta press" onClick={() => { setPulls(null); setSpotlight(-1); start('normal') }}>
                   Open another <span className="op-left">({state.packs} left)</span>
+                </button>
+              ) : onBuy && live?.stamps != null && live.stamps >= PRICES[lastSpec.current.type] ? (
+                <button className="op-cta press" disabled={!!busy} onClick={() => { const spec = lastSpec.current; setPulls(null); setSpotlight(-1); onBuy(spec) }}>
+                  Buy another · <Cost n={PRICES[lastSpec.current.type]} />
                 </button>
               ) : null}
             </>

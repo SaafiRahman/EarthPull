@@ -44,10 +44,10 @@ export default function App() {
   const [renaming, setRenaming] = useState(false)
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
-  const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook } | null>(null)
+  const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook; spec?: PackSpec } | null>(null)
   const buy = useCallback((spec: PackSpec) => {
     buySpec.current = spec; setSection('map')
-    setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1, look: spec.type === 'premium' ? 'premium' : spec.type === 'local' ? 'local' : 'normal' }))
+    setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1, spec, look: spec.type === 'premium' ? 'premium' : spec.type === 'local' ? 'local' : 'normal' }))
   }, [])
   // A free pack opened from the Packs page: back to the map, where it opens
   const openFree = useCallback((kind: 'normal' | 'local') => { setSection('map'); setRequest((r) => ({ kind, n: (r?.n ?? 0) + 1 })) }, [])
