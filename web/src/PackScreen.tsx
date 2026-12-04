@@ -1,4 +1,5 @@
 import { useGSAP } from '@gsap/react'
+import { StampIcon } from './Hud'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { flushSync } from 'react-dom'
@@ -529,7 +530,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
           {/* Out of free packs on the real game: buy one with Stamps (it opens straight away) */}
           {!state.packs && canBuy ? (
             <button disabled={!!busy} onClick={() => start('bought')} className="h-cta press">
-              {busy === 'bought' ? 'Opening…' : `Buy a pack · ${PACK_PRICE} Stamps`}
+              {busy === 'bought' ? 'Opening…' : <>Buy a pack <span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span></>}
             </button>
           ) : (
             <button disabled={!state.packs || !!busy} onClick={() => start('normal')} className="h-cta press">
@@ -538,7 +539,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
           )}
           <p className="h-sub">
             <span className="h-wide-only">{next != null ? <>Next free pack in <span className="tabular-nums">{countdown(next)}</span></> : 'All packs ready'}</span>
-            {state.packs > 0 && canBuy ? <> · <button onClick={() => start('bought')} disabled={!!busy}>buy one ({PACK_PRICE} Stamps)</button></> : null}
+            {state.packs > 0 && canBuy ? <> · <button onClick={() => start('bought')} disabled={!!busy}>buy one (<span className="h-cost" aria-label={`${PACK_PRICE} Stamps`}><StampIcon />{PACK_PRICE}</span>)</button></> : null}
             {!live ? <> · <button onClick={onAddPack}>demo: add one</button></>
               : live.reset ? <> · <button onClick={() => { void live.reset!('normal').catch((e) => setNotice(String(e.message ?? e))) }}>testing: refill</button></> : null}
           </p>

@@ -180,3 +180,7 @@ body:has(.atlas-root) { background: #1c1d20; }
   .h-rarity > div { grid-template-columns: 84px 1fr 104px; }
   .h-miles ul { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 20px; }
 }
+/* A price in Stamps: the stamp icon and the number (developer, 2026-12-03) */
+.h-cost { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; margin-left: 4px; }
+.h-cost .h-stamp-ico { width: 1em; height: 1.18em; transform: rotate(-4deg); }
+.h-cta .h-cost { margin-left: 10px; }
