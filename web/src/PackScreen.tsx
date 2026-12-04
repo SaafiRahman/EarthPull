@@ -6,7 +6,9 @@ import { flushSync } from 'react-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CardBack, CardFace, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
-import { TIERS, VARIANT_LABEL, regionName, type Pool, type Tier } from './data'
+import { TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
+import { Cost, TwoStep } from './Market'
+import { useMarket } from './marketData'
 import { PACK_ARTS, Pack, PackFace, preloadPackArt } from './Pack'
 import { Reveal } from './Reveal'
 import { useEffectsSetting } from './effects'
@@ -105,6 +107,15 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const [openedAt, setOpenedAt] = useState(0)
   const [flipped, setFlipped] = useState<boolean[]>([])
   const [open, setOpen] = useState<Pulled | null>(null)
+  // Quick sell from the opening (developer, 2026-12-03): every card that isn't numbered or limited, in one go
+  const market = useMarket()
+  const [sold, setSold] = useState<string[]>([])
+  const [sellErr, setSellErr] = useState('')
+  useEffect(() => { setSold([]); setSellErr('') }, [pulls])
+  const sellable = (pulls ?? []).flatMap((p) => {
+    const price = quickPrice(p.card.tier, p.foil, p.variant)
+    return p.pullId && p.serial == null && price != null && !sold.includes(p.pullId) ? [{ pullId: p.pullId, price }] : []
+  })
   const [phase, setPhase] = useState<'pack' | 'opening' | 'cards'>('pack')
   const [fakeFrom, setFakeFrom] = useState<Tier | null>(null)
   const [packArt, setPackArt] = useState(0)
@@ -408,7 +419,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} max-sm:min-h-[100dvh] max-sm:justify-end max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {pulls[0]?.local ? <p className="op-kicker">Local pack · near {pulls[0].local}</p> : null}
-        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
+        <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : sellErr ? sellErr : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
         <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-430px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
             <button
@@ -438,6 +449,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 <div className="flip-face"><CardBack tier={p.card.tier} /></div>
                 <div className="flip-face flip-front">
                   {flipped[i] || featured === i ? <CardFace pool={pool} card={p.card} serial={p.serial} foil={p.foil} variant={p.variant} stamp={stamp(p)} /> : null}
+                  {p.pullId && sold.includes(p.pullId) ? <span className="rv-sold">Sold</span> : null}
                   {flipped[i] && p.fresh ? <span className="rv-new" aria-label={`New card, ${p.fresh} Stamps`}>New <b>+<StampIcon />{p.fresh}</b></span> : null}
                 </div>
               </div>
@@ -468,6 +480,11 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                   {routeView ? 'Back to cards' : 'See the route'}
                 </button>
               ) : null}
+              {market && sellable.length ? (
+                <TwoStep className="op-ghost op-qs press" confirm={`Tap again to sell ${sellable.length}`}
+                  label={<>Quick sell {sellable.length} · <Cost n={sellable.reduce((a, x) => a + x.price, 0)} /></>}
+                  onGo={async () => { const ids = sellable.map((x) => x.pullId); try { await market.calls.quickSell(ids); setSold((s) => [...s, ...ids]) } catch (e) { setSellErr((e as Error).message) } }} />
+              ) : null}
               <button className="op-ghost press" onClick={() => setPulls(null)}>Done</button>
               {state.packs > 0 ? (
                 <button className="op-cta press" onClick={() => { setPulls(null); setSpotlight(-1); start('normal') }}>
@@ -482,7 +499,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <Pack key={openedAt} kind={kind === 'local' ? 'local' : 'normal'} place={pulls[0]?.local} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
           </div>
         ) : null}
-        {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stamp(open)} onClose={() => setOpen(null)} /> : null}
+        {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stamp(open)} onClose={() => setOpen(null)}
+          each={market && open.pullId && !sold.includes(open.pullId) ? [{ pullId: open.pullId, serial: open.serial }] : undefined} /> : null}
         {featured >= 0 ? (
           <Reveal pool={pool} pull={pulls[featured]} stamp={stamp(pulls[featured])}
             onDone={() => {

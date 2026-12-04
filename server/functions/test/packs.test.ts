@@ -241,3 +241,11 @@ describe('Stamps for new cards (developer, 2026-12-03)', () => {
     assert.equal(pulls.filter((p) => p.fresh === NEW_CARD_STAMPS.Common).length, 4)
   })
 })
+
+describe('opening returns the pulls ids (sell from the opening, 2026-12-03)', () => {
+  beforeEach(clearDb)
+  it('every returned pull names its document, owned by the opener', async () => {
+    const pulls = await openPack(db, loadPool(), 'ida')
+    for (const p of pulls) assert.equal((await db.doc(`pulls/${p.pullId}`).get()).data()?.uid, 'ida')
+  })
+})

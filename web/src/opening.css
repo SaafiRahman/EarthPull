@@ -63,3 +63,8 @@
 .rv-new .h-stamp-ico { width: 13px; height: 15px; }
 @keyframes rv-new-in { from { opacity: 0; transform: translateY(8px) scale(.7); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rv-new { animation: none; } }
+/* Quick sell from the opening (2026-12-03) */
+.op-qs { display: inline-flex; align-items: center; gap: 6px; }
+.op-qs .h-stamp-ico { width: 13px; height: 15px; }
+.rv-sold { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; background: rgba(28,29,32,.62);
+  color: #fff; font: 900 20px "Public Sans", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }

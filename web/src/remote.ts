@@ -31,7 +31,7 @@ export function firebase(): FirebaseApp {
   return app
 }
 
-interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number }
+interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string }
 interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number; daily?: Daily }
 
@@ -48,7 +48,7 @@ const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
 function toPulled(pool: Pool, p: ServerPull): Pulled | null {
   const card = pool.byId.get(p.cardId)
   if (!card) return null // a card the server has but this browser's pool doesn't (shouldn't happen: same index)
-  return { card, serial: p.serial, cap: p.cap, foil: p.foil, variant: p.variant, hometown: p.hometown, local: townOf(pool, p.localTown)?.label, fresh: p.fresh }
+  return { card, serial: p.serial, cap: p.cap, foil: p.foil, variant: p.variant, hometown: p.hometown, local: townOf(pool, p.localTown)?.label, fresh: p.fresh, pullId: p.pullId }
 }
 
 /** Turn a function error into a sentence for the player. */

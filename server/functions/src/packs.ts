@@ -104,6 +104,7 @@ export interface Pull {
   breakout?: boolean // retired 2026-12-03, only on old pulls
   hometown?: boolean; localTown?: string
   fresh?: number // first time this player ever has this place: the Stamps it paid (NEW_CARD_STAMPS)
+  pullId?: string // its pulls/ document, returned so the player can sell it straight from the opening
 }
 
 /** Claim the one Obsidian copy of a place for `uid`. False if someone already has it. */
@@ -334,7 +335,7 @@ async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'boug
   await payNew(db, uid, pulls, kind)
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
-  for (const p of pulls) batch.create(db.collection('pulls').doc(), { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() })
+  for (const p of pulls) { const ref = db.collection('pulls').doc(); batch.create(ref, { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() }); p.pullId = ref.id }
   await batch.commit()
 }
 

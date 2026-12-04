@@ -114,6 +114,7 @@ const pick = <T,>(xs: T[], rand: () => number) => xs[Math.floor(rand() * xs.leng
 
 export interface Pulled { card: IndexCard; serial: number | null; cap: number | null; hometown?: boolean; foil: boolean; variant?: Variant; local?: string
   fresh?: number // real game: new to the player's collection, and the Stamps it paid (developer, 2026-12-03)
+  pullId?: string // real game: its document, so it can be sold straight from the opening
 }
 
 /** Cards for a local pack, by tier: the nearest ring that has any, else the province or state. */
