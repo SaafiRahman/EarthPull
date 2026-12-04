@@ -27,11 +27,11 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from countries import get, interim
+from countries import get, interim, raw_cache
 
 ROOT = Path(__file__).parent
 INTERIM = ROOT / "data" / "interim"
-CACHE = ROOT / "data" / "raw" / "images_cache.json"
+CACHE = raw_cache("images_cache.json")
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)"}
 THUMB = 640  # thumbnail width requested from Commons
 MIN_SIDE = 400
@@ -172,18 +172,27 @@ def download(d, workers: int = 4):
     print(f"Downloading {len(todo):,} photos", flush=True)
 
     def one(job):
+        """None when saved, else (card id, 'gone' for a file that can't be had, 'busy' for throttling)."""
         cid, url = job
-        for attempt in range(6):
-            r = session.get(url, timeout=60)
-            if r.status_code in (429, 500, 502, 503, 504):
-                time.sleep(int(r.headers.get("Retry-After") or 0) or 2 ** attempt)
+        for attempt in range(8):
+            try:
+                r = session.get(url, timeout=60)
+            except requests.RequestException:  # dropped connection: wait and retry
+                time.sleep(min(60, 2 ** attempt))
                 continue
-            r.raise_for_status()
-            im = Image.open(BytesIO(r.content)).convert("RGB")
+            if r.status_code in (429, 500, 502, 503, 504):
+                time.sleep(min(120, int(r.headers.get("Retry-After") or 0) or 2 ** attempt))
+                continue
+            if not r.ok:  # deleted or hidden on Commons since the images step (world run, 2026-12-03)
+                return cid, f"gone (HTTP {r.status_code})"
+            try:
+                im = Image.open(BytesIO(r.content)).convert("RGB")
+            except Exception as e:
+                return cid, f"gone (unreadable: {type(e).__name__})"
             im.thumbnail((THUMB, THUMB * 2))
             im.save(out / f"{cid.replace(':', '_')}.webp", "WEBP", quality=80)
             return None
-        return cid
+        return cid, "busy"
 
     with ThreadPoolExecutor(workers) as pool:
         failed = []
@@ -192,8 +201,20 @@ def download(d, workers: int = 4):
                 failed.append(res)
             if n % 500 == 0:
                 print(f"  {n:,}/{len(todo):,}", flush=True)
+    busy = [c for c, why in failed if why == "busy"]
+    if len(busy) > max(5, 0.005 * len(todo)):  # throttled: fail the step so run.py retries it after a pause
+        raise SystemExit(f"{len(busy):,} photos still throttled after retries; rerun to resume")
+    if failed:
+        # A photo that can't be downloaded becomes a mini-map card: images.parquet loses it, and the reason is kept
+        # in photos_failed.csv. A later images step finds it again if Commons has it back.
+        pd.DataFrame(failed, columns=["id", "why"]).to_csv(d / "photos_failed.csv", index=False, encoding="utf-8")
+        bad = img["id"].isin([c for c, _ in failed])
+        img.loc[bad, ["image", "thumb"]] = None
+        img.loc[bad, "source"], img.loc[bad, "reject"] = "mini-map", "photo download failed"
+        img.to_parquet(d / "images.parquet")
     size = sum(f.stat().st_size for f in out.glob("*.webp"))
-    print(f"{len(list(out.glob('*.webp'))):,} photos in {out.relative_to(ROOT.parent)} ({size / 1e6:.0f} MB); failed: {failed[:10]}")
+    print(f"{len(list(out.glob('*.webp'))):,} photos in {out.relative_to(ROOT.parent)} ({size / 1e6:.0f} MB); "
+          f"failed, now mini-maps: {len(failed)} {failed[:5]}")
 
 
 def main():

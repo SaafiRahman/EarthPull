@@ -26,6 +26,8 @@ Two sets of files are downloaded by hand into `pipeline/data/raw/` (everything e
   - https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_lake_centerlines.zip
   - https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_north_america.zip
   - https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip
+  - optional, used by the mini-maps for the world run: `ne_10m_lakes_europe`, `ne_10m_rivers_europe`,
+    `ne_10m_lakes_australia`, `ne_10m_rivers_australia` (same address pattern, under `10m/physical/`)
 
 ## One command
 
@@ -34,6 +36,22 @@ python pipeline/run.py CA                # one country
 python pipeline/run.py all               # every country in countries.py
 python pipeline/run.py US --from facts   # resume at a later step
 ```
+
+## The rest of the world (World Data Run, 2026-12-03)
+
+Gathered but not in the game. `world_countries.csv` lists the 208 countries and territories outside North America
+(written by `make_world_countries.py`, then edited by hand). World runs never touch North America's files.
+
+```
+python pipeline/download_pageview_dumps.py          # once: 12 monthly page-view files, ~60 GB
+python pipeline/run.py europe --jobs 4              # a region group: europe, oceania, south-america, asia, africa, antarctic
+python pipeline/run.py IS --api-views               # one small country, page views from the API instead
+```
+
+Differences from North America: each country has its own cache folder (`data/raw/cache/<CC>/`) and log
+(`data/logs/<CC>.log`), progress goes to `data/logs/status.csv`, page views come from the dump files
+(`pageview_dumps.py`, once per run), terrain heights from the Copernicus DEM on AWS (no Open-Meteo quota), and a
+failed country is marked and skipped rather than stopping the run.
 
 ## Steps
 

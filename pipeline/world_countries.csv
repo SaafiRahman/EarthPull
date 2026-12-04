@@ -1,0 +1,209 @@
+code,name,continent,qid,local,territory
+AD,Andorra,EU,Q228,ca,0
+AE,United Arab Emirates,AS,Q878,ar,0
+AF,Afghanistan,AS,Q889,fa,0
+AL,Albania,EU,Q222,sq,0
+AM,Armenia,AS,Q399,hy,0
+AO,Angola,AF,Q916,pt,0
+AR,Argentina,SA,Q414,es,0
+AS,American Samoa,OC,Q16641,,1
+AT,Austria,EU,Q40,de,0
+AU,Australia,OC,Q408,,0
+AX,Aland Islands,EU,Q5689,sv,1
+AZ,Azerbaijan,AS,Q227,az,0
+BA,Bosnia and Herzegovina,EU,Q225,bs,0
+BD,Bangladesh,AS,Q902,bn,0
+BE,Belgium,EU,Q31,nl,0
+BF,Burkina Faso,AF,Q965,fr,0
+BG,Bulgaria,EU,Q219,bg,0
+BH,Bahrain,AS,Q398,ar,0
+BI,Burundi,AF,Q967,fr,0
+BJ,Benin,AF,Q962,fr,0
+BN,Brunei,AS,Q921,ms,0
+BO,Bolivia,SA,Q750,es,0
+BR,Brazil,SA,Q155,pt,0
+BT,Bhutan,AS,Q917,dz,0
+BV,Bouvet Island,AN,Q23408,,1
+BW,Botswana,AF,Q963,,0
+BY,Belarus,EU,Q184,be,0
+CC,Cocos Islands,AS,Q36004,,1
+CD,Democratic Republic of the Congo,AF,Q974,fr,0
+CF,Central African Republic,AF,Q929,fr,0
+CG,Republic of the Congo,AF,Q971,fr,0
+CH,Switzerland,EU,Q39,de,0
+CI,Ivory Coast,AF,Q1008,fr,0
+CK,Cook Islands,OC,Q26988,,1
+CL,Chile,SA,Q298,es,0
+CM,Cameroon,AF,Q1009,fr,0
+CN,China,AS,Q148,zh,0
+CO,Colombia,SA,Q739,es,0
+CV,Cabo Verde,AF,Q1011,pt,0
+CX,Christmas Island,OC,Q31063,,1
+CY,Cyprus,EU,Q229,el,0
+CZ,Czechia,EU,Q213,cs,0
+DE,Germany,EU,Q183,de,0
+DJ,Djibouti,AF,Q977,fr,0
+DK,Denmark,EU,Q35,da,0
+DZ,Algeria,AF,Q262,ar,0
+EC,Ecuador,SA,Q736,es,0
+EE,Estonia,EU,Q191,et,0
+EG,Egypt,AF,Q79,ar,0
+EH,Western Sahara,AF,Q6250,ar,1
+ER,Eritrea,AF,Q986,,0
+ES,Spain,EU,Q29,es,0
+ET,Ethiopia,AF,Q115,am,0
+FI,Finland,EU,Q33,fi,0
+FJ,Fiji,OC,Q712,,0
+FK,Falkland Islands,SA,Q9648,,1
+FM,Micronesia,OC,Q702,,0
+FO,Faroe Islands,EU,Q4628,fo,1
+FR,France,EU,Q142,fr,0
+GA,Gabon,AF,Q1000,fr,0
+GB,United Kingdom,EU,Q145,,0
+GE,Georgia,AS,Q230,ka,0
+GF,French Guiana,SA,Q3769,fr,1
+GG,Guernsey,EU,Q25230,,1
+GH,Ghana,AF,Q117,,0
+GI,Gibraltar,EU,Q1410,,1
+GM,Gambia,AF,Q1005,,0
+GN,Guinea,AF,Q1006,fr,0
+GQ,Equatorial Guinea,AF,Q983,es,0
+GR,Greece,EU,Q41,el,0
+GS,South Georgia and the South Sandwich Islands,AN,Q35086,,1
+GU,Guam,OC,Q16635,,1
+GW,Guinea-Bissau,AF,Q1007,pt,0
+GY,Guyana,SA,Q734,,0
+HK,Hong Kong,AS,Q8646,zh,1
+HM,Heard Island and McDonald Islands,AN,Q131198,,1
+HR,Croatia,EU,Q224,hr,0
+HU,Hungary,EU,Q28,hu,0
+ID,Indonesia,AS,Q252,id,0
+IE,Ireland,EU,Q27,,0
+IL,Israel,AS,Q801,he,0
+IM,Isle of Man,EU,Q9676,,1
+IN,India,AS,Q668,,0
+IO,British Indian Ocean Territory,AS,Q43448,,1
+IQ,Iraq,AS,Q796,ar,0
+IR,Iran,AS,Q794,fa,0
+IS,Iceland,EU,Q189,is,0
+IT,Italy,EU,Q38,it,0
+JE,Jersey,EU,Q785,,1
+JO,Jordan,AS,Q810,ar,0
+JP,Japan,AS,Q17,ja,0
+KE,Kenya,AF,Q114,,0
+KG,Kyrgyzstan,AS,Q813,ky,0
+KH,Cambodia,AS,Q424,km,0
+KI,Kiribati,OC,Q710,,0
+KM,Comoros,AF,Q970,fr,0
+KP,North Korea,AS,Q423,ko,0
+KR,South Korea,AS,Q884,ko,0
+KW,Kuwait,AS,Q817,ar,0
+KZ,Kazakhstan,AS,Q232,kk,0
+LA,Laos,AS,Q819,lo,0
+LB,Lebanon,AS,Q822,ar,0
+LI,Liechtenstein,EU,Q347,de,0
+LK,Sri Lanka,AS,Q854,si,0
+LR,Liberia,AF,Q1014,,0
+LS,Lesotho,AF,Q1013,,0
+LT,Lithuania,EU,Q37,lt,0
+LU,Luxembourg,EU,Q32,lb,0
+LV,Latvia,EU,Q211,lv,0
+LY,Libya,AF,Q1016,ar,0
+MA,Morocco,AF,Q1028,ar,0
+MC,Monaco,EU,Q235,fr,0
+MD,Moldova,EU,Q217,ro,0
+ME,Montenegro,EU,Q236,sr,0
+MG,Madagascar,AF,Q1019,fr,0
+MH,Marshall Islands,OC,Q709,,0
+MK,North Macedonia,EU,Q221,mk,0
+ML,Mali,AF,Q912,fr,0
+MM,Myanmar,AS,Q836,my,0
+MN,Mongolia,AS,Q711,mn,0
+MO,Macao,AS,Q14773,zh,1
+MP,Northern Mariana Islands,OC,Q16644,,1
+MR,Mauritania,AF,Q1025,ar,0
+MT,Malta,EU,Q233,mt,0
+MU,Mauritius,AF,Q1027,,0
+MV,Maldives,AS,Q826,dv,0
+MW,Malawi,AF,Q1020,ny,0
+MY,Malaysia,AS,Q833,ms,0
+MZ,Mozambique,AF,Q1029,pt,0
+NA,Namibia,AF,Q1030,,0
+NC,New Caledonia,OC,Q33788,fr,1
+NE,Niger,AF,Q1032,fr,0
+NF,Norfolk Island,OC,Q31057,,1
+NG,Nigeria,AF,Q1033,,0
+NL,The Netherlands,EU,Q55,nl,0
+NO,Norway,EU,Q20,no,0
+NP,Nepal,AS,Q837,ne,0
+NR,Nauru,OC,Q697,,0
+NU,Niue,OC,Q34020,,1
+NZ,New Zealand,OC,Q664,,0
+OM,Oman,AS,Q842,ar,0
+PE,Peru,SA,Q419,es,0
+PF,French Polynesia,OC,Q30971,fr,1
+PG,Papua New Guinea,OC,Q691,,0
+PH,Philippines,AS,Q928,tl,0
+PK,Pakistan,AS,Q843,ur,0
+PL,Poland,EU,Q36,pl,0
+PN,Pitcairn,OC,Q35672,,1
+PS,Palestinian Territory,AS,Q219060,ar,0
+PT,Portugal,EU,Q45,pt,0
+PW,Palau,OC,Q695,,0
+PY,Paraguay,SA,Q733,es,0
+QA,Qatar,AS,Q846,ar,0
+RE,Reunion,AF,Q17070,fr,1
+RO,Romania,EU,Q218,ro,0
+RS,Serbia,EU,Q403,sr,0
+RU,Russia,EU,Q159,ru,0
+RW,Rwanda,AF,Q1037,rw,0
+SA,Saudi Arabia,AS,Q851,ar,0
+SB,Solomon Islands,OC,Q685,,0
+SC,Seychelles,AF,Q1042,,0
+SD,Sudan,AF,Q1049,ar,0
+SE,Sweden,EU,Q34,sv,0
+SG,Singapore,AS,Q334,,0
+SH,Saint Helena,AF,Q192184,,1
+SI,Slovenia,EU,Q215,sl,0
+SJ,Svalbard and Jan Mayen,EU,Q842829,no,1
+SK,Slovakia,EU,Q214,sk,0
+SL,Sierra Leone,AF,Q1044,,0
+SM,San Marino,EU,Q238,it,0
+SN,Senegal,AF,Q1041,fr,0
+SO,Somalia,AF,Q1045,so,0
+SR,Suriname,SA,Q730,nl,0
+SS,South Sudan,AF,Q958,,0
+ST,Sao Tome and Principe,AF,Q1039,pt,0
+SY,Syria,AS,Q858,ar,0
+SZ,Eswatini,AF,Q1050,,0
+TD,Chad,AF,Q657,fr,0
+TF,French Southern Territories,AN,Q129003,fr,1
+TG,Togo,AF,Q945,fr,0
+TH,Thailand,AS,Q869,th,0
+TJ,Tajikistan,AS,Q863,tg,0
+TK,Tokelau,OC,Q36823,,1
+TL,Timor Leste,OC,Q574,tet,0
+TM,Turkmenistan,AS,Q874,tk,0
+TN,Tunisia,AF,Q948,ar,0
+TO,Tonga,OC,Q678,to,0
+TR,Turkey,AS,Q43,tr,0
+TV,Tuvalu,OC,Q672,,0
+TW,Taiwan,AS,Q865,zh,0
+TZ,Tanzania,AF,Q924,sw,0
+UA,Ukraine,EU,Q212,uk,0
+UG,Uganda,AF,Q1036,,0
+UM,United States Minor Outlying Islands,OC,Q16645,,1
+UY,Uruguay,SA,Q77,es,0
+UZ,Uzbekistan,AS,Q265,uz,0
+VA,Vatican,EU,Q237,it,0
+VE,Venezuela,SA,Q717,es,0
+VN,Vietnam,AS,Q881,vi,0
+VU,Vanuatu,OC,Q686,,0
+WF,Wallis and Futuna,OC,Q35555,,1
+WS,Samoa,OC,Q683,sm,0
+XK,Kosovo,EU,Q1246,sq,0
+YE,Yemen,AS,Q805,ar,0
+YT,Mayotte,AF,Q17063,fr,1
+ZA,South Africa,AF,Q258,,0
+ZM,Zambia,AF,Q953,,0
+ZW,Zimbabwe,AF,Q954,,0

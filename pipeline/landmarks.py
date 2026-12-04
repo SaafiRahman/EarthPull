@@ -18,10 +18,15 @@ SPARQL engine over the same data, because the structure subclass walk times out 
 articles, countries, coordinates and elevations come from the Wikidata API (cached in data/raw/wd_entities.json).
 Elevations are converted from feet where entered in feet.
 
-    python pipeline/landmarks.py
-Output: data/interim/<CC>/landmarks.parquet (nature) and structures.parquet (built) for every country,
-        data/interim/structures_excluded.csv (excluded built items, for review)
+    python pipeline/landmarks.py                          North America, as before
+    python pipeline/landmarks.py --countries IS NO SE     world countries (run.py passes a region group)
+Output: data/interim/<CC>/landmarks.parquet (nature) and structures.parquet (built) for every country asked for,
+        data/interim/structures_excluded.csv (excluded built items, for review; structures_excluded_<first CC>.csv
+        for world runs)
+World runs (2026-12-03) write only the countries they are given, so North America's files are never rewritten;
+an item whose point lies in a country outside the run is left for that country's own run.
 """
+import argparse
 import hashlib
 import json
 import re
@@ -34,18 +39,25 @@ import pandas as pd
 import requests
 
 import regions
-from countries import COUNTRIES, interim
+from countries import COUNTRIES, NORTH_AMERICA, interim, raw_cache
 
 ROOT = Path(__file__).parent
-CACHE_FILE = ROOT / "data" / "raw" / "qlever_cache.json"
+CACHE_FILE = raw_cache("qlever_cache.json")
 ENDPOINT = "https://qlever.cs.uni-freiburg.de/api/wikidata"
 WDQS = "https://query.wikidata.org/sparql"
 BIG = {"US", "CA", "MX"}  # nature queried one class at a time
 BORDER_KM = 10  # how far Wikidata's own country may be before the point's country wins
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)",
       "Accept": "application/sparql-results+json"}
-LANGS = sorted({l for c in COUNTRIES.values() for l in c.langs})  # en + every local language
+# The countries of this run (main() sets them from --countries; North America by default).
+RUN = [COUNTRIES[c] for c in NORTH_AMERICA]
+LANGS = sorted({l for c in RUN for l in c.langs})  # en + every local language of the run
 QID_TO_CODE = {c.qid: c.code for c in COUNTRIES.values()}
+WORLD_RUN = [False]  # set by main(); North America keeps its old reading of P17 (same cache, same cards)
+
+
+class QueryTimeout(RuntimeError):
+    """The query service ran out of time on a query; split it (or ask QLever) instead of retrying."""
 MIN_SITELINKS = 3
 
 # Wikidata class -> card kind. Direct "instance of" only (subclass walks over lakes are too big).
@@ -64,6 +76,20 @@ NATURE_CLASSES = {
     # Volcano types (2026-11-25: Popocatépetl is only a "stratovolcano"; Mount Rainier got in as a mountain).
     "Q169358": "volcano", "Q212057": "volcano", "Q1197120": "volcano", "Q332614": "volcano",
 }
+
+# World runs only (developer, 2026-12-04): kinds that matter outside North America and that the list above misses
+# (Geysir, Thingvellir, Uluru, the Great Barrier Reef, the Sahara, Sognefjord, the Blue Grotto, Copacabana).
+# North America keeps the list above until it is rerun (task in vault/Tasks.md).
+WORLD_NATURE = {
+    "Q83471": "geyser", "Q207326": "summit", "Q108060954": "national park", "Q1139493": "inselberg",
+    "Q11292": "coral reef", "Q8514": "desert", "Q45776": "fjord", "Q35509": "cave", "Q1052919": "cave",
+    "Q2232001": "cave", "Q40080": "beach",
+}
+
+
+def nature_classes() -> dict[str, str]:
+    return {**NATURE_CLASSES, **WORLD_NATURE} if WORLD_RUN[0] else NATURE_CLASSES
+
 
 # Built items are excluded if ANY of their class labels contains one of these words.
 EXCLUDE = {
@@ -116,7 +142,8 @@ BUILT_QUERY = PREFIXES + """SELECT DISTINCT ?i WHERE {
 # Territories: Wikidata often gives the parent country (France for Guadeloupe, the UK for Montserrat, the
 # Netherlands for Bonaire), so they found nothing by country (2026-11-25). They are also asked by "located in"
 # (P131, any depth); the point still decides the home country.
-TERRITORIES = {"PR", "VI", "GL", "AW", "CW", "SX", "BQ", "GP", "MQ", "BL", "MF", "PM", "KY", "TC", "VG", "AI", "MS", "BM"}
+TERRITORIES = ({"PR", "VI", "GL", "AW", "CW", "SX", "BQ", "GP", "MQ", "BL", "MF", "PM", "KY", "TC", "VG", "AI", "MS", "BM"}
+               | {c.code for c in COUNTRIES.values() if c.territory})  # world: world_countries.csv
 # Where a territory's items hang in Wikidata's "located in" (P131) tree. Caribbean Netherlands items sit under
 # Bonaire, Sint Eustatius and Saba, not under the grouping itself (2026-11-26: BQ had 8 cards and no landmarks).
 TERRITORY_ROOTS = {"BQ": ["Q27561", "Q25396", "Q26180", "Q25528"]}
@@ -131,7 +158,7 @@ ARCH_QUERY = PREFIXES + """SELECT DISTINCT ?i WHERE {
   ?i wdt:P31 ?cls ; wdt:P17 ?ctry ; wikibase:sitelinks ?sl ; wdt:P625 ?loc . FILTER(?sl >= %(min)d)
 }"""
 WD_API = "https://www.wikidata.org/w/api.php"
-ENT_CACHE = ROOT / "data" / "raw" / "wd_entities.json"
+ENT_CACHE = raw_cache("wd_entities.json")
 METRE, FOOT = "http://www.wikidata.org/entity/Q11573", "http://www.wikidata.org/entity/Q3710"
 EARTH = "http://www.wikidata.org/entity/Q2"
 
@@ -146,9 +173,18 @@ def query(q: str, endpoint: str) -> list[dict]:
             try:
                 r = requests.post(endpoint, data={"query": q}, headers=UA, timeout=600)
             except requests.exceptions.RequestException as e:  # dropped connection: wait and retry
+                # query.wikidata.org cuts a long answer off mid-stream at its 60 s limit, which arrives as a broken
+                # chunked answer: the same query will break again (2026-12-04, Austria). Split it instead.
+                if endpoint == WDQS and isinstance(e, (requests.exceptions.ChunkedEncodingError,
+                                                       requests.exceptions.ReadTimeout)) and attempt >= 1:
+                    raise QueryTimeout(f"{endpoint} cut the answer off") from None
                 print(f"  {endpoint.split('/')[2]}: {type(e).__name__}, retrying in 60 s", flush=True)
                 time.sleep(60)
                 continue
+            if endpoint == WDQS and r.status_code in (500, 502, 504) and (
+                    "TimeoutException" in r.text or r.status_code == 504 or attempt >= 1):
+                # The 60 s limit: retrying the same query only wastes the waits below (2026-12-03, world run).
+                raise QueryTimeout(f"{endpoint} timed out")
             if r.status_code in (429, 500, 502, 503, 504):
                 wait = int(r.headers.get("Retry-After") or 0) or 120 * (attempt + 1)
                 print(f"  {endpoint.split('/')[2]} {r.status_code}, waiting {wait} s", flush=True)
@@ -162,7 +198,7 @@ def query(q: str, endpoint: str) -> list[dict]:
                 raise RuntimeError(f"answer cut off by {endpoint}; split the query further") from None
             break
         else:
-            r.raise_for_status()
+            raise RuntimeError(f"{endpoint} kept failing")  # a QueryTimeout above is caught by callers
         cache[key] = [{k: v["value"] for k, v in b.items()} for b in bindings]
         CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
         CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
@@ -213,7 +249,11 @@ def entities(qids: list[str]) -> dict[str, dict]:
             out[q] = {"l": {k: v["value"] for k, v in e.get("labels", {}).items()},
                       "s": {l: sl[f"{l}wiki"]["title"] for l in LANGS if f"{l}wiki" in sl},
                       "n": sum(1 for k in sl if k.endswith("wiki") and k != "commonswiki"),
-                      "p17": [v["id"] for v in _vals(cl, "P17")], "p31": [v["id"] for v in _vals(cl, "P31")],
+                      # Countries with an end date (P582) are history: Iceland's island once had Denmark (2026-12-03)
+                      "p17": [s["mainsnak"]["datavalue"]["value"]["id"] for s in cl.get("P17", [])
+                              if s.get("rank") != "deprecated" and "datavalue" in s.get("mainsnak", {})
+                              and "P582" not in s.get("qualifiers", {})] if WORLD_RUN[0] else [v["id"] for v in _vals(cl, "P17")],
+                      "p31": [v["id"] for v in _vals(cl, "P31")],
                       "c": [pts[0]["latitude"], pts[0]["longitude"]] if pts else None,
                       "e": max(elev) if elev else None}
         return out
@@ -257,12 +297,11 @@ def tidy(qids: list[str]) -> pd.DataFrame:
     off = df[df["country"].notna() & pd.Series([c not in p and len(p) > 0 for c, p in zip(df["country"], df["p17"])],
                                                 index=df.index)]
     if len(off):
-        reg = regions.admin1().to_crs(regions.EQUAL_AREA)
-        pts = gpd.GeoSeries(gpd.points_from_xy(off["lon"], off["lat"]), index=off.index, crs="EPSG:4326").to_crs(regions.EQUAL_AREA)
-        for i, p in pts.items():
+        reg = regions.admin1()
+        for i in off.index:
             cand = reg[reg["country"].isin(df.at[i, "p17"])]
-            d = cand.distance(p)
-            if len(d) and d.min() <= BORDER_KM * 1000:
+            d = regions.distance_km(df.at[i, "lat"], df.at[i, "lon"], cand.geometry, BORDER_KM)
+            if len(d) and d.min() <= BORDER_KM:
                 j = d.idxmin()
                 df.loc[i, ["country", "region", "region_name"]] = cand.loc[j, ["country", "region", "region_name"]].to_list()
     df["local"] = df["country"].map(lambda c: COUNTRIES[c].local if isinstance(c, str) else None)
@@ -282,25 +321,36 @@ def nature() -> pd.DataFrame:
     # The query service's 60 s limit (2026-11-24): a list of countries, a list of wikis or every class at once
     # overruns for big countries; one class at a time is fast (US mountains with an English article: 6 s).
     # Small countries try every class at once and fall back to one class at a time.
-    allc = " ".join(f"wd:{q}" for q in NATURE_CLASSES)
+    classes = nature_classes()
+    allc = " ".join(f"wd:{q}" for q in classes)
     rows = []
-    for c in COUNTRIES.values():
+
+    def ask(q: str) -> list[dict]:
+        # World run (2026-12-03): a query that still runs out of time on query.wikidata.org goes to QLever, which
+        # has no 60 s limit (Finland's or Russia's lakes in one class can overrun).
+        try:
+            return query(q, WDQS)
+        except QueryTimeout:
+            print("  query.wikidata.org timed out; asking QLever", flush=True)
+            return query(q, ENDPOINT)
+
+    for c in RUN:
         got = []
         for wiki in c.langs:
-            one = lambda cls: query(NATURE_QUERY % {"classes": cls, "country": c.qid, "wiki": wiki}, WDQS)
+            one = lambda cls: ask(NATURE_QUERY % {"classes": cls, "country": c.qid, "wiki": wiki})
             try:
                 if c.code in BIG:
                     raise RuntimeError("big country")
-                got += one(allc)
+                got += query(NATURE_QUERY % {"classes": allc, "country": c.qid, "wiki": wiki}, WDQS)
             except RuntimeError:
-                got += [r for q in NATURE_CLASSES for r in one(f"wd:{q}")]
+                got += [r for q in classes for r in one(f"wd:{q}")]
             if c.code in TERRITORIES:
                 for root in TERRITORY_ROOTS.get(c.code, [c.qid]):
-                    got += query(NATURE_IN % {"classes": allc, "country": root, "wiki": wiki}, WDQS)
+                    got += ask(NATURE_IN % {"classes": allc, "country": root, "wiki": wiki})
         rows += got
         print(f"  nature {c.code}: {len({r['i'] for r in got}):,} items", flush=True)
     ids = pd.DataFrame(rows).assign(qid=lambda d: d["i"].map(_qid), cls=lambda d: d["cls"].map(_qid))
-    kinds = ids.groupby("qid")["cls"].agg(lambda s: ", ".join(sorted({NATURE_CLASSES[c] for c in s})))
+    kinds = ids.groupby("qid")["cls"].agg(lambda s: ", ".join(sorted({classes[c] for c in s})))
     df = tidy(sorted(kinds.index))
     df["kind"] = df["qid"].map(kinds)
     return df
@@ -330,9 +380,13 @@ def built() -> pd.DataFrame:
     # The subclass walk over ~20,000 structure classes needs QLever. It allows only a few queries in a while
     # (429, then minutes of refusals, 2026-11-24), so: the three big countries alone, everyone else together.
     qids = []
-    rest = [c for c in COUNTRIES.values() if c.code not in BIG]
+    world = [c for c in RUN if c.code not in NORTH_AMERICA]
+    rest = [c for c in RUN if c.code not in BIG]
     terr = [c for c in rest if c.code in TERRITORIES]
-    for name, group in [(c, [COUNTRIES[c]]) for c in sorted(BIG)] + [("the rest", rest), ("territories", terr)]:
+    groups = [(c, [COUNTRIES[c]]) for c in sorted(BIG)] + [("the rest", rest), ("territories", terr)]
+    if world:  # world runs: one query per country (QLever copes; a whole continent at once is a gamble)
+        groups = [(c.code, [c]) for c in world] + [("territories", terr)] * bool(terr)
+    for name, group in groups:
         q = (BUILT_ONE % {"country": group[0].qid, "min": MIN_SITELINKS} if len(group) == 1 else
              (BUILT_IN if name == "territories" else BUILT_QUERY)
              % {"countries": " ".join(f"wd:{q}" for c in group for q in (TERRITORY_ROOTS.get(c.code, [c.qid])
@@ -342,7 +396,7 @@ def built() -> pd.DataFrame:
         qids += [_qid(r["i"]) for r in got]
         print(f"  built {name}: {len(got):,}", flush=True)
     got = query(ARCH_QUERY % {"classes": " ".join(f"wd:{q}" for q in ARCH_CLASSES), "min": MIN_SITELINKS,
-                              "countries": " ".join(f"wd:{c.qid}" for c in COUNTRIES.values())}, WDQS)
+                              "countries": " ".join(f"wd:{c.qid}" for c in RUN)}, ENDPOINT if world else WDQS)
     qids += [_qid(r["i"]) for r in got]
     print(f"  archaeological sites: {len(got):,}", flush=True)
     df = tidy(sorted(set(qids)))
@@ -356,7 +410,7 @@ def built() -> pd.DataFrame:
 
 
 def report(name: str, df: pd.DataFrame, kept: pd.DataFrame):
-    print(f"\n{name}: {len(df):,} items with a North American country; kept {len(kept):,}")
+    print(f"\n{name}: {len(df):,} items with a country we build; kept {len(kept):,}")
     print("  dropped, point in no country we build:", int(df["country"].isna().sum()),
           "| no English or local article:", int((df["country"].notna() & df["enwiki"].isna() & df["lwiki"].isna()).sum()))
     print("  home differs from Wikidata's country:", int((kept["country"] != kept["p17"].str[0]).where(kept["p17"].str.len() == 1).sum()),
@@ -384,7 +438,7 @@ def fix_regions(df: pd.DataFrame) -> pd.DataFrame:
             iso = r["iso"]
             if len(iso.split("-")) == 2:
                 isos.setdefault(_qid(r["item"]), set()).add(ISO_ALIASES.get(iso, iso))
-    reg = regions.admin1().to_crs(regions.EQUAL_AREA).drop_duplicates("region").set_index("region")
+    reg = regions.admin1().drop_duplicates("region").set_index("region")
     moved = []
     for i, r in df.iterrows():
         wd = isos.get(r["qid"], set())
@@ -393,8 +447,8 @@ def fix_regions(df: pd.DataFrame) -> pd.DataFrame:
         target = next(iter(wd))
         if target == r["region"] or target[:2] != r["region"][:2] or target not in reg.index:
             continue
-        pt = gpd.GeoSeries(gpd.points_from_xy([r["lon"]], [r["lat"]]), crs="EPSG:4326").to_crs(regions.EQUAL_AREA)[0]
-        if reg.loc[target, "geometry"].distance(pt) <= BORDER_KM * 1000:
+        geom = gpd.GeoSeries([reg.loc[target, "geometry"]], crs="EPSG:4326")
+        if regions.distance_km(r["lat"], r["lon"], geom, BORDER_KM).iat[0] <= BORDER_KM:
             moved.append((r["name"], r["region"], target))
             df.loc[i, ["region", "region_name"]] = target, reg.loc[target, "region_name"]
     fixes = pd.read_csv(ROOT / "region_fixes.csv", comment="#")
@@ -412,6 +466,16 @@ def fix_regions(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
+    global RUN, LANGS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--countries", nargs="*", default=list(NORTH_AMERICA))
+    codes = [COUNTRIES[c.upper()].code for c in ap.parse_args().countries]
+    if set(codes) & set(NORTH_AMERICA) and set(codes) - set(NORTH_AMERICA):
+        raise SystemExit("run North America and the rest of the world separately")
+    RUN = [COUNTRIES[c] for c in codes]
+    LANGS = sorted({l for c in RUN for l in c.langs})
+    world = codes[0] not in NORTH_AMERICA
+    WORLD_RUN[0] = world
     cols = ["qid", "name", "name_en", "name_local", "kind", "sitelinks", "enwiki", "lwiki", "local_lang",
             "lat", "lon", "country", "region", "region_name", "province", "also_in"]
     n = nature()
@@ -427,10 +491,25 @@ def main():
     report("Built", b[has | b["country"].isna()], bk)
     print("  excluded by reason:", excl["excluded"].str.split(":").str[0].value_counts().to_dict())
     excl[["qid", "name", "country", "sitelinks", "excluded"]].sort_values("sitelinks", ascending=False).to_csv(
-        ROOT / "data" / "interim" / "structures_excluded.csv", index=False, encoding="utf-8")
+        ROOT / "data" / "interim" / (f"structures_excluded_{codes[0]}.csv" if world else "structures_excluded.csv"),
+        index=False, encoding="utf-8")
 
+    # Only the countries of this run: items whose point is in another country wait for that country's run.
+    nk, bk = nk[nk["country"].isin(codes)], bk[bk["country"].isin(codes)]
+    if world:
+        # Never a second card for a North America landmark: its run homed items with North America's borders only
+        # (2026-12-03: Navassa Island items went to Haiti then, and now fall inside the US Minor Outlying Islands).
+        na = set()
+        for c in NORTH_AMERICA:
+            for f in ("landmarks.parquet", "structures.parquet"):
+                p = interim(c) / f
+                if p.exists():
+                    na |= set(pd.read_parquet(p, columns=["qid"])["qid"])
+        dup = nk["qid"].isin(na).sum() + bk["qid"].isin(na).sum()
+        nk, bk = nk[~nk["qid"].isin(na)], bk[~bk["qid"].isin(na)]
+        print(f"  already North America cards, skipped: {dup}")
     nk, bk = fix_regions(nk), fix_regions(bk)
-    for code in COUNTRIES:
+    for code in codes:
         d = interim(code)
         for df, fname, extra in ((nk, "landmarks.parquet", ["elevation_m"]), (bk, "structures.parquet", ["classes"])):
             part = df[df["country"] == code][cols + extra].reset_index(drop=True)
@@ -440,7 +519,7 @@ def main():
     border = border[border["also_in"].str.len() > 0].nlargest(20, "sitelinks")
     print("\nBest-known border landmarks:", "; ".join(f"{r.name} ({r.region}, also {'/'.join(r.also_in)})"
                                                      for r in border.itertuples()))
-    print("Wrote data/interim/<CC>/landmarks.parquet and structures.parquet for", len(COUNTRIES), "countries")
+    print("Wrote data/interim/<CC>/landmarks.parquet and structures.parquet for", len(codes), "countries")
 
 
 if __name__ == "__main__":

@@ -36,12 +36,12 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from countries import get, interim
+from countries import get, interim, raw_cache
 from flavour import CACHE as EXTRACTS_CACHE, extracts
 
 ROOT = Path(__file__).parent
 INTERIM = ROOT / "data" / "interim"
-CACHE = ROOT / "data" / "raw" / "wiki_meta.json"
+CACHE = raw_cache("wiki_meta.json")
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)"}
 WD_API = "https://www.wikidata.org/w/api.php"
 

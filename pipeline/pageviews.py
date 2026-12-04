@@ -71,7 +71,7 @@ def fetch(lang: str, title: str) -> list[int]:
 
 def views(pairs: set[tuple[str, str]]) -> dict[tuple[str, str], list[int]]:
     DB.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(DB, timeout=600)  # world runs: several countries share this file
     # pvm holds a JSON list of 12 monthly counts (the older pv table held only yearly totals).
     con.execute("CREATE TABLE IF NOT EXISTS pvm (lang TEXT, title TEXT, start TEXT, endd TEXT, months TEXT, "
                 "PRIMARY KEY (lang, title, start, endd))")

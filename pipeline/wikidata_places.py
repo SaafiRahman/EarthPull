@@ -10,8 +10,10 @@ from pathlib import Path
 
 import requests
 
+from countries import raw_cache
+
 ROOT = Path(__file__).parent
-CACHE_FILE = ROOT / "data" / "raw" / "wikidata_cache.json"
+CACHE_FILE = raw_cache("wikidata_cache.json")
 ENDPOINT = "https://query.wikidata.org/sparql"
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)",
       "Accept": "application/sparql-results+json"}

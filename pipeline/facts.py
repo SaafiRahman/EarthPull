@@ -31,12 +31,12 @@ import pandas as pd
 import rasterio
 import requests
 
-from countries import get as country, interim
+from countries import NORTH_AMERICA, get as country, interim, raw_cache
 
 ROOT = Path(__file__).parent
 INTERIM = ROOT / "data" / "interim"
 RAW = ROOT / "data" / "raw"
-CACHE = RAW / "facts_cache.json"
+CACHE = raw_cache("facts_cache.json")
 TIF = RAW / "worldclim" / "wc2.1_10m_bio_1.tif"
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)"}
 
@@ -156,6 +156,49 @@ def terrain_height(points: list[tuple[float, float]], cache: dict) -> list[float
     return [cache.get(k) for k in key]
 
 
+COP = "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_{ns}{lat:02d}_00_{ew}{lon:03d}_00_DEM/Copernicus_DSM_COG_30_{ns}{lat:02d}_00_{ew}{lon:03d}_00_DEM.tif"
+
+
+def copernicus_height(points: list[tuple[float, float]], cache: dict) -> list[float]:
+    """Terrain height from the Copernicus 90 m DEM read straight from its public copy on AWS (one 1x1 degree tile
+    per file), for the world run (Bulk Data Plan step 2, 2026-12-03). It is the grid Open-Meteo serves, without the
+    ~10,000 points a day quota: both gave 808 m and 4,082 m for two Swiss test points. Tiles that don't exist are
+    open sea (no height). Cached with the same keys as terrain_height."""
+    from concurrent.futures import ThreadPoolExecutor
+    key = [f"e|{lat:.4f},{lon:.4f}" for lat, lon in points]
+    todo = sorted({k for k in key if k not in cache})
+    tiles: dict[tuple[int, int], list[str]] = {}
+    for k in todo:
+        lat, lon = map(float, k[2:].split(","))
+        tiles.setdefault((int(np.floor(lat)), int(np.floor(lon))), []).append(k)
+
+    def one(item):
+        (la, lo), ks = item
+        url = "/vsicurl/" + COP.format(ns="N" if la >= 0 else "S", lat=abs(la), ew="E" if lo >= 0 else "W", lon=abs(lo))
+        xy = [(float(k[2:].split(",")[1]), float(k[2:].split(",")[0])) for k in ks]
+        for attempt in range(4):
+            try:
+                with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+                                  GDAL_HTTP_USERAGENT=UA["User-Agent"]):
+                    with rasterio.open(url) as src:
+                        return {k: round(float(v[0]), 1) for k, v in zip(ks, src.sample(xy))}
+            except rasterio.errors.RasterioIOError as e:
+                if "404" in str(e) or "does not exist" in str(e) or "not recognized" in str(e):
+                    return {k: None for k in ks}  # no tile: sea
+                time.sleep(10 * (attempt + 1))
+        print(f"  DEM tile {la},{lo}: gave up", flush=True)
+        return {}
+
+    with ThreadPoolExecutor(8) as pool:
+        for n, got in enumerate(pool.map(one, tiles.items()), 1):
+            cache.update(got)
+            if n % 200 == 0:
+                print(f"  DEM tiles {n:,}/{len(tiles):,}", flush=True)
+                CACHE.write_text(json.dumps(cache), encoding="utf-8")
+    CACHE.write_text(json.dumps(cache), encoding="utf-8")
+    return [cache.get(k) for k in key]
+
+
 def temperature(lat: pd.Series, lon: pd.Series) -> np.ndarray:
     """Sample the WorldClim grid. Points in the sea or on a tiny island fall on empty cells: use the mean of
     the land cells around them (up to ~5 cells, about 90 km)."""
@@ -179,13 +222,15 @@ HEIGHT_KINDS = r"waterfall|tower|building|skyscraper|bridge|dam|lighthouse|churc
 
 def clear_bad(df: pd.DataFrame):
     """Blank facts that can't be right, so a card shows nothing rather than nonsense (developer, 2026-11-23:
-    fix bad data automatically). Limits are loose: the highest point in North America is Denali (6,190 m)."""
+    fix bad data automatically). Limits are loose: the highest point in North America is Denali (6,190 m); in the
+    world, Everest (8,849 m), and the lowest the Dead Sea shore (-430 m)."""
     kind = df["kind"].fillna("")
+    lo, hi = (-100, 6200) if df["country"].isin(NORTH_AMERICA).all() else (-440, 8850)
     rules = {
-        "elevation_m": ~df["elevation_m"].between(-100, 6200),
+        "elevation_m": ~df["elevation_m"].between(lo, hi),
         "height_m": ~df["height_m"].between(0.5, 1000) | ~((df["type"] == "built") | kind.str.contains(HEIGHT_KINDS)),
         "prominence_m": ~df["prominence_m"].between(1, 9000) | (df["prominence_m"] > df["elevation_m"] + 1)
-                        | ~kind.str.contains("mountain|peak|volcano|hill"),
+                        | ~kind.str.contains("mountain|peak|volcano|hill|summit"),
         "length_km": ~df["length_km"].between(0.001, 7000),
         "area_km2": ~df["area_km2"].between(1e-6, 600_000),
     }
@@ -232,7 +277,8 @@ def main():
     clear_bad(df)
     miss = df["elevation_m"].isna()
     print(f"Terrain height for {int(miss.sum()):,} cards without an elevation")
-    df.loc[miss, "elevation_m"] = terrain_height(list(zip(df.loc[miss, "lat"], df.loc[miss, "lon"])), cache)
+    height = terrain_height if d.name in NORTH_AMERICA else copernicus_height  # world: no Open-Meteo quota
+    df.loc[miss, "elevation_m"] = height(list(zip(df.loc[miss, "lat"], df.loc[miss, "lon"])), cache)
     df.loc[miss & df["elevation_m"].notna(), "elevation_source"] = "terrain"
     # Hand fixes for facts the sources get wrong (pipeline/fact_fixes.csv); an empty value blanks the fact.
     for f in pd.read_csv(ROOT / "fact_fixes.csv", comment="#").itertuples():

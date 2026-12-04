@@ -32,14 +32,14 @@ import numpy as np
 import pandas as pd
 import requests
 
-from countries import get, interim
+from countries import get, interim, raw_cache
 from geonames import COLUMNS, download
 from wikidata_places import category, lookup_many, verdict
 
 NEAR_KM, BIGGER, MIN_BIG = 15, 3, 10_000
 CITY_KM, CITY_POP = 8, 50_000
 ROOT = Path(__file__).parent
-CACHE_FILE = ROOT / "data" / "raw" / "wikidata_bulk_cache.json"
+CACHE_FILE = raw_cache("wikidata_bulk_cache.json")
 ENDPOINT = "https://query.wikidata.org/sparql"
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)",
       "Accept": "application/sparql-results+json"}

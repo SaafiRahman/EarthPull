@@ -24,11 +24,11 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from countries import get, interim
+from countries import get, interim, raw_cache
 
 ROOT = Path(__file__).parent
 INTERIM = ROOT / "data" / "interim"
-CACHE = ROOT / "data" / "raw" / "extracts.json"
+CACHE = raw_cache("extracts.json")
 UA = {"User-Agent": "PullThePlanetPipeline/0.1 (https://github.com/SaafiRahman/EarthPull)"}
 MAX = 160  # characters on the card
 

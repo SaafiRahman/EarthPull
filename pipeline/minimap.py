@@ -40,9 +40,13 @@ def layers() -> dict[str, gpd.GeoDataFrame]:
         g = gpd.read_file(f"zip://{(NE / name).as_posix()}.zip")
         g["geometry"] = g.geometry.make_valid()  # some Natural Earth lakes are invalid and break clipping
         return g
+    # Natural Earth's extra-detail lakes and rivers: North America, plus Europe and Australia for the world run
+    # (2026-12-03; optional files, see pipeline/README.md).
+    extra = lambda kind: [rd(f"ne_10m_{kind}_{r}") for r in ("north_america", "europe", "australia")
+                          if r == "north_america" or (NE / f"ne_10m_{kind}_{r}.zip").exists()]
     return {"land": rd("ne_10m_land"),
-            "lakes": pd.concat([rd("ne_10m_lakes"), rd("ne_10m_lakes_north_america")], ignore_index=True),
-            "rivers": pd.concat([rd("ne_10m_rivers_lake_centerlines"), rd("ne_10m_rivers_north_america")], ignore_index=True)}
+            "lakes": pd.concat([rd("ne_10m_lakes"), *extra("lakes")], ignore_index=True),
+            "rivers": pd.concat([rd("ne_10m_rivers_lake_centerlines"), *extra("rivers")], ignore_index=True)}
 
 
 def view_km(r) -> float:

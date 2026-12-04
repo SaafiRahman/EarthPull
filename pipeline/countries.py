@@ -1,7 +1,8 @@
 """The countries the pipeline can build, and what each one needs.
 
-Launch pool (developer, 2026-11-24): every North American country. Other regions are added after launch
-by adding rows here.
+Launch pool (developer, 2026-11-24): every North American country (the rows below). The rest of the world
+(World Data Run, 2026-12-03) comes from world_countries.csv, written by make_world_countries.py and edited by hand;
+its cards are gathered but not in the game yet.
 
   qid     the country's Wikidata item (P17 "country" in queries)
   local   its local Wikipedia language, used next to English for articles, page views, flavour and the
@@ -19,6 +20,8 @@ class Country:
     qid: str
     local: str | None
     ne: tuple[str, ...] = ()  # ISO 3166-2 codes when not found by iso_a2
+    continent: str = "NA"  # GeoNames continent: NA, EU, OC, SA, AS, AF, AN
+    territory: bool = False  # landmarks also asked by "located in" (see landmarks.py)
 
     @property
     def langs(self) -> tuple[str, ...]:
@@ -55,6 +58,39 @@ COUNTRIES = {c: Country(c, n, q, l, _NE.get(c, ())) for c, n, q, l in _ROWS}
 COUNTRIES["BQ"] = Country("BQ", "Caribbean Netherlands", "Q27561", "nl", _NE["BQ"])
 NORTH_AMERICA = tuple(COUNTRIES)
 
+# The rest of the world. Natural Earth files some places under another country's code: overseas France under FR,
+# Svalbard and Bouvet Island under NO, and Cocos, Christmas Island and Somaliland as placeholders (2026-12-03).
+_WORLD_NE = {"GF": ("FR-GF",), "RE": ("FR-RE",), "YT": ("FR-YT",), "SJ": ("NO-21",), "BV": ("NO-X01~",),
+             "CC": ("-99-X15~",), "CX": ("-99-X14~",)}
+# Extra Natural Earth regions on top of a country's own (iso_a2): GeoNames puts Somaliland's towns in Somalia and
+# Baikonur in Kazakhstan, so their landmarks go there too.
+EXTRA_NE = {"SO": ("-99-X11~",), "KZ": ("-99-X05~",)}
+
+
+def _world():
+    import csv
+    from pathlib import Path
+    with open(Path(__file__).parent / "world_countries.csv", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            yield Country(r["code"], r["name"], r["qid"], r["local"] or None, _WORLD_NE.get(r["code"], ()),
+                          r["continent"], r["territory"] == "1")
+
+
+for _c in _world():
+    COUNTRIES[_c.code] = _c
+WORLD = tuple(c for c in COUNTRIES if c not in NORTH_AMERICA)
+# Region groups for the World Data Run, in the brief's order (developer's defaults, 2026-12-03).
+GROUPS = {"europe": "EU", "oceania": "OC", "south-america": "SA", "asia": "AS", "africa": "AF", "antarctic": "AN"}
+
+
+def group(name: str) -> tuple[str, ...]:
+    """Country codes for 'all' (North America, as before), 'world', or a region group name."""
+    if name == "all":
+        return NORTH_AMERICA
+    if name == "world":
+        return WORLD
+    return tuple(c for c in WORLD if COUNTRIES[c].continent == GROUPS[name])
+
 
 def get(code: str) -> Country:
     return COUNTRIES[code.upper()]
@@ -66,3 +102,20 @@ def interim(code: str):
     d = Path(__file__).parent / "data" / "interim" / code.upper()
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def raw_cache(name: str):
+    """Where a step keeps its answer cache. North America uses data/raw/<name>, as before. World runs set
+    PTP_CACHE_DIR (run.py: data/raw/cache/<CC> per country, or one per landmarks group), so each country has
+    small cache files of its own and several countries can run at once without writing the same file."""
+    import os
+    from pathlib import Path
+    raw = Path(__file__).parent / "data" / "raw"
+    sub = os.environ.get("PTP_CACHE_DIR")
+    d = raw / "cache" / sub if sub else raw
+    d.mkdir(parents=True, exist_ok=True)
+    return d / name
+
+
+# Pace requests to Wikimedia's APIs (wmthrottle.py) when PTP_RATE is set: every step imports this module.
+__import__("wmthrottle").install()

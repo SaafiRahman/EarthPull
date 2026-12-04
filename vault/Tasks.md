@@ -50,7 +50,17 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
 - [x] Developer: keep offshore landmarks like the Hibernia platform? No: offshore platforms are not cards (2026-11-23)
 - [x] (done 2026-11-24, export) Same-name cards need a place in the name: two "CN Tower" cards (Toronto, and a skyscraper in Edmonton). Use the Wikipedia title's disambiguation or add the town at export
 - [x] Drop never-built structures (CalgaryNEXT): done 2026-11-23 by hand fix in `pipeline/overrides.csv`
-- [ ] (in progress 2026-12-03) Card data for the rest of the world, run by another agent; brief: [[World Data Run]]
+- [ ] (in progress 2026-12-03) Card data for the rest of the world, run by another agent; brief: [[World Data Run]]. Progress in [[Dev Log/2026-12-03]] and later Dev Log notes
+  - [x] (done 2026-12-03) Back up the North America pool: `backups/card-pool-2026-12-03.zip` (87,904 files, 3.18 GB, checked)
+  - [x] (done 2026-12-04) Download the 12 monthly page-view dumps (52 GB in `pipeline/data/raw/pageview_dumps/`, sizes checked)
+  - [x] (done 2026-12-03, not committed) Make the pipeline world-ready: world countries in `countries.py`, landmarks per region group (never rewriting North America's files), distances in a local projection instead of North America's, per-country caches for world countries, local terrain heights, world fact limits
+  - [x] (done 2026-12-04) Check the dump reader against Canada's cached API numbers: 76,536,277 vs 76,538,300 views (-0.003%), 16,065 of 17,828 articles identical in all 12 months, largest fame gap 60 views (Columbia River, 224k). A pass over the 12 files takes ~37 min
+  - [ ] Page views from the dumps for every world candidate (one pass per region group, inside `run.py`)
+  - [x] (done 2026-12-04) Pilot: Iceland end to end, compared with Greenland: same shape (Reykjavík Mythic; Hallgrímskirkja, Eyjafjallajökull, Surtsey, Blue Lagoon Legendary; 80% photos vs Greenland's 49%; half the flavour waits for translation). It showed missing landmark kinds (see [[Decisions]], 2026-12-04): 954 cards with them
+  - [x] (done 2026-12-03) Pace all Wikimedia requests (`wmthrottle.py`, 180 a minute for the whole run): Wikimedia's 2026 limit is 200 a minute per client
+  - [ ] (in progress 2026-12-04) Run every region: Europe, Oceania, South America, Asia, Africa (`bash pipeline/world_run.sh`; progress in `pipeline/data/logs/world_run.log` and `status.csv`)
+  - [ ] Later: rerun North America with the world's extra landmark kinds (Old Faithful, Mojave Desert, Carlsbad Caverns...), then back it up again
+  - [ ] Later: translate the world's local-language flavour lines (`data/interim/<CC>/flavour_untranslated.csv`; Iceland alone has 409)
 - [ ] Pick the rest of the ~50 Mythics when the pool goes worldwide (3 Canadian so far)
 - [ ] Before launch: check location accuracy across the whole pool, not just Canada
 - [x] Fetch page views for every place that has an article; places without one get a fame score of zero. (done 2026-11-23 for Canada: 13,391 candidates in `pool_ca.parquet`)

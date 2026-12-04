@@ -36,7 +36,7 @@ from urllib.parse import quote
 import numpy as np
 import pandas as pd
 
-from countries import get, interim
+from countries import NORTH_AMERICA, get, interim
 
 ROOT = Path(__file__).parent
 INTERIM = ROOT / "data" / "interim"
@@ -150,6 +150,8 @@ def main():
     c = get(ap.parse_args().country)
     d = interim(c.code)
     OUT, SAMPLE = EXPORT / c.code, ROOT / "sample" / f"cards_sample_{c.code.lower()}.json"
+    if c.code not in NORTH_AMERICA:  # world run: keep its samples out of git (pipeline/sample/ is committed)
+        SAMPLE = d / "cards_sample.json"
     img = pd.read_parquet(d / "images.parquet")[["id", "image", "author", "licence", "licence_url", "page"]]
     df = (pd.read_parquet(d / "cards.parquet").merge(pd.read_parquet(d / "flavour.parquet"), on="id")
           .merge(img, on="id", how="left"))
