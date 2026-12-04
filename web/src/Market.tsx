@@ -49,7 +49,7 @@ export function StarButton({ on, onToggle, className = '', nested }: { on: boole
     : <button type="button" {...props}>{body}</button>
 }
 
-export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Copy[]; /** quick sell price per copy, null for limited runs */ quick: number | null }) {
+export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; copies: Copy[]; /** quick sell price per copy, null for limited runs */ quick: number | null; /** after a quick sell: the copies sold and the Stamps they paid */ onSold?: (pullIds: string[], got: number) => void }) {
   const m = useMarket()
   const prices = useCardPrices(cardId)
   const free = copies.filter((c) => !c.listing)
@@ -119,10 +119,10 @@ export function SellBox({ cardId, copies, quick }: { cardId: string; copies: Cop
           <p className="text-sm text-muted">Quick sell: the game buys {quickable.length > 1 ? 'a copy' : 'it'} straight away for <Cost n={quick} />. The card is gone for good.</p>
           <div className="sell-quick-row">
             <TwoStep label={<>Quick sell for <Cost n={quick} /></>} confirm="Tap again to sell" className="at-btn press"
-              onGo={async () => { try { await m.calls.quickSell([qPick]); setMsg('Sold.') } catch (e) { setMsg((e as Error).message) } }} />
+              onGo={async () => { try { const got = await m.calls.quickSell([qPick]); setMsg('Sold.'); onSold?.([qPick], got) } catch (e) { setMsg((e as Error).message) } }} />
             {extra.length > 1 || (starred && extra.length) ? (
               <TwoStep label={<>{starred ? 'Sell the unstarred' : 'Sell all but one'}, <Cost n={quick * extra.length} /></>} confirm={`Tap again to sell ${extra.length}`} className="at-btn press"
-                onGo={async () => { try { await m.calls.quickSell(extra.map((c) => c.pullId)); setMsg(`Sold ${extra.length}.`) } catch (e) { setMsg((e as Error).message) } }} />
+                onGo={async () => { try { const ids = extra.map((c) => c.pullId), got = await m.calls.quickSell(ids); setMsg(`Sold ${extra.length}.`); onSold?.(ids, got) } catch (e) { setMsg((e as Error).message) } }} />
             ) : null}
           </div>
         </div>

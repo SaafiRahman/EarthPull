@@ -123,6 +123,17 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     setHeldStamps(start)
     let got: number
     try { got = await market.calls.quickSell(ids) } catch (e) { setHeldStamps(null); setSellNote((e as Error).message); return }
+    toCounter(ids, start, got)
+  }
+  // Sold from the card view (one card): close it, and the card goes to the counter the same way
+  const openStamps = useRef(0)
+  const soldFromView = (ids: string[], got: number) => {
+    setOpen(null)
+    setHeldStamps(openStamps.current)
+    toCounter(ids, openStamps.current, got)
+  }
+  /** The sold cards gather, drop into the Stamps counter, and the counter counts up from `start` by `got`. */
+  const toCounter = (ids: string[], start: number, got: number) => {
     const els = (pulls ?? []).map((p, i) => (p.pullId && ids.includes(p.pullId) ? cardEls.current[i] : null)).filter(Boolean) as HTMLButtonElement[]
     const done = () => {
       setSold((s) => [...s, ...ids])
@@ -146,12 +157,14 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         rotation: 0, scale: 0.08, autoAlpha: 0, duration: 0.34, ease: 'power2.in', stagger: 0.035 }, '+=0.06')
   }
   useEffect(() => { setSold([]); setSellNote('') }, [pulls])
-  // Starred cards (live from the player's cards, so the card view and the card agree) are kept
-  const favs = new Set(state.owned.filter((o) => o.fav && o.pullId).map((o) => o.pullId!))
+  // Starred cards (live from the player's cards, so the card view and the card agree) are kept, and listed ones can't be
+  // quick sold (one would fail the whole sale: quick sell is all or nothing)
+  const mine = new Map(state.owned.filter((o) => o.pullId).map((o) => [o.pullId!, o]))
+  const favs = new Set([...mine.values()].filter((o) => o.fav).map((o) => o.pullId!))
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
     // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not, unless starred
-    return p.pullId && price != null && !sold.includes(p.pullId) && !favs.has(p.pullId) ? [{ pullId: p.pullId, price }] : []
+    return p.pullId && price != null && !sold.includes(p.pullId) && !favs.has(p.pullId) && mine.has(p.pullId) && !mine.get(p.pullId)!.listing ? [{ pullId: p.pullId, price }] : []
   })
   const [phase, setPhase] = useState<'pack' | 'opening' | 'cards'>('pack')
   const [fakeFrom, setFakeFrom] = useState<Tier | null>(null)
@@ -457,7 +470,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} max-sm:min-h-[100dvh] max-sm:justify-end max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
         {pulls[0]?.local ? <p className="op-kicker">Local pack · near {pulls[0].local}</p> : null}
         <p className={`text-sm text-muted transition-opacity duration-300 ${ready ? '' : 'opacity-0'} ${compact ? 'rounded-full bg-ground/80 px-3 py-1 text-ink' : ''}`}>{!allFlipped ? (phone ? 'Swipe through your cards and tap each one to reveal it.' : 'Click each card to reveal it, or Reveal all.') : sellNote ? sellNote : routeView ? `Your route: ${pulls.length} places` : 'Tap a card to look closer.'}</p>
-        <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-430px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
+        <div key={openedAt} ref={row} className={`-mx-4 -my-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory gap-4 px-[calc(50vw-min(43vw,(100dvh-430px)*5/14))] py-6 sm:mx-0 sm:my-0 sm:py-0 sm:grid sm:w-full sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 pack-row ${compact ? 'pack-row-compact' : ''} ${market && allFlipped && !routeView ? 'has-stars' : ''} ${ready ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]' : 'overflow-visible'}`}>
           {pulls.map((p, i) => (
             <button
               key={p.card.id}
@@ -465,7 +478,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
-                if (flipped[i]) setOpen(p); else flip(i)
+                if (flipped[i]) { openStamps.current = market?.stamps ?? 0; setOpen(p) } else flip(i)
               }}
               aria-label={flipped[i] ? `${p.variant ? `${VARIANT_LABEL[p.variant]} ` : ''}${p.foil ? 'Foil ' : ''}${p.card.label}, ${p.card.tier}` : `Flip card ${i + 1}`}
             >
@@ -540,7 +553,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         ) : null}
         {market && ready ? createPortal(<span ref={chip} className="op-stamps"><StampsChip stamps={heldStamps ?? market.stamps} onClick={() => {}} /></span>, document.body) : null}
         {open ? <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stamp(open)} onClose={() => setOpen(null)}
-          each={market && open.pullId && !sold.includes(open.pullId) ? [{ pullId: open.pullId, serial: open.serial, fav: favs.has(open.pullId) }] : undefined} /> : null}
+          onSold={soldFromView}
+          each={market && open.pullId && !sold.includes(open.pullId) ? [{ pullId: open.pullId, serial: open.serial, fav: favs.has(open.pullId), listing: mine.get(open.pullId)?.listing }] : undefined} /> : null}
         {featured >= 0 ? (
           <Reveal pool={pool} pull={pulls[featured]} stamp={stamp(pulls[featured])}
             onDone={() => {

@@ -23,10 +23,11 @@ const date = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'nume
 type Props = {
   pool: Pool; card: IndexCard; serial: number | null; foil?: boolean; variant?: Variant; stamp?: Stamp; copies?: number; onClose: () => void
   /** The real game: the player's copies of this card, so they can sell one (market, 2026-12-03) */ each?: Copy[]
+  /** After a quick sell from the card view (the opening uses it to send the card to the Stamps counter) */ onSold?: (pullIds: string[], got: number) => void
   /** "Show on map": close and fly the globe there */ onMap?: () => void
 }
 
-export function CardModal({ pool, card, serial, foil, variant, stamp, copies, onClose, each, onMap }: Props) {
+export function CardModal({ pool, card, serial, foil, variant, stamp, copies, onClose, each, onMap, onSold }: Props) {
   const [detail, setDetail] = useState<CardDetail | undefined>()
   useEffect(() => {
     let live = true
@@ -83,7 +84,7 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
           ) : null}
         </div>
 
-        {each?.length ? <div className="cv-side rise"><SellBox cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} /></div> : null}
+        {each?.length ? <div className="cv-side rise"><SellBox cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} onSold={onSold} /></div> : null}
       </div>
       <button className="cv-close press" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" aria-hidden><path d="m6 6 12 12M18 6 6 18" /></svg>
