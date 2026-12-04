@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, openPremiumPack, resetForTesting, rollTier, NoPremium, NotEnoughStamps, PRICES } from '../src/packs.js'
+import { LOCAL_EVERY_MS, LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, openPremiumPack, resetForTesting, rollTier, NoPremium, NotEnoughStamps, PRICES } from '../src/packs.js'
 import { LIMITED, PREMIUM_ODDS, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
@@ -158,7 +158,7 @@ describe('local packs', () => {
     assert.equal((await openLocalPack(db, pool, 'k3', { lat: 49.93, lon: -119.37 })).town, ellison) // in Ellison itself
   })
 
-  it('one a day: every card is stamped and near the town (or in its province); timed packs untouched', async () => {
+  it('one every 6 hours: every card is stamped and near the town (or in its province); timed packs untouched', async () => {
     const now = Date.parse('2026-12-01T15:00:00Z')
     const { pulls } = await openLocalPack(db, pool, 'l', here, { now })
     assert.equal(pulls.length, 5)
@@ -168,20 +168,17 @@ describe('local packs', () => {
       const c = pool.byId.get(p.cardId)!
       assert.ok(distanceKm(h.lat, h.lon, c.lat, c.lon) <= LOCAL_RADII_KM.at(-1)! + 0.5 || c.region === h.region, `${p.cardId} is not local`)
     }
-    await assert.rejects(openLocalPack(db, pool, 'l', here, { now: now + 60000 }), LocalUsed)
-    assert.equal((await openLocalPack(db, pool, 'l', here, { now: now + DAY })).pulls.length, 5)
+    await assert.rejects(openLocalPack(db, pool, 'l', here, { now: now + LOCAL_EVERY_MS - 60000 }), LocalUsed)
+    assert.equal((await openLocalPack(db, pool, 'l', here, { now: now + LOCAL_EVERY_MS })).pulls.length, 5)
     // The timed packs are a separate stock
     for (let i = 0; i < MAX_PACKS; i++) await openPack(db, pool, 'l', { now })
     await assert.rejects(openPack(db, pool, 'l', { now }), NoPacks)
   })
 
-  it('a new day by the player\'s clock, but changing the time zone cannot buy a second pack', async () => {
-    const now = Date.parse('2026-12-01T23:30:00Z') // 23:30 in London
+  it('changing the time zone cannot buy a second local pack', async () => {
+    const now = Date.parse('2026-12-01T23:30:00Z')
     await openLocalPack(db, pool, 'z', here, { now, offsetMin: 0 })
-    // Claiming to be 2 h east makes it "tomorrow" (01:30), but only minutes have passed
     await assert.rejects(openLocalPack(db, pool, 'z', here, { now: now + 60000, offsetMin: 120 }), LocalUsed)
-    // 13 hours later it is a new day in London too
-    assert.equal((await openLocalPack(db, pool, 'z', here, { now: now + 13 * 60 * 60 * 1000, offsetMin: 0 })).pulls.length, 5)
   })
 
   it('a local pack first, then normal packs work as usual', async () => {

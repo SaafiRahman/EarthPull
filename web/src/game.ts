@@ -6,7 +6,9 @@ import { CAPS, FOIL_CAPS, LIMITED, NUMBERED, ODDS, TIERS, distanceKm, rollVarian
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
-export const REFILL_MS = 2 * 60 * 60 * 1000 // one pack every 2 hours
+export const REFILL_MS = 60 * 60 * 1000 // one pack an hour (developer, 2026-12-03: was 2 hours)
+/** A free local pack every 6 hours after the last one (developer, 2026-12-03: was one a day). Same as the server. */
+export const LOCAL_EVERY_MS = 6 * 60 * 60 * 1000
 export const HOMETOWN_KM = 50
 // Local pack (Decisions 2026-11-26): one a day, cards within 50 km, widening to 150 km, then the province or state.
 export const LOCAL_RADII_KM = [50, 150]
@@ -32,6 +34,7 @@ export interface GameState {
   hometown: Hometown | null
   here: Hometown | null // where the player is, for local packs (demo: picked by hand; defaults to the hometown)
   localDay: string | null // day the last local pack was opened (YYYY-MM-DD, local time)
+  lastLocalAt?: number | null // when the last local pack was opened: the next is LOCAL_EVERY_MS later
   opened: number // normal packs opened, ever
   premium?: number // real game: free premium pack vouchers, one for clearing a day's quests (2026-12-03)
   found?: string[] // real game: every place the player has ever had, sold ones too (server found/, 2026-12-03)
@@ -73,12 +76,15 @@ export function refill(s: GameState, now = Date.now()): GameState {
 
 const dayOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const whereAmI = (s: GameState) => s.here ?? s.hometown
-export const localReady = (s: GameState, now = Date.now()) => !!whereAmI(s) && s.localDay !== dayOf(now)
-/** Next local midnight, when a new local pack is ready. */
-export function nextLocalAt(now = Date.now()): number {
+/** When the next free local pack is ready: LOCAL_EVERY_MS after the last (a player from before 2026-12-03 with only a
+ *  day recorded: the next midnight). */
+export function nextLocalAt(s: GameState, now = Date.now()): number {
+  if (s.lastLocalAt) return s.lastLocalAt + LOCAL_EVERY_MS
+  if (s.localDay !== dayOf(now)) return 0
   const d = new Date(now)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
 }
+export const localReady = (s: GameState, now = Date.now()) => !!whereAmI(s) && now >= nextLocalAt(s, now)
 
 /** The sticker a copy carries: Local pull, with the town it was opened in. The hometown card counts as a local pull from
  *  home (developer, 2026-12-03: no separate Hometown sticker). */
@@ -223,7 +229,7 @@ export function openPack(pool: Pool, s: GameState, rand = Math.random, kind: 'no
   const owned = [...s.owned, ...pulls.map((p): Owned => ({
     id: p.card.id, serial: p.serial, at: now, hometown: p.hometown || undefined, foil: p.foil || undefined, variant: p.variant, local: p.local,
   }))]
-  if (local) return { pulls, state: { ...s, owned, mints, localDay: dayOf(now) } }
+  if (local) return { pulls, state: { ...s, owned, mints, localDay: dayOf(now), lastLocalAt: now } }
   const packs = s.packs - 1
   const state: GameState = {
     ...s, packs, owned, mints, opened: s.opened + 1,

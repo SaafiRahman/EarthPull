@@ -120,6 +120,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Premium pack.** 300 Stamps; odds Common 40 %, Rare 40 %, Epic 15 %, Legendary 4.5 %, Mythic 0.5 % (normal: 70 / 22 / 6.5 / 1.4 / 0.1); one free premium voucher for claiming all of a day's quests. Why: developer's choices from the options offered — a reason to finish the quests, and a pricier pack worth saving for.
 
+- **2026-12-03: Faster free packs.** A free pack every hour (was 2 h), still up to 3; a free local pack every 6 hours after the last one (was one a day by the player's clock, at least 12 h apart). A plain wait from the last one, so the time zone can't be gamed. Why: developer, "let's just make packs quicker".
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

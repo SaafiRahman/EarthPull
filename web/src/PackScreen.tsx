@@ -17,7 +17,7 @@ import { HOP_SECONDS, TourMap, type Tour } from './TourMap'
 import { sfx } from './sfx'
 import { PACK_PRICE, type LocationAccess } from './remote'
 import { DAY_MS, PACK_ART, PRICES, featured as regionPack, rotation, type PackSpec } from './shop'
-import { MAX_PACKS, REFILL_MS, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
+import { LOCAL_EVERY_MS, MAX_PACKS, REFILL_MS, localReady, nextLocalAt, stampOf, whereAmI, type GameState, type Pulled } from './game'
 
 import './opening.css'
 
@@ -579,7 +579,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const here = whereAmI(state)
   const ready = localReady(state, now)
 
-  const localLeft = nextLocalAt(now) - now
+  const localLeft = nextLocalAt(state, now) - now
   const canBuy = live && live.stamps != null && live.stamps >= PACK_PRICE
   const stamps = live?.stamps ?? 0
   // The real game asks for the location when you open it, so an unknown place still counts as ready
@@ -601,7 +601,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             {onShop ? <button className="ms-all press" onClick={onShop}>All packs <span aria-hidden>→</span></button> : null}
           </header>
 
-          {/* Vouchers: free packs, one every 2 hours (up to 3), and the free local pack, one a day */}
+          {/* Vouchers: free packs, one an hour (up to 3), and the free local pack, one every 6 hours */}
           <div className={`ms-vouchers ${live ? 'has-5' : ''}`} aria-label="Free vouchers">
             {Array.from({ length: MAX_PACKS }, (_, i) => {
               const on = i < state.packs, filling = i === state.packs && next != null
@@ -692,7 +692,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <span ref={localIcon} className="ms-local-art" aria-hidden><PackFace kind="local" art={0} place={here?.label} /></span>
             <div className="ms-local-text">
               <h3>Local pack</h3>
-              <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. One free a day.</p>
+              <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. Free every {LOCAL_EVERY_MS / 3_600_000} hours.</p>
               {live && live.location === 'denied' ? <p className="ms-warn">Turn on location for this site in your browser to use it.</p>
                 : localOk ? (
                   <button onClick={() => (!here && !live ? onChangeHere() : void start('local'))} disabled={!!busy} className="h-local-go press">

@@ -24,7 +24,7 @@ import { CAPS, LIMITED, NUMBERED, ODDS, PREMIUM_ODDS, TIERS, canBeFoil, rollVari
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
-export const REFILL_MS = 2 * 60 * 60 * 1000
+export const REFILL_MS = 60 * 60 * 1000 // one free pack an hour, up to MAX_PACKS (developer, 2026-12-03: was 2 h)
 export const HOMETOWN_KM = 50
 // Stamps (Decisions 2026-12-03): earned only, never bought with money. Every opened pack pays STAMPS_PER_PACK (bought
 // ones too), new players start with STARTING_STAMPS, and a bought pack costs PACK_PRICE. A pack pays less than it costs,
@@ -80,9 +80,9 @@ export function shopPools(pool: Pool, spec: { type: 'area' | 'country'; id: stri
 }
 // Local pack (Decisions 2026-11-26): cards within 50 km, widening to 150 km, then the province or state
 export const LOCAL_RADII_KM = [50, 150]
-// A new local pack each day in the player's time zone, and never two within this long (so changing the time zone
-// can't buy a second pack)
-export const LOCAL_MIN_GAP_MS = 12 * 60 * 60 * 1000
+// A free local pack every LOCAL_EVERY_MS after the last one (developer, 2026-12-03: was one a day by the player's clock,
+// at least 12 h apart). A plain wait from the last one, so the time zone doesn't matter.
+export const LOCAL_EVERY_MS = 6 * 60 * 60 * 1000
 const MAX_REROLLS = 50
 
 export class NoPacks extends Error {
@@ -92,7 +92,7 @@ export class NotEnoughStamps extends Error {
   constructor(public stamps: number, public price: number) { super('Not enough Stamps') }
 }
 export class LocalUsed extends Error {
-  constructor(public nextLocal: number) { super('Local pack already opened today') }
+  constructor(public nextLocal: number) { super('Local pack not ready yet') }
 }
 
 export interface PackState {
@@ -199,12 +199,9 @@ async function takeLocal(db: Firestore, uid: string, now: number, offsetMin: num
     const ref = db.doc(`pack_state/${uid}`)
     const snap = await tx.get(ref)
     const s = (snap.data() as PackState | undefined) ?? emptyState()
-    const day = dayKey(now, offsetMin)
-    const sinceLast = now - (s.lastLocalAt ?? 0)
-    if (s.localDay === day || sinceLast < LOCAL_MIN_GAP_MS) {
-      const midnight = Date.parse(`${day}T00:00:00Z`) - offsetMin * 60000 + 86400000
-      throw new LocalUsed(Math.max(midnight, (s.lastLocalAt ?? 0) + LOCAL_MIN_GAP_MS))
-    }
+    const day = dayKey(now, offsetMin) // still recorded: older clients read localDay
+    const next = (s.lastLocalAt ?? 0) + LOCAL_EVERY_MS
+    if (now < next) throw new LocalUsed(next)
     // A player whose very first pack is a local one also gets their timed-pack stock set up here
     tx.set(ref, { ...(snap.exists ? {} : emptyState()), localDay: day, lastLocalAt: now, stamps: stampsOf(s) + STAMPS_PER_PACK }, { merge: true })
   })

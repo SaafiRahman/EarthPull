@@ -53,7 +53,7 @@ export const openLocalPack = onCall(OPTS, async (req) => {
   try {
     return await openLocal(db, loadPool(), uid, { lat, lon }, { offsetMin })
   } catch (e) {
-    if (e instanceof LocalUsed) throw new HttpsError('resource-exhausted', 'Local pack already opened today.', { nextLocal: e.nextLocal })
+    if (e instanceof LocalUsed) throw new HttpsError('resource-exhausted', 'Your local pack is not ready yet.', { nextLocal: e.nextLocal })
     if (e instanceof NoTownNearby) throw new HttpsError('failed-precondition', 'No places near you yet.')
     throw e
   }

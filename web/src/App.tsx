@@ -151,7 +151,7 @@ export default function App() {
         <PackScreen pool={pool} state={state} onOpen={onOpen} live={LIVE ? { location: remote.location, reset: TESTING ? remote.resetForTesting : undefined, stamps: remote.stamps } : undefined} request={request} onShop={LIVE ? () => setSection('packs') : undefined} onBuy={LIVE ? buy : undefined}
           onAddPack={() => setState((s) => refill({ ...s, packs: Math.min(MAX_PACKS, s.packs + 1) }))}
           onChangeHere={() => setAskHere(true)}
-          onResetLocal={() => setState((s) => ({ ...s, localDay: null }))}
+          onResetLocal={() => setState((s) => ({ ...s, localDay: null, lastLocalAt: null }))}
           onActive={setPackOpen} />
       </main>
       {collOpen ? <Album pool={pool} state={state} onClose={toMap} stamps={market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null} /> : null}

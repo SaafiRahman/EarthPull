@@ -33,7 +33,7 @@ export function firebase(): FirebaseApp {
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string; fav?: boolean }
-interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number; daily?: Daily; premium?: number }
+interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number }
 
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
 export const STARTING_STAMPS = 100
@@ -192,7 +192,7 @@ export function useRemote(pool: Pool | null): Remote {
       owned, mints: {}, hometown: townOf(pool, home),
       // Where the player is isn't known until they open a local pack; this only labels the section
       here: location === 'denied' ? null : { id: 'here', label: townOf(pool, lastTown)?.label ?? 'you', lat: 0, lon: 0 },
-      localDay: pack.localDay ?? null, found, premium: pack.premium ?? 0,
+      localDay: pack.localDay ?? null, lastLocalAt: pack.lastLocalAt ?? null, found, premium: pack.premium ?? 0,
     }
     return refill(s)
   }, [pool, pack, pulls, home, location, lastTown, found])

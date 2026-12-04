@@ -10,7 +10,7 @@ import './pages.css'
 import type { Copy } from './Collection'
 import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type PackSpec } from './shop'
 import { PackFace } from './Pack'
-import { MAX_PACKS, REFILL_MS, localReady, nextLocalAt, whereAmI, type GameState } from './game'
+import { LOCAL_EVERY_MS, MAX_PACKS, REFILL_MS, localReady, nextLocalAt, whereAmI, type GameState } from './game'
 import type { LocationAccess } from './remote'
 
 /** The player's free packs, for the Packs page (App.tsx): open one and it opens on the map */
@@ -167,7 +167,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   if (tab === 'packs') return (
     <div className="h-page" aria-label="Packs">
       <div className="h-page-in">
-        {head('Packs', 'Free packs every few hours, a free local pack every day, and packs to buy with Stamps.')}
+        {head('Packs', 'A free pack every hour, a free local pack every 6 hours, and packs to buy with Stamps.')}
         {note}
         {free ? <Free free={free} /> : null}
         <Shop pool={pool} m={m} onBuy={onBuy} />
@@ -301,7 +301,7 @@ function Free({ free }: { free: FreePacks }) {
         <div className="flex-1">
           <span className="pk-flag pk-flag-free">Free</span>
           <h3>Free packs</h3>
-          <p>A free pack every {REFILL_MS / 3_600_000} hours. Hold up to {MAX_PACKS} at a time.</p>
+          <p>A free pack every {REFILL_MS === 3_600_000 ? 'hour' : `${REFILL_MS / 3_600_000} hours`}. Hold up to {MAX_PACKS} at a time.</p>
           <p className="pk-free-state tabular-nums">{state.packs} of {MAX_PACKS} ready{next != null ? ` · next in ${hm(next)}` : ''}</p>
         </div>
         <button className="mk-cta press" disabled={!state.packs} onClick={() => onOpen('normal')}>{state.packs ? 'Open' : 'None yet'}</button>
@@ -309,11 +309,11 @@ function Free({ free }: { free: FreePacks }) {
       <div className="pk-free-card pk-free-local">
         <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
         <div className="flex-1">
-          <span className="pk-flag pk-flag-free">Free · one a day</span>
+          <span className="pk-flag pk-flag-free">Free · every {LOCAL_EVERY_MS / 3_600_000} hours</span>
           <h3>Local pack</h3>
           <p>Five places within 50 km of where you are right now, stamped with the town. Somewhere new? Open it there.</p>
           <p className="pk-free-state tabular-nums">{location === 'denied' ? 'Turn on location for this site in your browser to use it.'
-            : localOk ? `Ready${here ? ` near ${here.label}` : ''}` : `Used today · next in ${hm(nextLocalAt(now) - now)}`}</p>
+            : localOk ? `Ready${here ? ` near ${here.label}` : ''}` : `Next in ${hm(nextLocalAt(state, now) - now)}`}</p>
         </div>
         <button className="mk-cta pk-local-go press" disabled={!localOk} onClick={() => onOpen('local')}>{localOk ? (location === 'granted' ? 'Open' : 'Allow location & open') : 'Tomorrow'}</button>
       </div>
@@ -369,7 +369,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
             </div>
             <div className="pk-row">
               <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
-              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 50 km of you, on top of today's free one. Needs your location.</p></div>
+              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 50 km of you, on top of your free one. Needs your location.</p></div>
               {buy({ type: 'local' }, PRICES.local, <Cost n={PRICES.local} />)}
             </div>
             <div className="pk-row">
