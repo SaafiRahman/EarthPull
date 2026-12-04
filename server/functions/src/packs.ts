@@ -20,7 +20,7 @@
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { bump, dailyOf, packProgress } from './quests.js'
-import { CAPS, LIMITED, NUMBERED, ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
+import { CAPS, LIMITED, NUMBERED, ODDS, PREMIUM_ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
@@ -40,8 +40,8 @@ export const NEW_CARD_STAMPS: Record<Tier, number> = { Common: 5, Rare: 15, Epic
 // The pack shop (developer, 2026-12-03): a normal pack, an area or country pack (every card from there, normal odds), or
 // an extra local pack (near where you are, on top of the free daily one; costs a bit more). The web's shop lists the
 // same packs (web/src/shop.ts).
-export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' }
-export const PRICES = { normal: 100, area: 100, country: 100, local: 150 } as const
+export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' } | { type: 'premium' }
+export const PRICES = { normal: 100, area: 100, country: 100, local: 150, premium: 300 } as const
 /** Areas by country code or region code. US, Canada and Mexico have country packs, so areas are the groupings across them. */
 export const AREAS: Record<string, { name: string; codes: string[] }> = {
   'central-america': { name: 'Central America', codes: ['BZ', 'GT', 'SV', 'HN', 'NI', 'CR', 'PA'] },
@@ -97,6 +97,7 @@ export class LocalUsed extends Error {
 
 export interface PackState {
   packs: number; nextRefill: number | null; opened: number; localDay?: string; lastLocalAt?: number; stamps?: number; listings?: number
+  premium?: number // free premium pack vouchers, one for clearing a day's quests (quests.ts claimQuest)
 }
 export const stampsOf = (s: Partial<PackState> | undefined) => s?.stamps ?? STARTING_STAMPS
 export interface Pull {
@@ -140,11 +141,11 @@ export function refill(s: PackState, now: number): PackState {
   return { ...s, packs, nextRefill: packs >= MAX_PACKS ? null : nextRefill }
 }
 
-export function rollTier(rand: () => number): Tier {
+export function rollTier(rand: () => number, odds: Record<Tier, number> = ODDS): Tier {
   let x = rand()
   for (const t of [...TIERS].reverse()) {
-    if (x < ODDS[t]) return t
-    x -= ODDS[t]
+    if (x < odds[t]) return t
+    x -= odds[t]
   }
   return 'Common'
 }
@@ -268,7 +269,7 @@ export function localPools(pool: Pool, town: PoolCard): Record<Tier, PoolCard[]>
 
 /** Roll the cards for one pack and claim their serials. Shared by normal and local packs. */
 async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, o: {
-  byTier: Record<Tier, PoolCard[]>; hometown?: PoolCard; localTown?: string
+  byTier: Record<Tier, PoolCard[]>; hometown?: PoolCard; localTown?: string; odds?: Record<Tier, number>
 }): Promise<Pull[]> {
   const taken = new Set<string>()
   const pulls: Pull[] = []
@@ -319,7 +320,7 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
 
   for (let rerolls = 0; pulls.length < PACK_SIZE; rerolls++) {
     // After many re-rolls (minted-out cards, a tiny pool) fall back to a Common so a pack always fills
-    let i = rerolls < MAX_REROLLS ? TIERS.indexOf(rollTier(rand)) : 0
+    let i = rerolls < MAX_REROLLS ? TIERS.indexOf(rollTier(rand, o.odds)) : 0
     while (i > 0 && !o.byTier[TIERS[i]].length) i-- // nothing of this rarity nearby: one rarity down
     // nothing at all this low (a small area with no Commons): the lowest rarity it has, before anywhere's Commons
     const own = o.byTier[TIERS[i]].length ? o.byTier[TIERS[i]] : TIERS.map((t) => o.byTier[t]).find((cs) => cs.length)
@@ -332,7 +333,8 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
   return pulls
 }
 
-async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'bought', pulls: Pull[]): Promise<void> {
+export type PackKind = 'normal' | 'local' | 'bought' | 'premium' // premium: opened with a free premium voucher
+async function save(db: Firestore, uid: string, kind: PackKind, pulls: Pull[]): Promise<void> {
   await payNew(db, uid, pulls, kind)
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
@@ -343,7 +345,7 @@ async function save(db: Firestore, uid: string, kind: 'normal' | 'local' | 'boug
 /** Mark the pulls that are new to this player (never had the place before) with `fresh` and pay their Stamps, in one
  *  transaction with the found/ records so two packs opened at once can't both pay for the same place. Players from
  *  before found/ existed: a place they still own counts as found. */
-async function payNew(db: Firestore, uid: string, pulls: Pull[], kind: 'normal' | 'local' | 'bought'): Promise<void> {
+async function payNew(db: Firestore, uid: string, pulls: Pull[], kind: PackKind): Promise<void> {
   const ids = [...new Set(pulls.map((p) => p.cardId))]
   if (!ids.length) return
   const owned = new Set((await db.collection('pulls').where('uid', '==', uid).where('cardId', 'in', ids).get()).docs.map((d) => d.data().cardId as string))
@@ -375,6 +377,29 @@ export async function openPack(db: Firestore, pool: Pool, uid: string,
   }
   const pulls = await fill(db, pool, uid, rand, { byTier, hometown })
   await save(db, uid, opts.bought ? 'bought' : 'normal', pulls)
+  return pulls
+}
+
+export class NoPremium extends Error {
+  constructor() { super('No free premium pack') }
+}
+/** Use a free premium voucher, in a transaction (pays STAMPS_PER_PACK back like any pack). Returns packs opened before. */
+async function takePremium(db: Firestore, uid: string): Promise<number> {
+  return db.runTransaction(async (tx) => {
+    const ref = db.doc(`pack_state/${uid}`)
+    const s = (await tx.get(ref)).data() as PackState | undefined
+    if (!s || (s.premium ?? 0) < 1) throw new NoPremium()
+    tx.set(ref, { premium: s.premium! - 1, opened: s.opened + 1, stamps: stampsOf(s) + STAMPS_PER_PACK }, { merge: true })
+    return s.opened
+  })
+}
+/** The premium pack (developer, 2026-12-03): five places from anywhere at PREMIUM_ODDS. Bought for PRICES.premium, or
+ *  free with a voucher from clearing the day's quests. */
+export async function openPremiumPack(db: Firestore, pool: Pool, uid: string, opts: { rand?: () => number; bought?: boolean } = {}): Promise<Pull[]> {
+  if (opts.bought) await takeBought(db, uid, PRICES.premium)
+  else await takePremium(db, uid)
+  const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: pool.byTier, odds: PREMIUM_ODDS })
+  await save(db, uid, opts.bought ? 'bought' : 'premium', pulls)
   return pulls
 }
 

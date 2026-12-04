@@ -61,4 +61,13 @@ describe('Daily quests', () => {
     await openPack(db, pool, 'qb')
     assert.equal((await state('qb')).daily.packs, 1)
   })
+  it("claiming the last of the day's quests gives a free premium pack voucher, once", async () => {
+    const today = dayOf(Date.now())
+    await db.doc('pack_state/qc').set({ stamps: 100, daily: { day: today, packs: 99, fresh: 99, rare: 99, variant: 99, local: 99, sold: 99, claimed: [] } })
+    const qs = questsFor(today)
+    for (const [i, q] of qs.entries()) {
+      await claimQuest(db, 'qc', q.id)
+      assert.equal((await state('qc')).premium ?? 0, i === qs.length - 1 ? 1 : 0)
+    }
+  })
 })

@@ -326,3 +326,17 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-local-text .h-local-go, .ms-buy2-local { align-self: stretch; text-align: center; }
 .ms-local-text .h-local-go { padding: 10px 14px; }
 @media (max-width: 1280px) { .ms-main-art, .ms-local-art { width: 80px; } }
+/* The premium pack in the mini shop (2026-12-03): gold */
+.ms-vouchers.has-5 { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.ms-vouchers.has-5 .vc-v { font-size: 13px; letter-spacing: -.02em; }
+.ms-vouchers.has-5 .vc { padding: 0 6px; }
+.vc-premium.is-on { background: linear-gradient(135deg, #f7e3a4, #e8c25a); }
+.vc-premium.is-on .vc-v { color: #5c4510; }
+.vc-n { position: absolute; top: 3px; right: 9px; z-index: 1; font: 900 10px var(--ch-font); }
+.ms-premium { display: flex; gap: 16px; align-items: center; padding: 14px; border: 1px solid rgba(232,194,90,.4); background: linear-gradient(135deg, rgba(232,194,90,.1), rgba(232,194,90,.02)); }
+.ms-premium-go { align-self: stretch; padding: 10px 14px; font: 900 16px var(--ch-font); color: #1c1d20; background: linear-gradient(135deg, #f7e3a4, #e8c25a); transition: filter .15s, transform .15s; }
+.ms-premium-go:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.ms-buy2-premium { align-self: stretch; background: rgba(232,194,90,.16); }
+.ms-buy2-premium:hover:not(:disabled) { background: rgba(232,194,90,.26); }
+.ms-buy2-premium .ms-price2 { color: #f2d27a; border-left-color: rgba(242,210,122,.35); }
+@media (max-width: 899px) { .ms-premium { display: none; } }

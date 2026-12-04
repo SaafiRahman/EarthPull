@@ -18,6 +18,7 @@ import { WorldMap, fitTo } from './WorldMap'
 import './atlas.css'
 import './expedition.css'
 import { PackScreen, type Kind } from './PackScreen'
+import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
@@ -42,8 +43,11 @@ export default function App() {
   const [renaming, setRenaming] = useState(false)
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
-  const [request, setRequest] = useState<{ kind: Kind; n: number } | null>(null)
-  const buy = useCallback((spec: PackSpec) => { buySpec.current = spec; setSection('map'); setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1 })) }, [])
+  const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook } | null>(null)
+  const buy = useCallback((spec: PackSpec) => {
+    buySpec.current = spec; setSection('map')
+    setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1, look: spec.type === 'premium' ? 'premium' : spec.type === 'local' ? 'local' : 'normal' }))
+  }, [])
   // A free pack opened from the Packs page: back to the map, where it opens
   const openFree = useCallback((kind: 'normal' | 'local') => { setSection('map'); setRequest((r) => ({ kind, n: (r?.n ?? 0) + 1 })) }, [])
   // The market and Stamps are real-game only (the demo has no other players)
@@ -64,14 +68,14 @@ export default function App() {
     const seen = new Set<string>()
     return ownedCards(pool, current).filter((o) => (seen.has(o.card.id) ? false : (seen.add(o.card.id), true)))
   }, [pool, current])
-  const onOpen = useCallback(async (kind: 'normal' | 'local' | 'bought') => {
+  const onOpen = useCallback(async (kind: Kind) => {
     if (LIVE) {
       const spec = kind === 'bought' ? buySpec.current : undefined
       buySpec.current = { type: 'normal' } // the pack screen's own "buy one" is a normal pack
       return remote.open(kind, spec)
     }
     if (!pool) return []
-    if (kind === 'bought') return []
+    if (kind === 'bought' || kind === 'premium') return [] // the demo has no shop and no quests
     const { pulls, state: next } = openPack(pool, refill(demo), Math.random, kind)
     setState(next)
     return pulls

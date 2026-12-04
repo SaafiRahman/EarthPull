@@ -33,7 +33,7 @@ export function firebase(): FirebaseApp {
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string; fav?: boolean }
-interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number; daily?: Daily }
+interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; stamps?: number; daily?: Daily; premium?: number }
 
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
 export const STARTING_STAMPS = 100
@@ -94,7 +94,7 @@ export interface Remote {
   location: LocationAccess
   signIn: () => Promise<void>
   signOut: () => Promise<void>
-  open: (kind: 'normal' | 'local' | 'bought', spec?: PackSpec) => Promise<Pulled[]> // spec: which pack a bought one is
+  open: (kind: 'normal' | 'local' | 'bought' | 'premium', spec?: PackSpec) => Promise<Pulled[]> // spec: which pack a bought one is
   stamps: number | null // null until the first read arrives
   daily: Daily | null // today's quest progress (quests.ts); null until the first read arrives
   claimQuest: (id: string) => Promise<number> // resolves with the Stamps it paid
@@ -192,7 +192,7 @@ export function useRemote(pool: Pool | null): Remote {
       owned, mints: {}, hometown: townOf(pool, home),
       // Where the player is isn't known until they open a local pack; this only labels the section
       here: location === 'denied' ? null : { id: 'here', label: townOf(pool, lastTown)?.label ?? 'you', lat: 0, lon: 0 },
-      localDay: pack.localDay ?? null, found,
+      localDay: pack.localDay ?? null, found, premium: pack.premium ?? 0,
     }
     return refill(s)
   }, [pool, pack, pulls, home, location, lastTown, found])
@@ -223,7 +223,7 @@ export function useRemote(pool: Pool | null): Remote {
           if (res.data.town) setLastTown(res.data.town)
           return res.data.pulls.map((p) => toPulled(pool, p)).filter((p): p is Pulled => !!p)
         }
-        const res = await httpsCallable<object, { pulls: ServerPull[] }>(fns, 'openPack')({})
+        const res = await httpsCallable<object, { pulls: ServerPull[] }>(fns, kind === 'premium' ? 'openPremium' : 'openPack')({})
         return res.data.pulls.map((p) => toPulled(pool, p)).filter((p): p is Pulled => !!p)
       } catch (e) {
         throw new Error(e instanceof Error && !(e as FunctionsError).code ? e.message : message(e))

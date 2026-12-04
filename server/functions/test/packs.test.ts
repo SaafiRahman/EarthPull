@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
-import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, resetForTesting } from '../src/packs.js'
-import { LIMITED, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
+import { LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, openPremiumPack, resetForTesting, rollTier, NoPremium, NotEnoughStamps, PRICES } from '../src/packs.js'
+import { LIMITED, PREMIUM_ODDS, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
 initializeApp({ projectId: PROJECT })
@@ -247,5 +247,37 @@ describe('opening returns the pulls ids (sell from the opening, 2026-12-03)', ()
   it('every returned pull names its document, owned by the opener', async () => {
     const pulls = await openPack(db, loadPool(), 'ida')
     for (const p of pulls) assert.equal((await db.doc(`pulls/${p.pullId}`).get()).data()?.uid, 'ida')
+  })
+})
+
+describe('the premium pack (developer, 2026-12-03)', () => {
+  beforeEach(clearDb)
+  it('about 3x the rare odds: Common 40, Rare 40, Epic 15, Legendary 4.5, Mythic 0.5 (%)', () => {
+    let seed = 42; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+    const n = 200_000, got: Record<string, number> = {}
+    for (let i = 0; i < n; i++) { const t = rollTier(rand, PREMIUM_ODDS); got[t] = (got[t] ?? 0) + 1 }
+    for (const [t, p] of Object.entries(PREMIUM_ODDS)) assert.ok(Math.abs(got[t] / n - p) < 0.006, `${t}: ${got[t] / n} vs ${p}`)
+  })
+  it('bought: costs PRICES.premium (and pays the usual Stamps back); refused without enough Stamps', async () => {
+    await assert.rejects(openPremiumPack(db, loadPool(), 'pa', { bought: true }), NotEnoughStamps) // a new player has 100
+    await db.doc('pack_state/pa').set({ stamps: 400 }, { merge: true })
+    const pulls = await openPremiumPack(db, loadPool(), 'pa', { bought: true })
+    assert.equal(pulls.length, 5)
+    const s = (await db.doc('pack_state/pa').get()).data()!
+    const fresh = pulls.reduce((a, p) => a + (p.fresh ?? 0), 0)
+    assert.equal(s.stamps, 400 - PRICES.premium + STAMPS_PER_PACK + fresh)
+  })
+  it('free: needs a voucher, uses exactly one, and leaves the timed packs alone', async () => {
+    await assert.rejects(openPremiumPack(db, loadPool(), 'pb'), NoPremium)
+    await openPack(db, loadPool(), 'pb') // makes the state
+    await db.doc('pack_state/pb').set({ premium: 1 }, { merge: true })
+    const before = (await db.doc('pack_state/pb').get()).data()!
+    const pulls = await openPremiumPack(db, loadPool(), 'pb')
+    assert.equal(pulls.length, 5)
+    const after = (await db.doc('pack_state/pb').get()).data()!
+    assert.equal(after.premium, 0)
+    assert.equal(after.packs, before.packs)
+    assert.equal((await db.doc(`pulls/${pulls[0].pullId}`).get()).data()?.kind, 'premium')
+    await assert.rejects(openPremiumPack(db, loadPool(), 'pb'), NoPremium)
   })
 })

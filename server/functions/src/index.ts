@@ -4,7 +4,7 @@ import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, quickSell as qsell, reportListing as report } from './market.js'
-import { BadPack, LocalUsed, NoPacks, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
+import { BadPack, LocalUsed, NoPacks, NoPremium, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, openPremiumPack, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
 import { NameError, setUsername as claimName } from './users.js'
 import { QuestError, claimQuest as claim } from './quests.js'
@@ -14,6 +14,17 @@ const db = getFirestore()
 
 // App Check gets enforced in production (Architecture: bot protection); off for the emulator.
 const OPTS = { enforceAppCheck: false }
+
+/** Open a free premium pack with a voucher from clearing the day's quests. Returns { pulls }. */
+export const openPremium = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  try {
+    return { pulls: await openPremiumPack(db, loadPool(), uid) }
+  } catch (e) {
+    if (e instanceof NoPremium) throw new HttpsError('failed-precondition', "No free premium pack. Finish all of today's quests to get one.")
+    throw e
+  }
+})
 
 export const openPack = onCall(OPTS, async (req) => {
   const uid = req.auth?.uid
@@ -123,6 +134,7 @@ export const buyPack = onCall(OPTS, async (req) => {
       }
       return await openLocal(db, loadPool(), uid, { lat, lon }, { bought: true })
     }
+    if (type === 'premium') return { pulls: await openPremiumPack(db, loadPool(), uid, { bought: true }) }
     if (type !== 'normal' && type !== 'area' && type !== 'country') throw new BadPack()
     return { pulls: await open(db, loadPool(), uid, { bought: true, ...(type === 'normal' ? {} : { spec: { type, id } }) }) }
   } catch (e) {

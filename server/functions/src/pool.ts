@@ -23,6 +23,8 @@ export type Tier = (typeof TIERS)[number]
 export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: null }
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
+// The premium pack (developer, 2026-12-03): dearer, about three times the chance of anything rare. Same table in web/src/data.ts.
+export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.4, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.005 }
 export const canBeFoil = (_t: Tier) => true
 export type Variant = 'foil' | 'reverse' | 'etched' | 'starlight' | 'fullart' | 'glitch' | 'gold' | 'obsidian'
 const ALL: Tier[] = [...TIERS]

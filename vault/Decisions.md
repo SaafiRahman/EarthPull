@@ -118,6 +118,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Not a daily game.** The map's pack panel is a small shop (open your free packs, buy one); the free local pack lives on the Packs page with an explanation. Free packs still refill every 2 hours (up to 3) and the local pack is still one a day. Why: developer, "we're moving away from a daily game style".
 
+- **2026-12-03: Premium pack.** 300 Stamps; odds Common 40 %, Rare 40 %, Epic 15 %, Legendary 4.5 %, Mythic 0.5 % (normal: 70 / 22 / 6.5 / 1.4 / 0.1); one free premium voucher for claiming all of a day's quests. Why: developer's choices from the options offered — a reason to finish the quests, and a pricier pack worth saving for.
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.

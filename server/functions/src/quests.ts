@@ -45,7 +45,7 @@ export function bump(d: Daily, inc: Partial<Record<QuestStat, number>>): Daily {
   return out
 }
 /** What a pack counts towards. */
-export function packProgress(kind: 'normal' | 'local' | 'bought', pulls: Pull[]): Partial<Record<QuestStat, number>> {
+export function packProgress(kind: 'normal' | 'local' | 'bought' | 'premium', pulls: Pull[]): Partial<Record<QuestStat, number>> {
   return {
     packs: 1, local: kind === 'local' || pulls.some((p) => p.localTown) ? 1 : 0,
     fresh: pulls.filter((p) => p.fresh).length,
@@ -68,7 +68,11 @@ export async function claimQuest(db: Firestore, uid: string, id: unknown, now = 
     const d = dailyOf(s, now)
     if (d.claimed.includes(q.id)) throw new QuestError('failed-precondition', 'Already claimed.')
     if ((d[q.stat] ?? 0) < q.need) throw new QuestError('failed-precondition', 'Not finished yet.')
-    tx.set(ref, { stamps: stampsOf(s) + q.reward, daily: { ...d, claimed: [...d.claimed, q.id] } }, { mergeFields: ['stamps', 'daily'] })
+    const claimed = [...d.claimed, q.id]
+    // Clearing all of today's quests also gives a free premium pack (developer, 2026-12-03)
+    const cleared = questsFor(d.day).every((x) => claimed.includes(x.id))
+    tx.set(ref, { stamps: stampsOf(s) + q.reward, daily: { ...d, claimed }, ...(cleared ? { premium: (s?.premium ?? 0) + 1 } : {}) },
+      { mergeFields: ['stamps', 'daily', ...(cleared ? ['premium'] : [])] })
     return q.reward
   })
 }

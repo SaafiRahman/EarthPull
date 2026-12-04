@@ -33,6 +33,7 @@ export interface GameState {
   here: Hometown | null // where the player is, for local packs (demo: picked by hand; defaults to the hometown)
   localDay: string | null // day the last local pack was opened (YYYY-MM-DD, local time)
   opened: number // normal packs opened, ever
+  premium?: number // real game: free premium pack vouchers, one for clearing a day's quests (2026-12-03)
   found?: string[] // real game: every place the player has ever had, sold ones too (server found/, 2026-12-03)
 }
 

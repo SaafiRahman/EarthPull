@@ -4,7 +4,7 @@
 // "Market"): Packs (the shop) and Market (cards for sale, your listings); the globe is hidden under them.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CardFace } from './Card'
-import { ODDS, TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
+import { ODDS, PREMIUM_ODDS, TIERS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
 import { StampIcon, StampsChip } from './Hud'
 import './pages.css'
 import type { Copy } from './Collection'
@@ -372,8 +372,14 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
               <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 50 km of you, on top of today's free one. Needs your location.</p></div>
               {buy({ type: 'local' }, PRICES.local, <Cost n={PRICES.local} />)}
             </div>
+            <div className="pk-row">
+              <div className="pk-thumb"><PackFace kind="premium" art={3} /></div>
+              <div className="flex-1"><h3>Premium pack</h3><p>Five places with about three times the chance of anything rare. Clear all of a day's quests for a free one.</p></div>
+              {buy({ type: 'premium' }, PRICES.premium, <Cost n={PRICES.premium} />)}
+            </div>
           </div>
-          <p className="pk-odds"><b>Odds for every card in every pack</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(ODDS[t] * 100).toFixed(1)}%</span>)}</p>
+          <p className="pk-odds"><b>Odds for every card</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(ODDS[t] * 100).toFixed(1)}%</span>)}</p>
+          <p className="pk-odds"><b>Premium pack</b>{TIERS.map((t) => <span key={t}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t} {+(PREMIUM_ODDS[t] * 100).toFixed(1)}%</span>)}</p>
         </section>
         <section>
           <h2 className="pk-h">Coming up</h2>

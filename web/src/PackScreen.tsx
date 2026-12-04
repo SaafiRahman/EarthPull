@@ -10,7 +10,7 @@ import { CardModal } from './CardModal'
 import { TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
 import { Cost, StarButton, TwoStep } from './Market'
 import { useMarket } from './marketData'
-import { PACK_ARTS, Pack, PackFace, preloadPackArt } from './Pack'
+import { PACK_ARTS, Pack, PackFace, preloadPackArt, type PackLook } from './Pack'
 import { Reveal } from './Reveal'
 import { useEffectsSetting } from './effects'
 import { HOP_SECONDS, TourMap, type Tour } from './TourMap'
@@ -87,7 +87,7 @@ function countdown(ms: number): string {
   return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s`
 }
 
-export type Kind = 'normal' | 'local' | 'bought' // bought: paid for with Stamps (real game, 2026-12-03)
+export type Kind = 'normal' | 'local' | 'bought' | 'premium' // bought: paid for with Stamps (real game, 2026-12-03)
 
 export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onResetLocal, live, onActive, request, onShop, onBuy }: {
   pool: Pool; state: GameState; onOpen: (kind: Kind) => Promise<Pulled[]>; onAddPack: () => void
@@ -97,7 +97,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // Absent in the demo, which shows its testing buttons instead.
   live?: { location: LocationAccess; reset?: (which: 'normal' | 'local') => Promise<void>; stamps: number | null } // reset: staging testing tools
   /** A pack opened from the Packs page (Market.tsx): bought, or a free one; a new `n` opens it here, with the usual opening */
-  request?: { kind: Kind; n: number } | null
+  request?: { kind: Kind; n: number; look?: PackLook } | null
   /** The real game: go to the Packs page (more packs, the free local pack) */ onShop?: () => void
   /** The real game: buy a pack from the map's shop (App.tsx buy: it comes back here as a request) */ onBuy?: (spec: PackSpec) => void
 }) {
@@ -108,7 +108,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // The clock is only for the countdowns on the home screen. It stays paused while a pack is open: each tick redrew
   // the whole pack screen and caused a hitch every second on phones (found 2026-11-26)
   const now = useNow(pulls ? 0 : 1000)
-  const [kind, setKind] = useState<Kind>('normal')
+  const [look, setLook] = useState<PackLook>('normal') // which pack art the opening shows
   const [openedAt, setOpenedAt] = useState(0)
   const [flipped, setFlipped] = useState<boolean[]>([])
   const [open, setOpen] = useState<Pulled | null>(null)
@@ -185,6 +185,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
 
   const summonFrom = useRef<DOMRect | null>(null)
   const mainPack = useRef<HTMLDivElement>(null) // the shop's pack: openings fly from it
+  const premiumArt = useRef<HTMLSpanElement>(null)
   const localIcon = useRef<HTMLSpanElement>(null)
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   // Effects "full": the globe tour behind the pack (TourMap.tsx). Null when off, or when the browser has no WebGL.
@@ -256,9 +257,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     opening.current = tl
   }, { dependencies: [phase], scope: stage })
 
-  const start = async (k: Kind) => {
+  const start = async (k: Kind, lk: PackLook = k === 'local' ? 'local' : k === 'premium' ? 'premium' : 'normal') => {
     if (busy) return
-    const fromEl = k === 'local' ? localIcon.current : mainPack.current
+    const fromEl = (lk === 'local' ? localIcon.current : lk === 'premium' ? premiumArt.current : mainPack.current) ?? mainPack.current
     summonFrom.current = fromEl?.getBoundingClientRect() ?? null
     sfx.unlock()
     setNotice('')
@@ -273,7 +274,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       setBusy(null)
     }
     if (!p.length) return
-    setKind(k)
+    setLook(lk)
     setOpenedAt(Date.now())
     setPulls(p)
     setFlipped(p.map(() => false))
@@ -461,7 +462,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   // opening ("Rendered fewer hooks than expected", found 2026-12-03)
   const startRef = useRef(start)
   startRef.current = start
-  useEffect(() => { if (request) void startRef.current(request.kind) }, [request])
+  useEffect(() => { if (request) void startRef.current(request.kind, request.look) }, [request])
 
   if (pulls) {
     const best = pulls[pulls.length - 1]
@@ -552,7 +553,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
         </div>
         {!ready ? (
           <div ref={packWrap} className="absolute inset-x-0 z-20 flex justify-center max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:top-28 lg:inset-y-0 lg:top-0 lg:items-center">
-            <Pack key={openedAt} kind={kind === 'local' ? 'local' : 'normal'} place={pulls[0]?.local} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
+            <Pack key={openedAt} kind={look} place={pulls[0]?.local} art={packArt} hint={bestTier(pulls)} fakeFrom={fakeFrom} onTorn={() => setPhase('opening')} />
           </div>
         ) : null}
         {market && ready ? createPortal(<span ref={chip} className="op-stamps"><StampsChip stamps={heldStamps ?? market.stamps} onClick={() => {}} /></span>, document.body) : null}
@@ -601,7 +602,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
           </header>
 
           {/* Vouchers: free packs, one every 2 hours (up to 3), and the free local pack, one a day */}
-          <div className="ms-vouchers" aria-label="Free vouchers">
+          <div className={`ms-vouchers ${live ? 'has-5' : ''}`} aria-label="Free vouchers">
             {Array.from({ length: MAX_PACKS }, (_, i) => {
               const on = i < state.packs, filling = i === state.packs && next != null
               return (
@@ -616,6 +617,13 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               aria-label={localOk ? 'Free local pack voucher: open it' : `Free local pack voucher, ready in ${countdown(localLeft)}`}>
               <span className="vc-k">Free</span><span className="vc-v">Local</span>
             </button>
+            {live ? (
+              <button className={`vc vc-premium press ${state.premium ? 'is-on' : ''}`} disabled={!state.premium || !!busy} onClick={() => start('premium')}
+                aria-label={state.premium ? 'Free premium pack voucher: open it' : "Free premium pack voucher: finish all of today's quests to get one"}>
+                <span className="vc-k">{state.premium ? 'Free' : 'Quests'}</span><span className="vc-v">Premium</span>
+                {state.premium && state.premium > 1 ? <span className="vc-n">×{state.premium}</span> : null}
+              </button>
+            ) : null}
           </div>
           <p className="ms-note tabular-nums">
             {state.packs ? `${state.packs} free pack${state.packs === 1 ? '' : 's'} to open` : 'No free packs'}
@@ -660,6 +668,22 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                 )}
             </div>
           </div>
+
+          {/* The premium pack (developer, 2026-12-03): dearer, better odds; free for clearing the day's quests */}
+          {live ? (
+            <div className="ms-premium">
+              <span ref={premiumArt} className="ms-local-art" aria-hidden><PackFace kind="premium" art={3} /></span>
+              <div className="ms-local-text">
+                <h3>Premium pack</h3>
+                <p>Five places with about three times the chance of anything rare. Clear today's quests for a free one.</p>
+                {state.premium ? (
+                  <button disabled={!!busy} onClick={() => start('premium')} className="ms-premium-go press">{busy === 'premium' ? 'Opening…' : 'Open free'}</button>
+                ) : (
+                  <button className="ms-buy2 ms-buy2-premium press" disabled={stamps < PRICES.premium || !!busy} onClick={() => buyIt({ type: 'premium' })}>Buy <span className="ms-price2"><StampIcon />{PRICES.premium}</span></button>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {/* Today's region packs (real game: bought with Stamps) */}
           {live ? (

@@ -14,11 +14,14 @@ const W = 260, H = 420
 const TEAR_Y = 58 // the strip above this line rips off
 const ART_Y = 24, ART_H = H - 48 // the printed front, between the two sealed ends
 
-type Kind = 'normal' | 'local'
+export type PackLook = 'normal' | 'local' | 'premium'
+type Kind = PackLook
 // Crimp and band colour, and the film around the photo
 const THEMES: Record<Kind, { crimp: [string, string]; film: [string, string, string]; band: string; bandInk: string }> = {
   normal: { crimp: ['#e0776c', '#a83a33'], film: ['#eef0f2', '#a7adb4', '#dfe3e7'], band: '#d0574e', bandInk: '#fff' },
   local: { crimp: ['#f0a066', '#b0602a'], film: ['#f3c49a', '#b8743f', '#e6a978'], band: '#ff8a3d', bandInk: '#1c1d20' },
+  // The premium pack (2026-12-03): black film, gold crimp and band
+  premium: { crimp: ['#f4d77e', '#9c7622'], film: ['#3a3b41', '#0f1013', '#2c2d33'], band: '#e8c25a', bandInk: '#1c1d20' },
 }
 
 /** Hero photos for the pack front (Wikimedia Commons, cropped in web/public/pack-art/; credits printed on the pack). */
@@ -139,8 +142,8 @@ function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string
         <text x="20" y={H - 92} fontFamily="Public Sans, sans-serif" fontWeight="900" fontSize={title.length > 14 ? 20 : 25} letterSpacing="-.4" fill="#fff">{title}</text>
         <text x="20" y={H - 74} fontFamily="Source Serif 4, Georgia, serif" fontStyle="italic" fontWeight="500" fontSize="11" fill="#e6e8ea">{sub}</text>
       </g>
-      <rect x="20" y={H - 62} width={local ? 62 : 54} height="15" fill={t.band} />
-      <text x={local ? 51 : 47} y={H - 51.5} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill={t.bandInk}>{local ? 'Local pack' : '5 places'}</text>
+      <rect x="20" y={H - 62} width={local ? 62 : kind === 'premium' ? 50 : 54} height="15" fill={t.band} />
+      <text x={local ? 51 : kind === 'premium' ? 45 : 47} y={H - 51.5} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill={t.bandInk}>{local ? 'Local pack' : kind === 'premium' ? 'Premium' : '5 places'}</text>
       <text x={W - 20} y={H - 51.5} textAnchor="end" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill="#fff" filter={`url(#txt${id})`}>NA · Series 1</text>
       {!local ? <text x={W / 2} y={H - 33} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="600" fontSize="4.4" fill="#1c1d20" opacity=".6">Photo: {a.credit} · Wikimedia Commons</text> : null}
 

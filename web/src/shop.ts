@@ -2,8 +2,8 @@
 // MIN_COUNTRY_CARDS) has the same list and is the one that counts; keep the two in step.
 import { countryName, type Pool } from './data'
 
-export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' }
-export const PRICES = { normal: 100, area: 100, country: 100, local: 150 } as const
+export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' } | { type: 'premium' }
+export const PRICES = { normal: 100, area: 100, country: 100, local: 150, premium: 300 } as const
 export const AREAS: { id: string; name: string; blurb: string; codes: string[] }[] = [
   { id: 'central-america', name: 'Central America', blurb: 'Belize to Panama', codes: ['BZ', 'GT', 'SV', 'HN', 'NI', 'CR', 'PA'] },
   { id: 'caribbean', name: 'The Caribbean', blurb: 'Cuba to Curaçao', codes: ['CU', 'DO', 'HT', 'JM', 'BS', 'US-PR', 'VI', 'VG', 'TT', 'BB', 'LC', 'VC', 'GD', 'DM', 'AG', 'KN', 'AI', 'MS', 'KY', 'TC', 'AW', 'CW', 'NL', 'FR', 'BL', 'MF'] },
