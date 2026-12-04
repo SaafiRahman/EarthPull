@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { startMotionTilt } from './Card'
 import { LogoMark } from './CardBack'
-import { CardPreview } from './CardPreview'
+import { CardPreview, seedVariants } from './CardPreview'
 import { Album } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
@@ -82,6 +82,7 @@ export default function App() {
   if (error) return <p className="p-8 text-center text-muted">{error}</p>
   if (!pool) return <p className="p-8 text-center text-muted">Loading 86,000 places…</p>
   if (location.hash === '#cards') return <CardPreview pool={pool} />
+  if (import.meta.env.DEV && location.hash === '#variants') { seedVariants(pool); return null }
   // Dev only: the pack shop with a pretend balance, to look at without signing in (2026-12-03)
   // and #market the Market page with made-up listings
   // #username: the first sign-in username pop-up (every name counts as taken, to show the error)

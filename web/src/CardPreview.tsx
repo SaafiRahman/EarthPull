@@ -2,6 +2,7 @@ import { CardBack, CardFace, type Stamp } from './Card'
 import { PACK_ARTS, Pack } from './Pack'
 import type { ReactNode } from 'react'
 import { TIERS, VARIANTS, type IndexCard, type Pool, type Tier } from './data'
+import { newState, saveState, type Owned } from './game'
 
 // Dev view at /#cards: every tier plain and foil, the Local and Hometown stickers, cards without photos, and the
 // small size used in the collection grid. For screenshots and design work.
@@ -68,4 +69,24 @@ export function CardPreview({ pool }: { pool: Pool }) {
       </Row>
     </div>
   )
+}
+
+/** Dev view at /#variants (2026-12-03): replaces the demo collection with one card of every variant, a foil, a Local
+ *  pull and a Hometown card, then opens the game, so each can be looked at in the Atlas and the card view. The old
+ *  demo collection is kept under `ptp-demo-v1-backup`. */
+export function seedVariants(pool: Pool) {
+  const photo = (t: Tier, skip = 0) => pool.byTier[t].filter((c) => c.image.includes('photo'))[skip] ?? pool.byTier[t][0]
+  const home = { id: 'h', label: 'Kelowna', lat: 49.888, lon: -119.496 }
+  const now = Date.now()
+  const owned: Owned[] = VARIANTS.map(({ v, tiers: ok }, i) => {
+    const t: Tier = ok.includes('Legendary') ? 'Legendary' : ok[ok.length - 1]
+    return { id: photo(t, i).id, serial: SERIAL[t], at: now - i * 1000, ...(v === 'foil' ? { foil: true } : { variant: v }) }
+  })
+  owned.push({ id: photo('Rare', 20).id, serial: 512, at: now - 20000, local: 'Kelowna' })
+  owned.push({ id: photo('Epic', 21).id, serial: 88, at: now - 21000, hometown: true })
+  owned.push({ id: photo('Common', 22).id, serial: null, at: now - 22000 })
+  const old = localStorage.getItem('ptp-demo-v1')
+  if (old && !localStorage.getItem('ptp-demo-v1-backup')) localStorage.setItem('ptp-demo-v1-backup', old)
+  saveState({ ...newState(), opened: 20, hometown: home, here: home, owned })
+  location.replace('/')
 }
