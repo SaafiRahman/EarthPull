@@ -415,3 +415,16 @@ td.od-prem { background: rgba(232,194,90,.05); }
   .atb-gap, .atb-seg, .atb-sizes, .atb-map, .atb-sort { display: none; }
   .atb-sub { flex-wrap: wrap; }
 }
+.atb-sw { width: 12px; height: 16px; box-shadow: none; }
+/* Three menus (2026-12-03): the search takes what's left instead of a fixed width */
+.atb-find { flex: 1 1 200px; width: auto; min-width: 140px; max-width: 320px; }
+.atb-sort { margin-right: auto; }
+@media (max-width: 900px) { .atb-find { max-width: none; } }
+.atb-bar { flex-wrap: wrap; }
+.atb-find { flex: 1 1 150px; }
+.atb-maplink { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; font: 800 13px var(--ch-font); color: var(--ch-ink); }
+.atb-maplink:hover:not(:disabled) { color: #fff; background: rgba(236,236,234,.07); }
+.atb-maplink:disabled { opacity: .4; }
+.atb-div { width: 1px; height: 18px; margin: 0 4px; background: rgba(236,236,234,.18); }
+.atb-pills .atb-div:last-child { display: none; }
+@media (max-width: 900px) { .atb-maplink { display: none; } .atb-div { display: none; } }

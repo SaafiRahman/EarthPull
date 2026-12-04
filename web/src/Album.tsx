@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
-import { TIERS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier } from './data'
+import { TIERS, VARIANTS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier, type Variant } from './data'
 import { Cost, TwoStep, StarIcon } from './Market'
 import { useMarket } from './marketData'
 import { discovered, stampOf, type GameState } from './game'
@@ -79,7 +79,10 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const [allRegions, setAllRegions] = useState<string | null>(null)
   const [where, setWhere] = useState('') // contents search: countries and regions
   const [tiers, setTiers] = useState<Tier[]>([]) // rarities shown; none picked = all (multi-select, 2026-12-03)
-  const [version, setVersion] = useState<'foil' | 'special' | 'local' | 'starred' | null>(null) // only foils, other variants, Local-stamped or starred cards
+  // Variants shown (any of them; none = all), and Local / Starred on top: they combine, e.g. Local + Gold (developer, 2026-12-03)
+  const [variants, setVariants] = useState<(Variant | 'plain')[]>([])
+  const [localOnly, setLocalOnly] = useState(false)
+  const [starredOnly, setStarredOnly] = useState(false)
   const [sort, setSort] = useState<Sort>('rarity')
   const [find, setFind] = useState('') // card search
   const [view, setView] = useState<'scroll' | 'pages'>(() => (localStorage.getItem('ptp-album-view') === 'pages' ? 'pages' : 'scroll'))
@@ -115,11 +118,11 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   const needle = find.trim().toLowerCase()
   const shown = useMemo(() => owned
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tiers.length || tiers.includes(o.card.tier)) && (!version || (version === 'foil' ? o.foil : version === 'special' ? !!o.variant : version === 'starred' ? o.each.some((c) => c.fav) : !!o.local)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (!ownedOnly || !o.gone))
+      && (!tiers.length || tiers.includes(o.card.tier)) && (!variants.length || variants.includes(o.variant ?? (o.foil ? 'foil' : 'plain'))) && (!localOnly || !!o.local) && (!starredOnly || o.each.some((c) => c.fav)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (!ownedOnly || !o.gone))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
         : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at),
-  [owned, pool, country, region, tiers, version, needle, sort, ownedOnly])
+  [owned, pool, country, region, tiers, variants, localOnly, starredOnly, needle, sort, ownedOnly])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
     const by = new Map<string, OwnedCard[]>()
@@ -205,7 +208,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     scroller.current?.scrollTo({ top: 0 })
     stopMotion(box.current!) // the exit's hidden end state, on every card React kept (dealt again or not)
     deal(box.current!.querySelectorAll('.deal'), 0)
-  }, { scope: box, dependencies: [country, region, tiers, version, sort, page, view, size, ownedOnly] })
+  }, { scope: box, dependencies: [country, region, tiers, variants, localOnly, starredOnly, sort, page, view, size, ownedOnly] })
   // A country opening: its regions unroll and run down one by one
   useGSAP(() => {
     if (!expanded || REDUCE) return
@@ -320,19 +323,24 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           <Menu label="Rarity" count={tiers.length} items={TIERS.map((t) => ({ key: t, label: t, dot: <i className={`at-dot at-dot-${t.toLowerCase()}`} />, on: tiers.includes(t) }))}
             onToggle={(t) => change(() => { setTiers(tiers.includes(t as Tier) ? tiers.filter((x) => x !== t) : [...tiers, t as Tier]); setPage(0) })}
             onClear={tiers.length ? () => change(() => { setTiers([]); setPage(0) }) : undefined} />
-          <Menu label="Show" count={(version ? 1 : 0) + (ownedOnly ? 1 : 0)}
+          <Menu label="Variant" count={variants.length}
+            items={[...VARIANTS.map((x) => ({ key: x.v, label: x.label, dot: <i className={`od-sw atb-sw od-sw-${x.v}`} />, on: variants.includes(x.v) })),
+              { key: 'plain', label: 'Plain', dot: <i className="od-sw atb-sw od-sw-plain" />, on: variants.includes('plain') }]}
+            onToggle={(k) => change(() => { const v = k as Variant | 'plain'; setVariants(variants.includes(v) ? variants.filter((x) => x !== v) : [...variants, v]); setPage(0) })}
+            onClear={variants.length ? () => change(() => { setVariants([]); setPage(0) }) : undefined} />
+          <Menu label="Show" count={+localOnly + +starredOnly + +ownedOnly}
             items={[
-              ...(['foil', 'special', 'local', 'starred'] as const).map((v) => ({ key: v, label: VERSION_LABEL[v], dot: v === 'starred' ? <i className="at-dot-star"><StarIcon on /></i> : <i className={`at-dot at-dot-${v}`} />, on: version === v, group: 'Only' })),
-              { key: 'owned', label: 'Hide sold places', dot: <i className="at-dot at-dot-owned" />, on: ownedOnly, group: 'Places' },
+              { key: 'local', label: 'Local only', dot: <i className="at-dot at-dot-local" />, on: localOnly },
+              { key: 'starred', label: 'Starred only', dot: <i className="at-dot-star"><StarIcon on /></i>, on: starredOnly },
+              { key: 'owned', label: 'Hide sold places', dot: <i className="at-dot at-dot-owned" />, on: ownedOnly },
             ]}
-            onToggle={(k) => change(() => { if (k === 'owned') setOwnedOnly(!ownedOnly); else setVersion(version === k ? null : k as typeof version); setPage(0) })}
-            onClear={version || ownedOnly ? () => change(() => { setVersion(null); setOwnedOnly(false); setPage(0) }) : undefined} />
+            onToggle={(k) => change(() => { if (k === 'local') setLocalOnly(!localOnly); else if (k === 'starred') setStarredOnly(!starredOnly); else setOwnedOnly(!ownedOnly); setPage(0) })}
+            onClear={localOnly || starredOnly || ownedOnly ? () => change(() => { setLocalOnly(false); setStarredOnly(false); setOwnedOnly(false); setPage(0) }) : undefined} />
           <select className="at-sort atb-sort" value={sort} onChange={(e) => { const v = e.target.value as Sort; change(() => setSort(v)) }} aria-label="Sort">
             <option value="rarity">Rarest first</option>
             <option value="new">Newest first</option>
             <option value="name">A to Z</option>
           </select>
-          <span className="atb-gap" />
           <div className="atb-seg" role="tablist" aria-label="View">
             {(['scroll', 'pages'] as const).map((v) => (
               <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => view !== v && change(() => { setView(v); setPage(0) })}>{v === 'scroll' ? 'Scroll' : 'Pages'}</button>
@@ -343,16 +351,19 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
               {(['S', 'M', 'L'] as const).map((z) => <button key={z} aria-pressed={size === z} className={`press ${size === z ? 'on' : ''}`} onClick={() => size !== z && change(() => setSize(z))} aria-label={`Card size ${z}`}><i className={`at-size-${z}`} /></button>)}
             </div>
           ) : null}
-          <button className="atb-btn atb-map press" onClick={showOnMap} disabled={!shown.length}>Show on map</button>
         </div>
 
         <div className="atb-sub">
           <div className="atb-pills">
             <span className="atb-count">{fmt(shown.length)} shown</span>
+            <button className="atb-maplink press" onClick={showOnMap} disabled={!shown.length}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>Show on map</button>
+            <i className="atb-div" aria-hidden />
             {tiers.map((t) => <button key={t} className="atb-pill press" onClick={() => change(() => { setTiers(tiers.filter((x) => x !== t)); setPage(0) })} aria-label={`Remove ${t}`}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t}<b aria-hidden>×</b></button>)}
-            {version ? <button className="atb-pill press" onClick={() => change(() => { setVersion(null); setPage(0) })} aria-label={`Remove ${VERSION_LABEL[version]}`}>{VERSION_LABEL[version]}<b aria-hidden>×</b></button> : null}
+            {variants.map((v) => <button key={v} className="atb-pill press" onClick={() => change(() => { setVariants(variants.filter((x) => x !== v)); setPage(0) })} aria-label={`Remove ${v === 'plain' ? 'Plain' : VARIANT_LABEL[v]}`}><i className={`od-sw atb-sw od-sw-${v}`} />{v === 'plain' ? 'Plain' : VARIANT_LABEL[v]}<b aria-hidden>×</b></button>)}
+            {localOnly ? <button className="atb-pill press" onClick={() => change(() => { setLocalOnly(false); setPage(0) })} aria-label="Remove Local only"><i className="at-dot at-dot-local" />Local<b aria-hidden>×</b></button> : null}
+            {starredOnly ? <button className="atb-pill press" onClick={() => change(() => { setStarredOnly(false); setPage(0) })} aria-label="Remove Starred only"><i className="at-dot-star"><StarIcon on /></i>Starred<b aria-hidden>×</b></button> : null}
             {ownedOnly ? <button className="atb-pill press" onClick={() => change(() => { setOwnedOnly(false); setPage(0) })} aria-label="Show sold places again">Sold hidden<b aria-hidden>×</b></button> : null}
-            {tiers.length || version || ownedOnly ? <button className="atb-clear" onClick={() => change(() => { setTiers([]); setVersion(null); setOwnedOnly(false); setPage(0) })}>Clear all</button> : null}
+            {tiers.length || variants.length || localOnly || starredOnly || ownedOnly ? <button className="atb-clear" onClick={() => change(() => { setTiers([]); setVariants([]); setLocalOnly(false); setStarredOnly(false); setOwnedOnly(false); setPage(0) })}>Clear all</button> : null}
           </div>
           {market ? (
             <div className="atb-sell">
@@ -424,8 +435,6 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
 
 /** One card in the album. Memoised (2026-12-02, the Atlas lagged): a cell re-renders only when its own card changes,
  *  not every time more cards scroll into view or a filter elsewhere changes. */
-const VERSION_LABEL = { foil: 'Foil', special: 'Special', local: 'Local', starred: 'Starred' } as const
-
 /** A toolbar menu of on/off choices (the Atlas's Rarity and Show filters). Closes on a click outside or Escape. */
 function Menu({ label, count, items, onToggle, onClear }: {
   label: string; count: number; items: { key: string; label: string; dot: ReactNode; on: boolean; group?: string }[]
