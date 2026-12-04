@@ -20,6 +20,7 @@
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { bump, dailyOf, packProgress } from './quests.js'
+import { addPlace, addPull, award, emptyStats, statsOf } from './achievements.js'
 import { CAPS, LIMITED, NUMBERED, ODDS, PREMIUM_ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
 
 export const PACK_SIZE = 5
@@ -331,8 +332,8 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
 }
 
 export type PackKind = 'normal' | 'local' | 'bought' | 'premium' // premium: opened with a free premium voucher
-async function save(db: Firestore, uid: string, kind: PackKind, pulls: Pull[]): Promise<void> {
-  await payNew(db, uid, pulls, kind)
+async function save(db: Firestore, pool: Pool, uid: string, kind: PackKind, pulls: Pull[]): Promise<void> {
+  await payNew(db, pool, uid, pulls, kind)
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
   for (const p of pulls) { const ref = db.collection('pulls').doc(); batch.create(ref, { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() }); p.pullId = ref.id }
@@ -342,20 +343,31 @@ async function save(db: Firestore, uid: string, kind: PackKind, pulls: Pull[]): 
 /** Mark the pulls that are new to this player (never had the place before) with `fresh` and pay their Stamps, in one
  *  transaction with the found/ records so two packs opened at once can't both pay for the same place. Players from
  *  before found/ existed: a place they still own counts as found. */
-async function payNew(db: Firestore, uid: string, pulls: Pull[], kind: PackKind): Promise<void> {
+async function payNew(db: Firestore, pool: Pool, uid: string, pulls: Pull[], kind: PackKind): Promise<void> {
   const ids = [...new Set(pulls.map((p) => p.cardId))]
   if (!ids.length) return
   const owned = new Set((await db.collection('pulls').where('uid', '==', uid).where('cardId', 'in', ids).get()).docs.map((d) => d.data().cardId as string))
   await db.runTransaction(async (tx) => {
     const refs = ids.map((id) => db.doc(`found/${uid}~${id}`))
-    const [state, ...found] = await Promise.all([tx.get(db.doc(`pack_state/${uid}`)), ...refs.map((r) => tx.get(r))])
+    const [state, user, ...found] = await Promise.all([tx.get(db.doc(`pack_state/${uid}`)), tx.get(db.doc(`users/${uid}`)), ...refs.map((r) => tx.get(r))])
     const fresh = new Set(ids.filter((id, i) => !found[i].exists && !owned.has(id)))
     let bonus = 0
     for (const p of pulls) { delete p.fresh; if (fresh.has(p.cardId)) { p.fresh = NEW_CARD_STAMPS[p.tier]; bonus += p.fresh; fresh.delete(p.cardId) } }
     refs.forEach((r, i) => { if (!found[i].exists) tx.set(r, { uid, cardId: ids[i], at: FieldValue.serverTimestamp() }) })
     // Daily quests count the pack too (quests.ts); the whole daily field is rewritten so yesterday's counts don't linger
     const s = state.data() as PackState | undefined
-    tx.set(state.ref, { stamps: stampsOf(s) + bonus, daily: bump(dailyOf(s, Date.now()), packProgress(kind, pulls)) }, { mergeFields: ['stamps', 'daily'] })
+    const next: Record<string, unknown> = { stamps: stampsOf(s) + bonus, daily: bump(dailyOf(s, Date.now()), packProgress(kind, pulls)) }
+    // Achievements (achievements.ts): the totals, and any step newly reached is paid now. A player's first pack starts
+    // their totals; an older player's totals are rebuilt by syncAchievements first.
+    const st = statsOf(s) ?? ((s?.opened ?? 0) <= 1 ? emptyStats() : null)
+    if (st) {
+      const homeId = user.data()?.hometownCard as string | undefined
+      const homeCard = homeId ? pool.byId.get(homeId) : undefined
+      for (const id of ids.filter((id, i) => !found[i].exists && !owned.has(id))) { const c = pool.byId.get(id); if (c) addPlace(st, c, homeCard) }
+      for (const p of pulls) addPull(st, p)
+      Object.assign(next, award(st, s, next.stamps as number).fields)
+    }
+    tx.set(state.ref, next, { mergeFields: Object.keys(next) })
   })
 }
 
@@ -373,7 +385,7 @@ export async function openPack(db: Firestore, pool: Pool, uid: string,
     hometown = home ? pool.byId.get(home) : undefined
   }
   const pulls = await fill(db, pool, uid, rand, { byTier, hometown })
-  await save(db, uid, opts.bought ? 'bought' : 'normal', pulls)
+  await save(db, pool, uid, opts.bought ? 'bought' : 'normal', pulls)
   return pulls
 }
 
@@ -396,7 +408,7 @@ export async function openPremiumPack(db: Firestore, pool: Pool, uid: string, op
   if (opts.bought) await takeBought(db, uid, PRICES.premium)
   else await takePremium(db, uid)
   const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: pool.byTier, odds: PREMIUM_ODDS })
-  await save(db, uid, opts.bought ? 'bought' : 'premium', pulls)
+  await save(db, pool, uid, opts.bought ? 'bought' : 'premium', pulls)
   return pulls
 }
 
@@ -435,7 +447,7 @@ export async function openLocalPack(db: Firestore, pool: Pool, uid: string, at: 
   if (opts.bought) await takeBought(db, uid, PRICES.local)
   else await takeLocal(db, uid, opts.now ?? Date.now(), opts.offsetMin ?? 0)
   const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: localPools(pool, town), localTown: town.id })
-  await save(db, uid, opts.bought ? 'bought' : 'local', pulls)
+  await save(db, pool, uid, opts.bought ? 'bought' : 'local', pulls)
   return { town: town.id, pulls }
 }
 

@@ -16,6 +16,8 @@ import { emptyState, stampsOf, type PackState } from './packs.js'
 import { LIMITED, quickPrice, type Tier, type Variant } from './pool.js'
 import { notifyIn } from './notify.js'
 import { bump, dailyOf } from './quests.js'
+import { addPlace, award, statsOf } from './achievements.js'
+import type { Pool } from './pool.js'
 
 export const FEE_RATE = 0.05 // taken from the seller, out of the game (a Stamps sink)
 export const MIN_PACKS_TO_SELL = 10 // stops fresh throwaway accounts feeding a main account
@@ -77,24 +79,41 @@ export async function cancelListing(db: Firestore, uid: string, listingId: strin
 }
 
 /** Buy a listed card. Returns what the buyer paid. */
-export async function buyListing(db: Firestore, uid: string, listingId: string): Promise<{ price: number; pullId: string; cardId: string }> {
+export async function buyListing(db: Firestore, uid: string, listingId: string, pool?: Pool): Promise<{ price: number; pullId: string; cardId: string }> {
+  // For achievements: whether the buyer already has (or had) this place. Owned copies are checked outside the
+  // transaction, like a pack's new places (packs.ts payNew); found/ inside it.
+  const cardId = (await db.doc(`listings/${listingId}`).get()).data()?.cardId as string | undefined
+  const ownsIt = cardId ? !(await db.collection('pulls').where('uid', '==', uid).where('cardId', '==', cardId).limit(1).get()).empty : true
   return db.runTransaction(async (tx) => {
     const l = await tx.get(db.doc(`listings/${listingId}`))
     const d = l.data()
     if (!d) throw new MarketError('not-found', 'Listing not found.')
     if (d.status !== 'open') throw new MarketError('failed-precondition', 'Someone else bought that card first.')
     if (d.sellerUid === uid) throw new MarketError('failed-precondition', "That's your own listing.")
-    const [buyer, seller, pull, buyerUser] = await Promise.all([tx.get(stateRef(db, uid)), tx.get(stateRef(db, d.sellerUid)), tx.get(pullRef(db, d.pullId)), tx.get(db.doc(`users/${uid}`))])
+    const foundRef = db.doc(`found/${uid}~${d.cardId}`)
+    const [buyer, seller, pull, buyerUser, found] = await Promise.all([tx.get(stateRef(db, uid)), tx.get(stateRef(db, d.sellerUid)), tx.get(pullRef(db, d.pullId)), tx.get(db.doc(`users/${uid}`)), tx.get(foundRef)])
     const p = pull.data()
     if (!p || p.uid !== d.sellerUid || p.listing !== listingId) throw new MarketError('failed-precondition', 'That listing is no longer available.')
     const price = d.price as number
     const have = stampsOf(buyer.data() as PackState | undefined)
     if (have < price) throw new MarketError('failed-precondition', `You need ${(price - have).toLocaleString('en-US')} more Stamps.`)
     const cut = fee(price)
-    tx.set(buyer.ref, { ...(buyer.exists ? {} : emptyState()), stamps: have - price }, { merge: true })
-    tx.set(seller.ref, {
-      ...(seller.exists ? {} : emptyState()), stamps: stampsOf(seller.data() as PackState | undefined) + price - cut, listings: FieldValue.increment(-1),
-    }, { merge: true })
+    // Achievements (achievements.ts): the buyer bought one (and found a place if it's new to them), the seller sold one
+    const isNew = !found.exists && !ownsIt
+    if (isNew) tx.set(foundRef, { uid, cardId: d.cardId, at: FieldValue.serverTimestamp() })
+    const bs = buyer.data() as PackState | undefined, bst = statsOf(bs)
+    let buyerFields: Record<string, unknown> = { stamps: have - price }
+    if (bst) {
+      bst.bought++
+      const c = isNew ? pool?.byId.get(d.cardId) : undefined
+      if (c) { const homeId = buyerUser.data()?.hometownCard as string | undefined; addPlace(bst, c, homeId ? pool?.byId.get(homeId) : undefined) }
+      buyerFields = award(bst, bs, have - price).fields
+    }
+    tx.set(buyer.ref, { ...(buyer.exists ? {} : emptyState()), ...buyerFields }, { merge: true })
+    const ss = seller.data() as PackState | undefined, sst = statsOf(ss)
+    let sellerFields: Record<string, unknown> = { stamps: stampsOf(ss) + price - cut }
+    if (sst) { sst.sold++; sellerFields = award(sst, ss, stampsOf(ss) + price - cut).fields }
+    tx.set(seller.ref, { ...(seller.exists ? {} : emptyState()), ...sellerFields, listings: FieldValue.increment(-1) }, { merge: true })
     tx.update(pull.ref, { uid, listing: FieldValue.delete(), prevOwners: FieldValue.increment(1), boughtAt: FieldValue.serverTimestamp(), boughtFor: price })
     // The serial's owner moves too (serials/{key}_{n} is the source of truth for who owns which copy)
     // (limited runs number their own copies, outside serials/)

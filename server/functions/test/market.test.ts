@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { paidFor } from '../src/achievements.js'
 import { MIN_PACKS_TO_SELL, MarketError, buyListing, cancelListing, fee, listCard, quickSell, reportListing } from '../src/market.js'
 import { AREAS, BadPack, claimLimited, ROTATION, rotation, NotEnoughStamps, PACK_PRICE, PRICES, STAMPS_PER_PACK, STARTING_STAMPS, openLocalPack, openPack } from '../src/packs.js'
 import { LIMITED, VARIANTS, loadPool, quickPrice } from '../src/pool.js'
@@ -18,7 +19,8 @@ async function clearDb() {
   assert.ok(host, 'run with the Firestore emulator (npm test)')
   await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' })
 }
-const stamps = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()?.stamps as number
+/** The Stamps balance, less what achievements paid (achievements.ts), so the sums below test packs and the market only */
+const stamps = async (uid: string) => { const d = (await db.doc(`pack_state/${uid}`).get()).data(); return (d?.stamps == null ? d?.stamps : d.stamps - paidFor(d.ach)) as number }
 /** Stamps the pulls paid for being new (NEW_CARD_STAMPS, 2026-12-03) */
 const fresh = (ps: { fresh?: number }[]) => ps.reduce((a, p) => a + (p.fresh ?? 0), 0)
 const refused = (code: MarketError['code']) => (e: unknown) => e instanceof MarketError && e.code === code
@@ -51,7 +53,7 @@ describe('Stamps', () => {
     assert.ok(docs.docs.every((d) => d.data().kind === 'bought'))
     // 20 left: not enough for another, and nothing is spent or opened
     await assert.rejects(openPack(db, pool, 'ann', { bought: true }), NotEnoughStamps)
-    assert.equal(await stamps('ann'), 20)
+    assert.equal((await db.doc('pack_state/ann').get()).data()?.stamps, 20) // the balance just set (no achievement since)
     assert.equal((await db.doc('pack_state/ann').get()).data()?.opened, 1)
   })
 
