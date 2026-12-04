@@ -6,6 +6,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, reportListing as report } from './market.js'
 import { BadPack, LocalUsed, NoPacks, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
+import { NameError, setUsername as claimName } from './users.js'
 
 initializeApp()
 const db = getFirestore()
@@ -79,6 +80,19 @@ export const setHometown = onCall(OPTS, async (req) => {
   if (!town) throw new HttpsError('failed-precondition', 'There are no towns near you in the game yet.')
   await db.doc(`users/${uid}`).set({ hometownCard: town.id }, { merge: true })
   return { town: town.id }
+})
+
+/** Pick or change your username (developer, 2026-12-03). `name`: 3 to 20 letters, digits or _, unique ignoring case.
+ *  Returns { name }. */
+export const setUsername = onCall(OPTS, async (req) => {
+  const uid = req.auth?.uid
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
+  try {
+    return { name: await claimName(db, uid, req.data?.name) }
+  } catch (e) {
+    if (e instanceof NameError) throw new HttpsError(e.code, e.message)
+    throw e
+  }
 })
 
 // ---- Stamps and the market (Decisions 2026-12-03) ----

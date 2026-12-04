@@ -10,7 +10,7 @@ import './pages.css'
 import type { Copy } from './Collection'
 import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type PackSpec } from './shop'
 import { PackFace } from './Pack'
-import { MAX_PRICE, MIN_PACKS_TO_SELL, MIN_PRICE, fee, fmtStamps, useCardPrices, useListings, useMarket, useMyListings, type Listing, type MarketCtx } from './marketData'
+import { MAX_PRICE, MIN_PACKS_TO_SELL, MIN_PRICE, fee, useCardPrices, useListings, useMarket, useMyListings, type Listing, type MarketCtx } from './marketData'
 
 const fold = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const serialText = (l: { serial: number | null; foil: boolean; variant?: Variant }) =>
@@ -54,9 +54,9 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
       <h3 className="sell-h">Market</h3>
       {prices ? (
         <div className="text-sm text-muted">
-          {prices.lowest ? <p>Cheapest for sale: <b className="text-ink">{fmtStamps(prices.lowest.price)}</b>{serialText(prices.lowest) ? ` (${serialText(prices.lowest)})` : ''}</p> : <p>Nobody is selling this card right now.</p>}
+          {prices.lowest ? <p>Cheapest for sale: <b className="text-ink"><Cost n={prices.lowest.price} /></b>{serialText(prices.lowest) ? ` (${serialText(prices.lowest)})` : ''}</p> : <p>Nobody is selling this card right now.</p>}
           {prices.sales.length ? (
-            <p>Last sold: {prices.sales.map((s) => `${s.price.toLocaleString('en-US')}${s.foil ? ' (foil)' : ''}`).join(', ')} Stamps</p>
+            <p>Last sold: {prices.sales.map((s, i) => <span key={i}>{i ? ', ' : ''}<Cost n={s.price} />{s.foil ? ' (foil)' : ''}</span>)}</p>
           ) : <p>No sales yet.</p>}
         </div>
       ) : <p className="text-sm text-muted">Loading prices…</p>}
@@ -81,10 +81,10 @@ export function SellBox({ cardId, copies }: { cardId: string; copies: Copy[] }) 
               ) : null}
               <div className="flex flex-col gap-2">
                 <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ''))} aria-label="Price in Stamps"
-                  placeholder="Price in Stamps" className="sell-in" />
-                <button disabled={!ok || busy || !pick} className="sell-go press">{busy ? 'Listing…' : ok ? `List for ${fmtStamps(n)}` : 'List for sale'}</button>
+                  placeholder="Price" className="sell-in" />
+                <button disabled={!ok || busy || !pick} className="sell-go press">{busy ? 'Listing…' : ok ? <>List for <Cost n={n} /></> : 'List for sale'}</button>
               </div>
-              <p className="text-xs text-muted">{ok ? `You get ${fmtStamps(n - fee(n))} when it sells (5% fee).` : `From ${MIN_PRICE} Stamps.`}</p>
+              <p className="text-xs text-muted">{ok ? <>You get <Cost n={n - fee(n)} /> when it sells (5% fee).</> : <>From <Cost n={MIN_PRICE} />.</>}</p>
             </form>
           ) : null}
       {msg ? <p className="text-sm" role="status">{msg}</p> : null}
@@ -131,7 +131,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   return (
     <div className="h-page" aria-label="Market">
       <div className="h-page-in">
-        {head('Market', 'Buy places from other players. Sellers stay anonymous.')}
+        {head('Market', 'Buy places from other players.')}
         <nav className="mk-tabs" aria-label="Market sections">
           {([['buy', 'For sale'], ['mine', 'Your listings']] as const).map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>{label}</button>
@@ -157,7 +157,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
                     <TwoStep label="Buy" confirm="Sure?" disabled={m.stamps < l.price} className="mk-buy press"
                       onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
                   </Price>
-                  {m.stamps < l.price ? <p className="mk-small">You need {fmtStamps(l.price - m.stamps)} more</p> : null}
+                  {m.stamps < l.price ? <p className="mk-small">You need <Cost n={l.price - m.stamps} /> more</p> : null}
                   <Report id={l.id} onDone={setNotice} />
                 </>
               )} />
@@ -170,7 +170,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
 
 /** A price in Stamps: the stamp icon and the number (developer, 2026-12-03: the icon, not the word). */
 function Cost({ n }: { n: number }) {
-  return <span className="mk-cost"><StampIcon />{n.toLocaleString('en-US')}</span>
+  return <span className="mk-cost" aria-label={`${n} Stamps`}><StampIcon />{n.toLocaleString('en-US')}</span>
 }
 
 /** A listing's price, big, with its button beside it. */
@@ -205,7 +205,7 @@ function Grid({ pool, rows, empty, render }: { pool: Pool; rows: Listing[] | nul
         return (
           <li key={l.id} className="mk-item">
             <div className="aspect-[5/7]"><CardFace pool={pool} card={card} serial={l.serial} foil={l.foil} variant={l.variant} size="sm" /></div>
-            <p className="mk-small">{serialText(l) || ' '}</p>
+            <p className="mk-small mk-meta"><span>{serialText(l) || ' '}</span>{l.sellerName ? <span className="mk-seller">{l.sellerName}</span> : null}</p>
             {render(l)}
           </li>
         )
@@ -250,7 +250,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
   const stay = ['Leaves tonight', 'Here 1 more day', 'Here 2 more days']
   return (
     <>
-      {m.stamps < PRICES.normal ? <p className="mk-note">You need {fmtStamps(PRICES.normal - m.stamps)} more for a pack: open your free packs or sell a card.</p> : null}
+      {m.stamps < PRICES.normal ? <p className="mk-note">You need <Cost n={PRICES.normal - m.stamps} /> more for a pack: open your free packs or sell a card.</p> : null}
       <section className="pk-today" aria-label="Today's region packs">
         <div className="pk-today-text">
           <span className="pk-flag">Today only</span>

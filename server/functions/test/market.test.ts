@@ -113,13 +113,13 @@ describe('Stamps', () => {
 describe('listing', () => {
   beforeEach(clearDb)
 
-  it(`needs ${MIN_PACKS_TO_SELL} packs opened, and listings are anonymous`, async () => {
+  it(`needs ${MIN_PACKS_TO_SELL} packs opened (a player without a username lists with no name)`, async () => {
     await openPack(db, pool, 'new')
     const pull = (await db.collection('pulls').where('uid', '==', 'new').limit(1).get()).docs[0]
     await assert.rejects(listCard(db, 'new', pull.id, 50), (e) => e instanceof MarketError && /9 more packs/.test(e.message))
     await db.doc('pack_state/new').set({ opened: MIN_PACKS_TO_SELL }, { merge: true })
     const id = await listCard(db, 'new', pull.id, 50)
-    assert.equal((await db.doc(`listings/${id}`).get()).data()?.sellerName, undefined)
+    assert.equal((await db.doc(`listings/${id}`).get()).data()?.sellerName, null)
   })
 
   it("can't list someone else's card, list a card twice, or use a silly price", async () => {

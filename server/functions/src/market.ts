@@ -4,8 +4,8 @@
 // Firestore layout (on top of packs.ts)
 //   listings/{autoId}      { status: open | sold | cancelled, pullId, cardId, tier, serial, foil, variant?, hometown,
 //                            localTown, price, fee?, sellerUid, listedAt, endedAt?, buyerUid? }
-//                          readable by every signed-in player; sold ones are the price history. Listings are
-//                          anonymous (developer, 2026-12-03: no usernames for now); sellerUid is an opaque id
+//                          readable by every signed-in player; sold ones are the price history.
+//                          sellerName: the seller's username when listed (usernames back, developer 2026-12-03)
 //   reports/{listing}_{uid} { listingId, sellerUid, reporterUid, reason, at }   for the developer to review
 //
 // A listed card is locked: its pull carries `listing` until the listing sells or is cancelled, and nothing else can
@@ -39,7 +39,7 @@ export async function listCard(db: Firestore, uid: string, pullId: string, price
   }
   const listing = db.collection('listings').doc()
   await db.runTransaction(async (tx) => {
-    const [pull, state] = await Promise.all([tx.get(pullRef(db, pullId)), tx.get(stateRef(db, uid))])
+    const [pull, state, user] = await Promise.all([tx.get(pullRef(db, pullId)), tx.get(stateRef(db, uid)), tx.get(db.doc(`users/${uid}`))])
     const p = pull.data()
     if (!p || p.uid !== uid) throw new MarketError('not-found', "That card isn't in your collection.")
     if (p.listing) throw new MarketError('failed-precondition', 'That card is already listed.')
@@ -52,7 +52,7 @@ export async function listCard(db: Firestore, uid: string, pullId: string, price
     if ((s?.listings ?? 0) >= MAX_OPEN_LISTINGS) throw new MarketError('resource-exhausted', `You can have ${MAX_OPEN_LISTINGS} cards listed at once.`)
     tx.create(listing, {
       status: 'open', pullId, cardId: p.cardId, tier: p.tier, serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}),
-      hometown: !!p.hometown, localTown: p.localTown ?? null, price, sellerUid: uid, listedAt: FieldValue.serverTimestamp(),
+      hometown: !!p.hometown, localTown: p.localTown ?? null, price, sellerUid: uid, sellerName: (user.data()?.username as string | undefined) ?? null, listedAt: FieldValue.serverTimestamp(),
     })
     tx.update(pull.ref, { listing: listing.id })
     tx.set(state.ref, { listings: FieldValue.increment(1) }, { merge: true })

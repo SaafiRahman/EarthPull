@@ -4,7 +4,7 @@
 //
 // The player's state is read live from Firestore, which the security rules allow for their own documents only:
 //   pack_state/{uid}  packs, nextRefill, opened, localDay
-//   users/{uid}       hometownCard
+//   users/{uid}       hometownCard, username
 //   pulls (uid == me) every card they own
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
@@ -98,6 +98,8 @@ export interface Remote {
   opened: number // packs opened, ever (selling needs MIN_PACKS_TO_SELL)
   market: MarketCalls
   setHometown: () => Promise<string> // from the player's location; resolves with the town's name
+  username: string | null | undefined // undefined while loading, null until the player picks one
+  setUsername: (name: string) => Promise<void> // throws an Error with a sentence for the player (taken, too short)
   resetForTesting: (which: 'normal' | 'local') => Promise<void>
 }
 
@@ -131,6 +133,7 @@ export function useRemote(pool: Pool | null): Remote {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [pack, setPack] = useState<PackDoc | null>(null)
   const [home, setHome] = useState<string | undefined>()
+  const [username, setName] = useState<string | null | undefined>()
   const [pulls, setPulls] = useState<PullDoc[] | null>(null)
   const [location, setLocation] = useState<LocationAccess>('unknown')
   const [lastTown, setLastTown] = useState<string | undefined>()
@@ -139,11 +142,11 @@ export function useRemote(pool: Pool | null): Remote {
 
   // Live reads of this player's own documents
   useEffect(() => {
-    if (!LIVE || !user) { setPack(null); setHome(undefined); setPulls(null); return }
+    if (!LIVE || !user) { setPack(null); setHome(undefined); setName(undefined); setPulls(null); return }
     const db = getFirestore(firebase())
     const offs = [
       onSnapshot(doc(db, 'pack_state', user.uid), (s) => setPack((s.data() as PackDoc | undefined) ?? {})),
-      onSnapshot(doc(db, 'users', user.uid), (s) => setHome(s.data()?.hometownCard as string | undefined)),
+      onSnapshot(doc(db, 'users', user.uid), (s) => { setHome(s.data()?.hometownCard as string | undefined); setName((s.data()?.username as string | undefined) ?? null) }),
       // Cards you buy arrive here and cards you sell leave (a sale moves the pull's uid)
       onSnapshot(query(collection(db, 'pulls'), where('uid', '==', user.uid)), (s) => setPulls(s.docs.map((d) => ({ ...(d.data() as PullDoc), id: d.id })))),
     ]
@@ -181,6 +184,8 @@ export function useRemote(pool: Pool | null): Remote {
   }, [pool, pack, pulls, home, location, lastTown])
 
   return {
+    username,
+    setUsername: async (name: string) => { await call('setUsername', { name }) },
     user, state, location, market: MARKET,
     stamps: pack ? pack.stamps ?? STARTING_STAMPS : null,
     opened: pack?.opened ?? 0,

@@ -15,7 +15,7 @@ export const fee = (price: number) => Math.ceil(price * FEE_RATE)
 export interface Listing {
   id: string; status: 'open' | 'sold' | 'cancelled'; pullId: string; cardId: string; tier: Tier; serial: number | null
   foil: boolean; variant?: Variant; hometown: boolean; localTown: string | null; price: number; fee?: number
-  sellerUid: string; listedAt?: Timestamp; endedAt?: Timestamp // anonymous: no seller name (developer, 2026-12-03)
+  sellerUid: string; sellerName?: string | null; listedAt?: Timestamp; endedAt?: Timestamp // sellerName: usernames, developer 2026-12-03
 }
 
 /** The signed-in player's side of the market, for the panels that need it (only set on the real game). */

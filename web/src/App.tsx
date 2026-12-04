@@ -8,6 +8,7 @@ import { CardModal } from './CardModal'
 import { loadPool, type Pool, type Tier } from './data'
 import { MAX_PACKS, loadState, newState, openPack, refill, saveState, stampOf, type GameState } from './game'
 import { HometownLocate, HometownPicker } from './Hometown'
+import { UsernamePicker } from './Username'
 import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
 import { Profile } from './Profile'
 import './hud.css'
@@ -36,6 +37,7 @@ export default function App() {
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
   const toMap = useCallback(() => setSection('map'), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
+  const [renaming, setRenaming] = useState(false)
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [buyRequest, setBuyRequest] = useState(0)
@@ -82,6 +84,10 @@ export default function App() {
   if (location.hash === '#cards') return <CardPreview pool={pool} />
   // Dev only: the pack shop with a pretend balance, to look at without signing in (2026-12-03)
   // and #market the Market page with made-up listings
+  // #username: the first sign-in username pop-up (every name counts as taken, to show the error)
+  if (import.meta.env.DEV && location.hash === '#username') {
+    return <UsernamePicker onSave={async () => { throw new Error('That username is taken.') }} />
+  }
   if (import.meta.env.DEV && (location.hash === '#shop' || location.hash === '#market')) {
     const mk = location.hash === '#market'
     const preview = mk ? pool.cards.filter((c) => c.image && !c.image.includes('minimap')).filter((_, i) => i % 997 === 0).slice(0, 12).map((c, i) => ({
@@ -134,7 +140,11 @@ export default function App() {
         <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} variant={mapCard.variant} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)}
           onMap={() => { const at: [number, number] = [mapCard.card.lon, mapCard.card.lat]; setMapCard(null); setSection('map'); setTimeout(() => fitTo([at], 8), 60) }} />
       ) : null}
-      {showHome && LIVE ? (
+      {LIVE && remote.username === null ? (
+        <UsernamePicker onSave={remote.setUsername} />
+      ) : renaming && remote.username ? (
+        <UsernamePicker current={remote.username} onSave={remote.setUsername} onCancel={() => setRenaming(false)} />
+      ) : showHome && LIVE ? (
         <HometownLocate onLocate={remote.setHometown} onSkip={() => { skipHome(skipKey); setAskHome((v) => !v) }} />
       ) : showHome ? (
         <HometownPicker pool={pool}
@@ -150,10 +160,12 @@ export default function App() {
       ) : null}
       {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')} /> : null}
       {section === 'profile' ? (
-        <Profile pool={pool} state={state} owned={owned} onClose={toMap} account={LIVE ? (
-          <div className="h-row"><span>Signed in with Google<small>Nobody else sees your name or email</small></span>
+        <Profile pool={pool} state={state} owned={owned} onClose={toMap} name={remote.username ?? undefined} account={LIVE ? (<>
+          <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings</small></span>
+            <button className="h-ghost press" onClick={() => setRenaming(true)}>Change</button></div>
+          <div className="h-row"><span>Signed in with Google<small>Nobody else sees your Google name or email</small></span>
             <button className="h-ghost press" onClick={() => void remote.signOut()}>Sign out</button></div>
-        ) : (
+        </>) : (
           <div className="h-row"><span>Demo collection<small>Kept in this browser only</small></span><ResetButton onReset={reset} /></div>
         )} />
       ) : null}

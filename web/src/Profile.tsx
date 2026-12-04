@@ -31,8 +31,8 @@ export function milestones(pool: Pool, state: GameState, owned: OwnedCard[]): Mi
   ]
 }
 
-export function Profile({ pool, state, owned, onClose, account }: {
-  pool: Pool; state: GameState; owned: OwnedCard[]; onClose: () => void; account: ReactNode
+export function Profile({ pool, state, owned, onClose, account, name }: {
+  pool: Pool; state: GameState; owned: OwnedCard[]; onClose: () => void; account: ReactNode; /** the username, real game */ name?: string
 }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
   const counts = { Common: 0, Rare: 0, Epic: 0, Legendary: 0, Mythic: 0 } as Record<Tier, number>
@@ -52,7 +52,7 @@ export function Profile({ pool, state, owned, onClose, account }: {
       <div className="h-page-in h-profile">
         <div className="h-main">
           <header className="h-page-head">
-            <div><h1>Your atlas</h1>
+            <div><h1>{name ?? 'Your atlas'}</h1>
               <p>{Number.isFinite(first) ? `Collecting since ${new Date(first).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Your first pack is waiting'}
                 {state.hometown ? ` · Home: ${state.hometown.label}` : ''}</p></div>
             <button className="h-close press" onClick={onClose} aria-label="Close">×</button>
