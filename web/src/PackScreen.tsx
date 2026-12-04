@@ -126,7 +126,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const start = market.stamps
     setHeldStamps(start)
     let got: number
-    try { got = await market.calls.quickSell(ids) } catch (e) { sfx.error(); setHeldStamps(null); setSellNote((e as Error).message); return }
+    try { got = await market.calls.quickSell(ids) } catch (e) { setHeldStamps(null); setSellNote((e as Error).message); return }
     toCounter(ids, start, got)
   }
   // Sold from the card view (one card): close it, and the card goes to the counter the same way
@@ -140,7 +140,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const toCounter = (ids: string[], start: number, got: number) => {
     const els = (pulls ?? []).map((p, i) => (p.pullId && ids.includes(p.pullId) ? cardEls.current[i] : null)).filter(Boolean) as HTMLButtonElement[]
     const done = () => {
-      sfx.coins(got)
+      sfx.stampsIn()
       setSold((s) => [...s, ...ids])
       setSellNote(`Sold ${ids.length} card${ids.length === 1 ? '' : 's'}: +${got.toLocaleString('en-US')} Stamps`)
       const n = { v: start }
@@ -153,6 +153,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const cx = rects.reduce((a, r) => a + r.left + r.width / 2, 0) / rects.length, cy = rects.reduce((a, r) => a + r.top + r.height / 2, 0) / rects.length
     const tx = target.left + target.width / 2, ty = target.top + target.height / 2, mid = (els.length - 1) / 2
     gsap.set(els, { zIndex: (i) => 30 + i, transformOrigin: '50% 50%' })
+    sfx.quickSell(els.length) // the riffle, the swishes and the clinks, timed to this timeline
     gsap.timeline({ onComplete: () => { done(); gsap.set(els, { clearProps: 'transform,zIndex,opacity,visibility' }) } })
       // gather: into a loose stack between them
       .to(els, { x: (i) => cx - (rects[i].left + rects[i].width / 2) + (i - mid) * 6, y: (i) => cy - (rects[i].top + rects[i].height / 2) - i * 3,
@@ -347,7 +348,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       turning.current.delete(i)
       sfx.flip()
       window.setTimeout(() => sfx.reveal(tier), 380)
-      if (pulls[i].fresh) window.setTimeout(() => sfx.fresh(), 650) // the New +Stamps tag
       setOneFlipped(i)
       if (tier === 'Rare' && !calm()) {
         setPing(i)
@@ -374,7 +374,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const revealAll = () => {
     if (!pulls) return
     hurried.current = true
-    sfx.shuffle()
+    sfx.flip()
     const left = pulls.filter((_, i) => !flipped[i])
     const best = left.at(-1)
     if (best) window.setTimeout(() => sfx.reveal(best.card.tier), 380)
@@ -397,7 +397,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const cards = cardEls.current.filter(Boolean) as HTMLElement[]
     const before = Flip.getState(cards)
     flushSync(() => { setCompact(small); setGrowing(true) })
-    sfx.whoosh(!small)
     // scale: the cards grow as a transform. Flip's default animates width and height, which re-laid out and repainted
     // every card (all sized in cqw) on every frame (developer, 2026-12-04: the grow was laggy)
     Flip.from(before, { duration: calm() ? 0 : 0.75, ease: 'power3.inOut', stagger: 0.03, scale: true })
@@ -418,7 +417,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
       const cards = cardEls.current.filter(Boolean) as HTMLElement[]
       const before = Flip.getState(cards)
       flushSync(() => { setCompact(false); setGrowing(true) })
-      sfx.whoosh(true)
       Flip.from(before, { duration: 0.75, ease: 'power3.inOut', stagger: 0.03, scale: true }) // a transform, see resize()
       // Clicks come back when the grow is over (0.75 s + 4 x 0.03 s stagger). A timer, not the animation's onComplete,
       // which did not fire in testing and left Done hidden for good.

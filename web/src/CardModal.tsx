@@ -2,7 +2,6 @@
 // as the screen allows on the left, then its tags, name, region, facts, your copies and links, and on the real game the
 // Market box (prices and selling). Phones: one column, the card first. Esc or the close button goes back.
 import { useEffect, useState } from 'react'
-import { sfx } from './sfx'
 import { createPortal } from 'react-dom'
 import { CardFace, kindLabel, type Stamp } from './Card'
 import { VARIANT_LABEL, countryName, quickPrice, loadDetail, regionName, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
@@ -31,7 +30,6 @@ type Props = {
 
 export function CardModal({ pool, card, serial, foil, variant, stamp, copies, onClose, each, onMap, onSold }: Props) {
   const [detail, setDetail] = useState<CardDetail | undefined>()
-  useEffect(() => { sfx.cardOpen(); return () => sfx.cardClose() }, [])
   useEffect(() => {
     let live = true
     loadDetail(pool, card.id).then((d) => live && setDetail(d))
@@ -91,7 +89,7 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
 
         {each?.length ? <div className="cv-side rise"><SellBox cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} onSold={onSold} /></div> : null}
       </div>
-      <button className="cv-close press" data-sfx="own" onClick={onClose} aria-label="Close">
+      <button className="cv-close press" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" aria-hidden><path d="m6 6 12 12M18 6 6 18" /></svg>
       </button>
     </div>

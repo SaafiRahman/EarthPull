@@ -3,7 +3,6 @@
 // no other players. Two pages beside the side rail since the full redesign (2026-12-03, design canvas "Shop" and
 // "Market"): Packs (the shop) and Market (cards for sale, your listings); the globe is hidden under them.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { sfx } from './sfx'
 import { CardFace } from './Card'
 import { LIMITED, ODDS, PREMIUM_ODDS, TIERS, VARIANTS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
 import { StampIcon, StampsChip } from './Hud'
@@ -47,7 +46,7 @@ export function StarIcon({ on }: { on: boolean }) {
 export function StarButton({ on, onToggle, className = '', nested }: { on: boolean; onToggle: () => void; className?: string; /** inside another button: a span that acts as one */ nested?: boolean }) {
   const props = {
     className: `star press ${on ? 'is-on' : ''} ${className}`, 'aria-pressed': on, 'aria-label': 'Star', title: on ? 'Starred: quick sell leaves it alone' : 'Star to keep it',
-    onClick: (e: React.MouseEvent) => { e.stopPropagation(); sfx.star(!on); onToggle() }, 'data-sfx': 'own',
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); onToggle() },
   }
   const body = <><StarIcon on={on} /></>
   return nested
@@ -76,14 +75,14 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
 
   const list = async () => {
     setMsg(''); setBusy(true)
-    try { await m.calls.list(pick, n); sfx.listed(); setPrice(''); setMsg('Listed. It stays in your Atlas until someone buys it.') } catch (e) { sfx.error(); setMsg((e as Error).message) } finally { setBusy(false) }
+    try { await m.calls.list(pick, n); setPrice(''); setMsg('Listed. It stays in your Atlas until someone buys it.') } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }
   const left = MIN_PACKS_TO_SELL - m.opened
   return (
     <section className="sell" aria-label="Sell">
       <div className="sell-top">
         <h3 className="sell-h">Market</h3>
-        <StarButton on={starred} onToggle={async () => { try { await m.calls.star(copies.map((c) => c.pullId), !starred) } catch (e) { sfx.error(); setMsg((e as Error).message) } }} />
+        <StarButton on={starred} onToggle={async () => { try { await m.calls.star(copies.map((c) => c.pullId), !starred) } catch (e) { setMsg((e as Error).message) } }} />
       </div>
       {prices ? (
         <div className="text-sm text-muted">
@@ -98,7 +97,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
         <div key={c.pullId} className="flex items-center justify-between gap-3 text-sm">
           <span>{c.serial != null ? `#${c.serial.toLocaleString('en-US')}` : 'Your copy'} is listed for sale</span>
           <TwoStep label="Take it down" confirm="Tap again to cancel" className="underline"
-            onGo={async () => { try { await m.calls.cancel(c.listing!); sfx.unlisted() } catch (e) { sfx.error(); setMsg((e as Error).message) } }} />
+            onGo={async () => { try { await m.calls.cancel(c.listing!) } catch (e) { setMsg((e as Error).message) } }} />
         </div>
       ))}
 
@@ -125,10 +124,10 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
           <p className="text-sm text-muted">Quick sell: the game buys {quickable.length > 1 ? 'a copy' : 'it'} straight away for <Cost n={quick} />. The card is gone for good.</p>
           <div className="sell-quick-row">
             <TwoStep label={<>Quick sell for <Cost n={quick} /></>} confirm="Tap again to sell" className="at-btn press"
-              onGo={async () => { try { const got = await m.calls.quickSell([qPick]); sfx.coins(got); setMsg('Sold.'); onSold?.([qPick], got) } catch (e) { sfx.error(); setMsg((e as Error).message) } }} />
+              onGo={async () => { try { const got = await m.calls.quickSell([qPick]); setMsg('Sold.'); onSold?.([qPick], got) } catch (e) { setMsg((e as Error).message) } }} />
             {extra.length > 1 || (starred && extra.length) ? (
               <TwoStep label={<>{starred ? 'Sell the unstarred' : 'Sell all but one'}, <Cost n={quick * extra.length} /></>} confirm={`Tap again to sell ${extra.length}`} className="at-btn press"
-                onGo={async () => { try { const ids = extra.map((c) => c.pullId), got = await m.calls.quickSell(ids); sfx.coins(got); setMsg(`Sold ${extra.length}.`); onSold?.(ids, got) } catch (e) { sfx.error(); setMsg((e as Error).message) } }} />
+                onGo={async () => { try { const ids = extra.map((c) => c.pullId), got = await m.calls.quickSell(ids); setMsg(`Sold ${extra.length}.`); onSold?.(ids, got) } catch (e) { setMsg((e as Error).message) } }} />
             ) : null}
           </div>
         </div>
@@ -203,7 +202,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
                 <>
                   <Price l={l}>
                     <TwoStep label="Buy" confirm="Sure?" disabled={m.stamps < l.price} className="mk-buy press"
-                      onGo={async () => { try { await m.calls.buy(l.id); sfx.buy(); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { sfx.error(); setNotice((e as Error).message) } }} />
+                      onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
                   </Price>
                   {m.stamps < l.price ? <p className="mk-small">You need <Cost n={l.price - m.stamps} /> more</p> : null}
                   <Report id={l.id} onDone={setNotice} />
@@ -235,7 +234,7 @@ function Mine({ pool, m, onNotice }: { pool: Pool; m: MarketCtx; onNotice: (s: s
         render={(l) => (
           <Price l={l}>
             <TwoStep label="Take down" confirm="Sure?" className="mk-ghost press"
-              onGo={async () => { try { await m.calls.cancel(l.id); sfx.unlisted(); onNotice('Listing taken down. The card is yours to use again.') } catch (e) { sfx.error(); onNotice((e as Error).message) } }} />
+              onGo={async () => { try { await m.calls.cancel(l.id); onNotice('Listing taken down. The card is yours to use again.') } catch (e) { onNotice((e as Error).message) } }} />
           </Price>
         )} />
     </>
@@ -269,7 +268,7 @@ function Report({ id, onDone }: { id: string; onDone: (s: string) => void }) {
   if (!open) return <button onClick={() => setOpen(true)} className="mk-report">Report</button>
   const send = async (reason: 'price' | 'other') => {
     setOpen(false)
-    try { await m.calls.report(id, reason); sfx.success(); onDone('Thanks, the report was sent.') } catch (e) { sfx.error(); onDone((e as Error).message) }
+    try { await m.calls.report(id, reason); onDone('Thanks, the report was sent.') } catch (e) { onDone((e as Error).message) }
   }
   return (
     <div className="mk-report-open">

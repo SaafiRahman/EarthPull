@@ -9,7 +9,6 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { sfx } from './sfx'
 import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
@@ -419,7 +418,7 @@ function Menu({ label, count, items, onToggle, onClear }: {
   const groups = [...new Set(items.map((x) => x.group ?? ''))]
   return (
     <div className="atb-menu" ref={box}>
-      <button className={`atb-btn atb-menu-btn press ${count ? 'is-set' : ''}`} aria-expanded={open} data-sfx="own" onClick={() => { sfx.menu(!open); setOpen(!open) }}>
+      <button className={`atb-btn atb-menu-btn press ${count ? 'is-set' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         {label}{count ? <span className="atb-n">{count}</span> : null}
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
       </button>
@@ -429,7 +428,7 @@ function Menu({ label, count, items, onToggle, onClear }: {
             <div key={g} className="atb-pop-group">
               {g ? <span className="atb-pop-h">{g}</span> : null}
               {items.filter((x) => (x.group ?? '') === g).map((x) => (
-                <button key={x.key} role="menuitemcheckbox" aria-checked={x.on} data-sfx="own" className={`atb-item ${x.on ? 'on' : ''}`} onClick={() => { sfx.toggle(!x.on); onToggle(x.key) }}>
+                <button key={x.key} role="menuitemcheckbox" aria-checked={x.on} className={`atb-item ${x.on ? 'on' : ''}`} onClick={() => onToggle(x.key)}>
                   <span className="atb-box" aria-hidden>{x.on ? <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}</span>
                   {x.dot}{x.label}
                 </button>

@@ -21,7 +21,6 @@ import './expedition.css'
 import { PackScreen, type Kind } from './PackScreen'
 import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
-import { installTaps, sfx } from './sfx'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
 import type { PackSpec } from './shop'
@@ -47,7 +46,7 @@ export default function App() {
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook } | null>(null)
   const buy = useCallback((spec: PackSpec) => {
-    buySpec.current = spec; setSection('map'); sfx.buy()
+    buySpec.current = spec; setSection('map')
     setRequest((r) => ({ kind: 'bought', n: (r?.n ?? 0) + 1, look: spec.type === 'premium' ? 'premium' : spec.type === 'local' ? 'local' : 'normal' }))
   }, [])
   // A free pack opened from the Packs page: back to the map, where it opens
@@ -57,7 +56,6 @@ export default function App() {
     ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market } : null,
   [remote.user, remote.stamps, remote.opened, remote.market])
 
-  useEffect(() => installTaps(), []) // a soft click for every button (sfx.ts)
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
   useEffect(() => { if (!LIVE) saveState(demo) }, [demo])
   // Phones: tilt the big cards with the motion sensor, started on the first tap (iPhones ask for permission then)
@@ -147,7 +145,7 @@ export default function App() {
       <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { if (s !== section) sfx.page(); setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
+          <SideRail active={section} go={(s) => { setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} /> : null} />
           {section === 'map' ? <div className="h-top">
             <Progress found={total} counts={counts} />

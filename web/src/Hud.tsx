@@ -7,7 +7,7 @@ import type { OwnedCard } from './Collection'
 import { TIERS, imageUrl, type Tier } from './data'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
 import { TIER_HEX } from './Survey'
-import { isMuted, onMuteChange, setMuted, sfx } from './sfx'
+import { isMuted, onMuteChange, setMuted } from './sfx'
 
 export type Section = 'map' | 'atlas' | 'packs' | 'market' | 'profile'
 
@@ -31,7 +31,7 @@ export function SideRail({ active, go, hide, extra }: { active: Section; go: (s:
     <nav className="h-rail" aria-label="Sections">
       <LogoMark className="h-rail-logo" />
       {items.map((s) => (
-        <button key={s} data-sfx="own" className={`h-rail-item ${active === s ? 'is-on' : ''}`} aria-current={active === s ? 'page' : undefined} onClick={() => go(s)}>
+        <button key={s} className={`h-rail-item ${active === s ? 'is-on' : ''}`} aria-current={active === s ? 'page' : undefined} onClick={() => go(s)}>
           <Icon name={s} />{LABEL[s]}
         </button>
       ))}
@@ -107,12 +107,12 @@ export function SettingsRows() {
     <>
       <div className="h-row">
         <span>Sound<small>Pack tears, reveals and the globe</small></span>
-        <button role="switch" aria-checked={!muted} aria-label="Sound" data-sfx="own" className={`h-switch ${muted ? '' : 'is-on'}`} onClick={() => setMuted(!muted)} />
+        <button role="switch" aria-checked={!muted} aria-label="Sound" className={`h-switch ${muted ? '' : 'is-on'}`} onClick={() => setMuted(!muted)} />
       </div>
       <div className="h-row">
         <span>Effects<small>The globe tour after each card</small></span>
         <div className="h-seg" role="radiogroup" aria-label="Effects">
-          {EFFECTS.map((e) => <button key={e} role="radio" aria-checked={fx === e} className={fx === e ? 'is-on' : ''} data-sfx="own" onClick={() => { if (fx !== e) sfx.toggle(true); setEffects(e) }}>{EFFECTS_LABEL[e]}</button>)}
+          {EFFECTS.map((e) => <button key={e} role="radio" aria-checked={fx === e} className={fx === e ? 'is-on' : ''} onClick={() => setEffects(e)}>{EFFECTS_LABEL[e]}</button>)}
         </div>
       </div>
     </>
