@@ -1,10 +1,12 @@
-// The Expedition look for opening packs (developer, 2026-11-29: the globe view "isn't that cool"; picked the
-// Expedition direction). On the home Atlas globe, each card's place is reached like a stop on a journey:
-//  - a dotted route is drawn from the last stop (a great circle, inked in the new card's colour) while the camera flies;
-//  - the place lands as an ink passport stamp with its name around the rim and the mini card beside it;
-//  - the map's mood follows the rarity: Common a plain stamp; Rare blue chart rings and rhumb lines; Epic night falls
-//    with stars and a constellation drawn to the spot, a wax seal; Legendary golden hour, a gold compass rose unfurls
-//    under the spot and the camera circles; Mythic an aurora and a rainbow beam standing on the spot.
+// Opening packs on the globe (Expedition direction, developer 2026-11-29; redrawn in the survey style of the full
+// redesign 2026-12-03: "all the icons and effects should change during the opening too"). On the home Atlas globe,
+// each card's place is reached like a stop on a survey:
+//  - a fine dashed route is drawn from the last stop (a great circle, in the new card's rarity colour) while the camera flies;
+//  - the place lands as a survey benchmark (the game's mark, ringed in the rarity colour) with a charcoal label plate
+//    and the mini card beside it;
+//  - the map's mood follows the rarity: Common just the mark; Rare blue survey rings and a grid; Epic dusk and purple
+//    contour lines drawn round the spot; Legendary an amber reticle that turns under the spot while the camera circles;
+//    Mythic an aurora and a rainbow beam standing on the spot.
 // Routes are map layers; stamps and effects are DOM in an overlay above the map (so the dim and the night tint never
 // cover them), placed with map.project on every frame. Motion: CSS keyframes and GSAP, transform and opacity only.
 import * as maplibregl from 'maplibre-gl'
@@ -20,7 +22,7 @@ const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-
 export const HOP_SECONDS: Record<Tier, number> = { Common: 0.9, Rare: 1.2, Epic: 1.25, Legendary: 1.0, Mythic: 1.0 }
 const HOP_ZOOM: Record<Tier, number> = { Common: 4.4, Rare: 5.8, Epic: 7.6, Legendary: 9.5, Mythic: 9.5 }
 const HOP_PITCH: Record<Tier, number> = { Common: 0, Rare: 20, Epic: 42, Legendary: 50, Mythic: 50 }
-export const INK: Record<Tier, string> = { Common: '#7a1f2e', Rare: '#2f5fb0', Epic: '#7b4fd0', Legendary: '#b07418', Mythic: '#d9478f' }
+export const INK: Record<Tier, string> = { Common: '#ececea', Rare: '#4f8ef7', Epic: '#a970f7', Legendary: '#f3b63f', Mythic: '#ff5f8f' }
 
 export interface Expedition {
   /** Draw the route, fly there, land the stamp and play the rarity's mood. */
@@ -65,52 +67,52 @@ function degreesApart(a: LngLat, b: LngLat) {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-let uid = 0
 
-/** The passport stamp: two inked rings, the place's name round the top, the region round the bottom, a compass star. */
-function stampSvg(card: IndexCard, region: string, tier: Tier) {
-  const id = `xp${++uid}`
-  const name = card.label.length > 26 ? card.label.slice(0, 25) + '…' : card.label
-  const reg = region.length > 24 ? region.slice(0, 23) + '…' : region
-  return `<svg viewBox="0 0 120 120" class="xp-stamp-svg" aria-hidden="true">
-    <defs><path id="${id}t" d="M18 60a42 42 0 0 1 84 0"/><path id="${id}b" d="M14 60a46 46 0 0 0 92 0"/></defs>
-    <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="3"/>
-    <circle cx="60" cy="60" r="49" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 2.4"/>
-    <circle cx="60" cy="60" r="30" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    <text font-size="${name.length > 18 ? 8.2 : 10}" font-weight="700" letter-spacing="1" fill="currentColor"><textPath href="#${id}t" startOffset="50%" text-anchor="middle">${esc(name.toUpperCase())}</textPath></text>
-    <text font-size="7.4" letter-spacing="1.4" fill="currentColor"><textPath href="#${id}b" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">${esc(reg.toUpperCase())}</textPath></text>
-    <path d="M60 36l5 19 19 5-19 5-5 19-5-19-19-5 19-5z" fill="currentColor"/>
-    <circle cx="60" cy="60" r="3.2" fill="#fff8ea"/>
-    ${tier === 'Common' ? '' : `<text x="60" y="${tier === 'Mythic' ? 100 : 99}" font-size="6.5" font-weight="700" letter-spacing="2" text-anchor="middle" fill="currentColor">${tier.toUpperCase()}</text>`}
+/** The benchmark: red crosshair ticks, a paper disc ringed in the rarity colour, contour arcs and the summit (the logo). */
+function markSvg(tier: Tier) {
+  return `<svg viewBox="0 0 84 84" class="xp-mark-svg" aria-hidden="true">
+    <path d="M42 0V13M42 71V84M0 42H13M71 42H84" stroke="#d0574e" stroke-width="3"/>
+    <circle cx="42" cy="42" r="28" fill="#eef1ea" stroke="${INK[tier]}" stroke-width="${tier === 'Common' ? 2 : 4}"/>
+    <path d="M18 50C25 38 33 31 42 30C51 31 59 38 66 50M24 55C29 46 35 41 42 40.5C49 41 55 46 60 55" fill="none" stroke="#c98a52" stroke-width="2.6"/>
+    <path d="M36 27L42 17L48 27Z" fill="#1c1d20"/>
   </svg>`
+}
+
+/** The label plate beside the mark: name, region in italic, rarity. */
+function plate(card: IndexCard, region: string, tier: Tier) {
+  const name = card.label.length > 30 ? card.label.slice(0, 29) + '…' : card.label
+  return `<div class="xp-plate" style="--c:${INK[tier]}"><b>${esc(name)}</b><i>${esc(region)}</i>${tier === 'Common' ? '' : `<em>${tier}</em>`}</div>`
+}
+
+/** Wobbly closed contour rings round 0,0, as SVG path data. */
+function contours(n: number, step: number, seed: number) {
+  return Array.from({ length: n }, (_, i) => {
+    const r = step * (i + 1), pts: string[] = []
+    for (let a = 0; a <= 360; a += 10) {
+      const th = (a * Math.PI) / 180, rr = r * (1 + 0.16 * Math.sin(3 * th + i * 0.7 + seed) + 0.07 * Math.sin(5 * th + i + seed))
+      pts.push(`${(rr * Math.cos(th)).toFixed(1)},${(rr * Math.sin(th) * 0.8).toFixed(1)}`)
+    }
+    return `M${pts.join('L')}Z`
+  })
 }
 
 /** Effects that stand on the spot, by rarity (also used by the walkout's landing, Reveal.tsx). */
 export function spotFx(tier: Tier): string {
   if (tier === 'Rare') {
-    const lines = Array.from({ length: 16 }, (_, i) => `<line x1="0" y1="0" x2="${Math.cos((i / 16) * Math.PI * 2) * 300}" y2="${Math.sin((i / 16) * Math.PI * 2) * 300}"/>`).join('')
-    return `<svg class="xp-rhumb" viewBox="-300 -300 600 600" aria-hidden="true">${lines}</svg><i class="xp-ring"></i><i class="xp-ring"></i><i class="xp-ring"></i>`
+    // Survey rings going out, and the crosshair drawn out across the map
+    return `<svg class="xp-cross" viewBox="-300 -300 600 600" aria-hidden="true"><path d="M-300 0H-30M30 0H300M0 -300V-30M0 30V300"/></svg><i class="xp-ring"></i><i class="xp-ring"></i><i class="xp-ring"></i>`
   }
   if (tier === 'Epic') {
-    // A constellation from the spot to a few stars around it, drawn line by line
-    let a = 3
-    const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
-    const pts: [number, number][] = [[0, 0]]
-    for (let i = 0; i < 5; i++) { const ang = -Math.PI / 2 + (r() - 0.5) * 2.6, d = 70 + r() * 90; const [px, py] = pts[Math.max(0, i - (i % 2))]; pts.push([px + Math.cos(ang) * d, py + Math.sin(ang) * d]) }
-    const segs = pts.slice(1).map((p, i) => { const q = pts[i % 2 ? i - 1 : i]; return `<line x1="${q[0].toFixed(1)}" y1="${q[1].toFixed(1)}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" style="--i:${i}"/>` }).join('')
-    const stars = pts.slice(1).map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i % 2 ? 2.6 : 3.6}" style="--i:${i}"/>`).join('')
-    return `<svg class="xp-const" viewBox="-260 -300 520 420" aria-hidden="true">${segs}${stars}</svg><i class="xp-ring xp-ring-epic"></i>`
+    // Contour lines drawn one after another round the spot, as if it were a summit
+    const rings = contours(6, 30, 1.3).map((d, i) => `<path d="${d}" style="--i:${i}" pathLength="1"/>`).join('')
+    return `<svg class="xp-topo" viewBox="-220 -180 440 360" aria-hidden="true">${rings}</svg><i class="xp-ring xp-ring-epic"></i>`
   }
   if (tier === 'Legendary') {
-    const pts = Array.from({ length: 16 }, (_, i) => {
-      const a = (i / 16) * Math.PI * 2 - Math.PI / 2, R = i % 4 === 0 ? 120 : i % 2 === 0 ? 74 : 46
-      return `${(Math.cos(a) * R).toFixed(1)},${(Math.sin(a) * R).toFixed(1)}`
-    })
-    const star = pts.map((p, i) => (i % 2 === 0 ? p : `${(+p.split(',')[0] * 0.35).toFixed(1)},${(+p.split(',')[1] * 0.35).toFixed(1)}`)).join(' ')
-    const ticks = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, r1 = i % 6 ? 132 : 126; return `<line x1="${(Math.cos(a) * r1).toFixed(1)}" y1="${(Math.sin(a) * r1).toFixed(1)}" x2="${(Math.cos(a) * 138).toFixed(1)}" y2="${(Math.sin(a) * 138).toFixed(1)}"/>` }).join('')
-    return `<i class="xp-glow"></i><svg class="xp-rose" viewBox="-150 -150 300 300" aria-hidden="true">
-      <circle r="138" class="xp-rose-ring"/><circle r="126" class="xp-rose-ring"/>${ticks}
-      <polygon points="${star}" class="xp-rose-star"/><circle r="10" class="xp-rose-hub"/></svg>`
+    // A theodolite reticle: tick ring, inner ring, crosshair; it unfolds then slowly turns
+    const ticks = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, r1 = i % 6 ? 130 : 120; return `<line x1="${(Math.cos(a) * r1).toFixed(1)}" y1="${(Math.sin(a) * r1).toFixed(1)}" x2="${(Math.cos(a) * 138).toFixed(1)}" y2="${(Math.sin(a) * 138).toFixed(1)}"/>` }).join('')
+    return `<i class="xp-glow"></i><svg class="xp-reticle" viewBox="-150 -150 300 300" aria-hidden="true">
+      <circle r="138" class="xp-ret-ring"/><circle r="84" class="xp-ret-ring xp-ret-dash"/>${ticks}
+      <path d="M-150 0H-36M36 0H150M0 -150V-36M0 36V150" class="xp-ret-cross"/></svg>`
   }
   if (tier === 'Mythic') return '<i class="xp-beam"></i><i class="xp-beam xp-beam-core"></i><i class="xp-ring xp-ring-myth"></i><i class="xp-ring xp-ring-myth"></i>'
   return ''
@@ -138,8 +140,8 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
   const addLayers = () => {
     if (map.getSource('xp-route')) return
     map.addSource('xp-route', { type: 'geojson', data: data(null, '') })
-    map.addLayer({ id: 'xp-route-halo', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff6e0', 'line-width': 8, 'line-opacity': 0.7, 'line-blur': 1 } })
-    map.addLayer({ id: 'xp-route', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 3.6, 'line-dasharray': [0.1, 1.8] } })
+    map.addLayer({ id: 'xp-route-halo', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1c1d20', 'line-width': 5, 'line-opacity': 0.55, 'line-blur': 1 } })
+    map.addLayer({ id: 'xp-route', type: 'line', source: 'xp-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 2.2, 'line-dasharray': [3, 2] } })
   }
   // isStyleLoaded() is false while any tiles are loading (as they are during a camera move), so just try, and try again
   // whenever the style reports in, until the layers are there
@@ -174,10 +176,9 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
     stops.forEach((s) => s.el.classList.add('xp-old'))
     const el = document.createElement('div')
     el.className = `xp xp-${t} ${quiet ? 'xp-quiet' : ''}`
-    const tilt = ((card.lat * 7 + card.lon * 13) % 20) - 10
     const face = card.image && !card.image.includes('minimap') ? `<img src="${imageUrl(card.image)}" alt="">` : '<img class="mc-logo" src="/favicon.svg" alt="">'
     el.innerHTML = `<div class="xp-fx">${spotFx(tier)}</div>
-      <div class="xp-stamp" style="color:${INK[tier]};--tilt:${tilt}deg">${stampSvg(card, o.region(card), tier)}${tier === 'Epic' || tier === 'Legendary' || tier === 'Mythic' ? '<i class="xp-seal"></i>' : ''}</div>
+      <div class="xp-mark">${markSvg(tier)}</div>${plate(card, o.region(card), tier)}
       <div class="xp-card">${mini(tier, face)}</div>`
     pins.append(el)
     stops.push({ card, el })

@@ -1,4 +1,4 @@
-// The globe tour while a pack opens (effects "full"), in the Expedition style (Expedition.ts, developer 2026-11-29).
+// The globe tour while a pack opens (effects "full"), in the Expedition style (Expedition.ts, developer 2026-11-29; survey style since 2026-12-03).
 // It plays on the home Atlas globe itself (WorldMap's map, `WORLD`), not a second map: the pack opens over your atlas,
 // the camera travels from stop to stop and the stamps stay until the pack is done; then the camera pulls back out to
 // frame the pack's places and your card stacks come back with the new ones among them. The player's stacks and the
@@ -74,7 +74,7 @@ export function TourMap({ first, tour, focusY, region, bright, settled }: {
       {/* only used when there is no home globe; MapLibre's CSS makes its container position: relative */}
       {WORLD ? null : <div className="absolute inset-0"><div ref={own} className="h-full w-full" /></div>}
       <div className="tour-shade absolute inset-0" />
-      <div className="xp-mood xp-night absolute inset-0"><i className="xp-stars" /></div>
+      <div className="xp-mood xp-night absolute inset-0" />
       <div className="xp-mood xp-gold absolute inset-0"><i className="xp-sun" /></div>
       <div className="xp-mood xp-aurora absolute inset-0"><i /><i /></div>
       <div className="xp-mood xp-chart absolute inset-0" />

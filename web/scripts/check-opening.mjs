@@ -7,7 +7,8 @@ import puppeteer from 'puppeteer-core'
 const OUT = process.argv[2] || '../minimap-previews/redesign/opening'
 const FX = process.argv[3] || 'off'
 mkdirSync(OUT, { recursive: true })
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const SLOW = FX === 'full' ? 2 : 1 // the globe tour flies to each place first
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SLOW))
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
 try {
@@ -32,17 +33,21 @@ try {
   await p.click('.h-cta'); await p.waitForSelector('.pack'); await p.evaluate(() => window.__restoreRandom()); await sleep(800)
   await p.keyboard.press('Enter'); await sleep(3500)
   await p.screenshot({ path: `${OUT}/1-backs.png` })
+  // The first tap skips to the end of the walkout, the next one closes it
+  const closeWalkout = async () => { for (let k = 0; k < 4 && (await p.$('[role=dialog]')); k++) { await p.mouse.click(720, 880); await sleep(900) } }
   const flip = (i) => p.evaluate((i) => document.querySelectorAll('.flip')[i]?.click(), i)
   await flip(0); await sleep(1200)
   await flip(1); await sleep(250); await p.screenshot({ path: `${OUT}/2-rare-ping.png` }); await sleep(1200)
+  await p.screenshot({ path: `${OUT}/2b-rare-landed.png` })
   await flip(2); await sleep(1500); await p.screenshot({ path: `${OUT}/3-epic-charge.png` }); await sleep(2500)
   await p.screenshot({ path: `${OUT}/4-epic-done.png` })
   await flip(3); await sleep(3500); await p.screenshot({ path: `${OUT}/5-legendary-walkout.png` }); await sleep(3000)
   await p.screenshot({ path: `${OUT}/6-legendary-result.png` })
-  await p.mouse.click(720, 880); await sleep(1500)
+  await closeWalkout()
+  await p.screenshot({ path: `${OUT}/6b-after-legendary.png` })
   await flip(4); await sleep(4000); await p.screenshot({ path: `${OUT}/7-mythic-walkout.png` }); await sleep(4000)
   await p.screenshot({ path: `${OUT}/8-mythic-result.png` })
-  await p.mouse.click(720, 880); await sleep(2500)
+  await closeWalkout(); await sleep(2500)
   await p.screenshot({ path: `${OUT}/9-all.png` })
 } catch (e) { console.log('FAILED', String(e).slice(0, 300)) } finally { await b.close() }
 console.log(errors.length ? errors.join('\n') : 'no errors')

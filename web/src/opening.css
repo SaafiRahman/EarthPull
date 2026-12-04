@@ -52,3 +52,5 @@
 .rv-leaves .rv-leaf:nth-child(4n) { width: 6px; height: 12px; background: #d0574e; }
 /* The globe dive keeps true colours (the sepia was the Expedition look) */
 .rv-globe .maplibregl-canvas { filter: none; }
+/* The globe dive's ping as the camera reaches the place: the tier colour, not gold */
+.rv-ping { border-color: #ececea !important; box-shadow: 0 0 14px rgba(236,236,234,.6) !important; }
