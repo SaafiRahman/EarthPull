@@ -101,6 +101,8 @@ Back to [[00 Home]]. Source for the game decisions: [[Roadmap]] (Decisions secti
 
 - **2026-12-03: Usernames are back, and required.** Replaces "listings are anonymous, no usernames for now" (earlier 2026-12-03). Every player picks one on first sign-in before playing: 3 to 20 letters, numbers or _, unique ignoring case, a few reserved names (admin, support and so on). Shown on market listings and the Profile; changeable in Profile. Why: developer asked for it. Listings made before a player had a name show no seller.
 
+- **2026-12-03: One sticker, Local pull.** Hometown cards carry the Local pull sticker with the hometown's name; no separate Hometown sticker. Why: developer, "local pull is enough".
+
 ## Open
 Each has the roadmap's recommendation.
 - [ ] **Minimum age.** Recommended: 13+, with a birth-year check at sign-up. Collecting emails from children under 13 brings extra legal requirements.
