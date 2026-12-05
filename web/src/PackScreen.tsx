@@ -411,7 +411,22 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     Flip.from(before, { duration: calm() ? 0 : 0.75, ease: 'power3.inOut', stagger: 0.03, scale: true })
     window.setTimeout(() => setGrowing(false), 950)
   }
+  // The route view: hovering a card flies the map to its place; leaving the row goes back to the whole route. A short
+  // wait before going back, so moving from one card to the next flies straight there (developer, 2026-12-05)
+  const backTimer = useRef(0)
+  const lookAt = (i: number) => {
+    if (!routeView || growing || !pulls) return
+    window.clearTimeout(backTimer.current)
+    tour.current?.look(pulls[i].card)
+  }
+  const lookAway = () => {
+    if (!routeView) return
+    window.clearTimeout(backTimer.current)
+    backTimer.current = window.setTimeout(() => tour.current?.overview(), 350)
+  }
+  useEffect(() => () => window.clearTimeout(backTimer.current), [])
   const toggleRoute = () => {
+    window.clearTimeout(backTimer.current)
     const on = !routeView
     setRouteView(on)
     resize(on)
@@ -500,6 +515,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               key={p.card.id}
               ref={(el) => { cardEls.current[i] = el }}
               className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10 is-charging' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
+              onPointerEnter={(e) => { if (e.pointerType === 'mouse') lookAt(i) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') lookAway() }}
+              onFocus={() => lookAt(i)} onBlur={lookAway}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) { openStamps.current = market?.stamps ?? 0; setOpen(p) } else flip(i)

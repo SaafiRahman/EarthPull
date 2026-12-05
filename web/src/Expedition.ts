@@ -31,6 +31,9 @@ export interface Expedition {
   jump: (card: IndexCard) => void
   /** Pull back to show the whole route and every stamp, clear of the cards (the "See the route" view). */
   overview: () => void
+  /** The route view: glide to a stamped place (a card hovered). A new call takes over mid-flight, so sweeping across
+   *  the cards flies from place to place without stopping (developer, 2026-12-05). Draws nothing. */
+  look: (card: IndexCard) => void
   /** Every place stamped so far. */
   places: () => IndexCard[]
   clear: () => void
@@ -236,8 +239,16 @@ export function expedition(map: maplibregl.Map, overlay: HTMLElement, o: {
     land(card, true)
   }
 
+  const look = (card: IndexCard) => {
+    orbit?.kill(); orbit = null
+    const t = target(card)
+    setMood('')
+    // Not as low or tilted as the reveal's hop: a quick look, the whole region in view
+    map.flyTo({ ...t, zoom: Math.min(t.zoom, 7), pitch: Math.min(t.pitch, 30), duration: REDUCE ? 0 : 1000, curve: 1.3, essential: true })
+  }
+
   return {
-    hop, jump,
+    hop, jump, look,
     overview: () => {
       orbit?.kill(); orbit = null
       if (!visited.length) return
