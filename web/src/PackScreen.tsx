@@ -485,8 +485,10 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const best = pulls[pulls.length - 1]
     const foil = `${best.variant ? `${VARIANT_LABEL[best.variant]} ` : ''}${best.foil ? 'Foil ' : ''}`
     const ready = phase === 'cards'
+    // overflow-clip on the outer box: the pack's light rays and the cards in flight reached past the screen, so the
+    // opening could be scrolled mid-animation (developer, 2026-12-05); only the real content sets the height now
     return (
-      <div ref={screen} className={`relative flex min-h-full flex-col ${routeView ? 'route-view' : ''}`}>
+      <div ref={screen} className={`relative flex min-h-full flex-col overflow-clip ${routeView ? 'route-view' : ''}`}>
       {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact} settled={allFlipped && !compact && !growing}
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} max-sm:min-h-[100dvh] max-sm:justify-end max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
