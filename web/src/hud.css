@@ -604,18 +604,15 @@ html::view-transition { pointer-events: none; }
 }
 
 /* Shop hover effects (developer, 2026-12-05: "when you hover over the buy, it kind of changes, and when you hover over
-   the pack itself, the pack like slightly moves"). The big pack leans toward the pointer with a sheen (PackScreen's
-   tilt()); the Buy buttons lift, glow and catch a light sweep; the small packs lift when their row or tile is hovered. */
-.ms-main-art { perspective: 700px; }
-.ms-tilt { position: relative; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.16,1,.3,1), filter .3s; transform-style: preserve-3d; will-change: transform; }
-.ms-main-art:hover .ms-tilt { transform: translateY(-6px) scale(1.04) rotate(4deg) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition-duration: .18s, .3s; filter: drop-shadow(0 16px 22px rgba(0,0,0,.5)); }
+   the pack itself, the pack like slightly moves"). The big pack lifts with a little wiggle and a sheen (a set
+   animation, not following the pointer: developer, "just like a little animation of it moving"); the Buy buttons lift, glow and catch a light sweep; the small packs lift when their row or tile is hovered. */
+.ms-tilt { position: relative; transition: transform .45s cubic-bezier(.16,1,.3,1), filter .3s; }
 .ms-sheen { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
-  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.75) calc(var(--mx, 50%) - 2%), transparent calc(var(--mx, 50%) + 22%)); }
-.ms-main-art:hover .ms-sheen { opacity: 1; }
-/* Hovering a Buy or Open button beside the pack lifts the pack too, with a little wiggle, as if it's about to open */
-.ms-main-in:has(.ms-go:hover:not(:disabled), .ms-premium-go:hover:not(:disabled), .ms-buy2:hover:not(:disabled)) .ms-tilt {
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 52%, transparent 70%); }
+/* Hovering the pack, or a Buy or Open button beside it, lifts the pack with a little wiggle, as if it's about to open */
+.ms-main-art:hover .ms-tilt, .ms-main-in:has(.ms-go:hover:not(:disabled), .ms-premium-go:hover:not(:disabled), .ms-buy2:hover:not(:disabled)) .ms-tilt {
   transform: translateY(-8px) scale(1.05) rotate(4deg); filter: drop-shadow(0 18px 24px rgba(0,0,0,.55)); animation: ms-eager .6s cubic-bezier(.3,1.4,.5,1); }
-.ms-main-in:has(.ms-go:hover:not(:disabled), .ms-premium-go:hover:not(:disabled), .ms-buy2:hover:not(:disabled)) .ms-sheen { opacity: 1; --mx: 70%; }
+.ms-main-art:hover .ms-sheen, .ms-main-in:has(.ms-go:hover:not(:disabled), .ms-premium-go:hover:not(:disabled), .ms-buy2:hover:not(:disabled)) .ms-sheen { opacity: 1; }
 @keyframes ms-eager { 0% { transform: none; } 35% { transform: translateY(-9px) scale(1.05) rotate(1.5deg); } 65% { transform: translateY(-8px) scale(1.05) rotate(6deg); } 100% { transform: translateY(-8px) scale(1.05) rotate(4deg); } }
 
 .ms-go, .ms-premium-go, .ms-buy2, .h-local-go { position: relative; overflow: hidden; }

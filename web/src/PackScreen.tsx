@@ -481,17 +481,6 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     void startRef.current(request.kind, request.look)
   }, [request])
 
-  // The shop's big pack leans toward the pointer (developer, 2026-12-05: "when you hover over the pack itself, the pack
-  // like slightly moves"); CSS reads --rx/--ry/--mx (hud.css, .ms-tilt). A wrapper moves, so the pack's own box (where
-  // an opening flies from) stays put.
-  const tilt = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse') return
-    const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5
-    const st = e.currentTarget.style
-    st.setProperty('--ry', `${(x * 16).toFixed(2)}deg`); st.setProperty('--rx', `${(-y * 12).toFixed(2)}deg`); st.setProperty('--mx', `${((x + 0.5) * 100).toFixed(1)}%`)
-  }
-  const untilt = (e: React.PointerEvent<HTMLDivElement>) => { const st = e.currentTarget.style; st.removeProperty('--rx'); st.removeProperty('--ry'); st.removeProperty('--mx') }
-
   if (pulls) {
     const best = pulls[pulls.length - 1]
     const foil = `${best.variant ? `${VARIANT_LABEL[best.variant]} ` : ''}${best.foil ? 'Foil ' : ''}`
@@ -708,7 +697,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                   </div>
                 ) : null}
                 <div key={cur.id} className="ms-main-in">
-                  <div ref={mainPack} className="ms-main-art" onPointerMove={tilt} onPointerLeave={untilt}><div className="ms-tilt"><PackFace kind={cur.look} art={cur.art} /><i className="ms-sheen" aria-hidden /></div></div>
+                  <div ref={mainPack} className="ms-main-art"><div className="ms-tilt"><PackFace kind={cur.look} art={cur.art} /><i className="ms-sheen" aria-hidden /></div></div>
                   <div className="ms-main-text">
                     <div className="ms-title-row">
                       <h3>{cur.title}</h3>
