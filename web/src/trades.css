@@ -121,3 +121,56 @@
   .mk-tabs { overflow-x: auto; scrollbar-width: none; }
   .mk-tabs > button { white-space: nowrap; flex: none; }
 }
+
+/* The post-a-request panel, large and visual (2026-12-05: "search for cards with their actual card art"): real card
+   faces to pick from on the left; the picked card in the finish asked for, with copy and price, on the right. */
+.rq-dialog.rq-big { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0; width: min(1320px, 100%); height: min(860px, calc(100dvh - 48px)); max-height: none; padding: 0; overflow: hidden; }
+.rq-browse { display: flex; flex-direction: column; min-height: 0; padding: 26px 26px 0; }
+.rq-browse .rq-dh { margin-bottom: 16px; }
+.rq-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rq-find .at-field { flex: 1 1 280px; height: 44px; }
+.rq-find .at-field input { font-size: 15px; }
+.rq-browse-note { margin: 12px 0 10px; }
+.rq-cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 18px 14px; margin: 0 -10px 0 0; padding: 6px 10px 26px 4px; list-style: none; }
+.rq-cardpick { position: relative; display: block; width: 100%; padding: 0; outline: 3px solid transparent; outline-offset: 3px; transition: transform .16s cubic-bezier(.22,1,.36,1), outline-color .12s; }
+.rq-cardpick:hover { transform: translateY(-3px); }
+.rq-cardpick.on { outline-color: #ff7a3d; }
+.rq-have { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; font: 800 10.5px "Public Sans", system-ui, sans-serif; color: #1c1d20; background: #ececea; }
+.rq-side { position: relative; display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; padding: 26px 24px 24px; background: #202124; border-left: 1px solid rgba(236,236,234,.1); }
+.rq-side .rq-x { position: absolute; top: 14px; right: 14px; }
+.rq-big-card { width: 200px; aspect-ratio: 5 / 7; margin: 4px auto 0; flex: none; }
+.rq-empty-card { display: grid; place-items: center; border: 2px dashed rgba(236,236,234,.2); font: 800 14px "Public Sans", system-ui, sans-serif; color: #7d8187; }
+.rq-side-name { text-align: center; }
+.rq-side-name b { display: block; font: 900 19px/1.2 "Public Sans", system-ui, sans-serif; color: #fff; }
+.rq-side-name .rq-what { justify-content: center; }
+.rq-side-name .mk-small { display: block; margin-top: 4px; }
+.rq-fins button { height: 30px; padding: 0 10px; font-size: 13px; }
+.rq-side .rq-go { margin-top: auto; flex: none; }
+@media (max-height: 760px) { .rq-big-card { width: 150px; } }
+@media (max-width: 899px) {
+  .rq-scrim:has(.rq-big) { padding: 0; }
+  .rq-dialog.rq-big { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+  .rq-browse { padding: 18px 16px 0; }
+  .rq-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+  .rq-side { max-height: 46dvh; border-left: 0; border-top: 1px solid rgba(236,236,234,.1); padding: 16px; }
+  .rq-big-card { width: 110px; }
+}
+@media (max-width: 899px) {
+  .rq-fins { flex-wrap: wrap; }
+  .rq-fins button { flex: none; }
+}
+.rq-cards > li, .rq-cardpick { min-width: 0; }
+@media (max-width: 899px) {
+  .rq-find .at-chips { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .rq-side { gap: 12px; max-height: 52dvh; }
+  .rq-side .rq-big-card { display: none; } /* the picked card is outlined in the grid above */
+  .rq-side-name { text-align: left; padding-right: 40px; }
+  .rq-side-name .rq-what { justify-content: flex-start; }
+  .rq-browse .rq-dh { padding-right: 44px; }
+  .rq-side .rq-x { position: fixed; top: 12px; right: 10px; z-index: 1; }
+}
+@media (max-width: 899px) {
+  .rq-dialog.rq-big { grid-template-columns: minmax(0, 1fr); width: 100vw; }
+  .rq-browse, .rq-side { min-width: 0; }
+  .rq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
