@@ -268,8 +268,9 @@
 .at-dupes { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .at-dupes-msg { font-size: 13px; color: #a3a6ab; white-space: nowrap; }
 /* Discovered but sold (2026-12-03): the place stays in the Atlas, faded */
-.at-cell.is-gone, .at-slot.is-gone { opacity: .42; filter: grayscale(.85); }
-.at-cell.is-gone:hover { opacity: .7; }
+.at-cell.is-gone > *, .at-slot.is-gone > * { opacity: .42; filter: grayscale(.85); }
+.at-cell.is-gone > .at-gone { opacity: 1; filter: none; }
+.at-cell.is-gone:hover > * { opacity: .7; }
 .at-gone { position: absolute; z-index: 3; left: 50%; top: 50%; translate: -50% -50%; padding: 3px 10px; background: rgba(28,29,32,.9); color: #fff;
   font: 900 12px "Public Sans", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
 /* Star a card to keep it (2026-12-03) */

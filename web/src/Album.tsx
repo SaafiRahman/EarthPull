@@ -25,7 +25,7 @@ gsap.registerPlugin(useGSAP)
 const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const EASE_IN = 'power3.out'
 const DEAL_MAX = 24 // only the first screenful is dealt; cards further down are already in place
-const EVERY_MAX = 480 // Every card: places on one page (2026-12-05)
+const EVERY_STEP = 480 // All cards: drawn in steps as you scroll (2026-12-05: all 86,000 at once would stall the page)
 const DRAW_PER_FRAME = 6 // card faces drawn per frame (see `want`)
 const fmt = fmtInt
 
@@ -71,8 +71,9 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     })
     return [...held, ...gone]
   }, [pool, state])
-  // Every card (developer, 2026-12-05: "glossary where you can check out every card in the game"): the places you
-  // never found join the list, greyed out; tapping one opens the side panel (Glossary.tsx) to request or buy it
+  // All cards (developer, 2026-12-05: "glossary where you can check out every card in the game"; first called Every
+  // card, renamed Owned / All cards): the places you never found join the list, greyed out; tapping one opens the side
+  // panel (Glossary.tsx) to request or buy it
   const [every, setEvery] = useState(false)
   const all = useMemo(() => {
     if (!every) return owned
@@ -131,8 +132,21 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
       : sort === 'new' ? b.at - a.at
         : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at || a.card.num - b.card.num),
   [all, pool, country, region, tiers, variants, localOnly, starredOnly, needle, sort, ownedOnly, every])
-  // Every card can be 86,371 places: a page shows the first EVERY_MAX; a country, region or search narrows it
-  const shown = useMemo(() => (every ? matched.slice(0, EVERY_MAX) : matched), [every, matched])
+  // All cards is every place (86,000+): in region order, so the next step only ever adds cards at the bottom, and
+  // drawn EVERY_STEP more at a time as you near the end (the sentinel below)
+  const [limit, setLimit] = useState(EVERY_STEP)
+  useEffect(() => setLimit(EVERY_STEP), [every, country, region, tiers, variants, localOnly, starredOnly, needle, sort])
+  const ordered = useMemo(() => every ? [...matched].sort((a, b) => (regionOrder.get(a.card.region) ?? 0) - (regionOrder.get(b.card.region) ?? 0)) : matched, [every, matched, regionOrder])
+  const shown = useMemo(() => (every ? ordered.slice(0, limit) : ordered), [every, ordered, limit])
+  const sentinel = useRef<HTMLDivElement>(null)
+  const more = every && shown.length < ordered.length
+  useEffect(() => {
+    const el = sentinel.current, root = scroller.current
+    if (!more || !el || !root) return
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setLimit((l) => l + EVERY_STEP) }, { root, rootMargin: '1600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [more, shown.length])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
     const by = new Map<string, OwnedCard[]>()
@@ -147,6 +161,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   // a card face is detailed (charts, foils, photo), and drawing 30-40 of them in one frame stalled opening the album
   // for ~0.6 s (2026-12-02). Until drawn, a cell shows a plain placeholder, and the deal hides the swap.
   const [seen, setSeen] = useState<Set<string>>(() => new Set())
+  const seenNow = useRef(seen) // the drawn cards, for the observer below (only cards not yet drawn are watched)
+  seenNow.current = seen
   const queue = useRef<{ keys: string[]; queued: Set<string>; raf: number }>({ keys: [], queued: new Set(), raf: 0 })
   // Newest requests go first (what you are looking at now), and a new view or filter drops requests nobody waits for
   const want = useCallback((keys: string[], reset = false) => {
@@ -174,7 +190,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
       for (const e of es) if (e.isIntersecting) { keys.push((e.target as HTMLElement).dataset.k!); io.unobserve(e.target) }
       want(keys)
     }, { root, rootMargin: '600px 0px' })
-    root.querySelectorAll<HTMLElement>('.at-cell[data-k]').forEach((el) => io.observe(el))
+    root.querySelectorAll<HTMLElement>('.at-cell[data-k]').forEach((el) => { if (!seenNow.current.has(el.dataset.k!)) io.observe(el) })
     return () => io.disconnect()
   }, [groups, size, want])
 
@@ -317,12 +333,12 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           <div className="atb-title">
             <div className="gl-titlerow"><h1>Atlas</h1>
               <div className="gl-seg" role="group" aria-label="Show">
-                {([[false, 'Mine'], [true, 'Every card']] as const).map(([v, label]) => (
+                {([[false, 'Owned'], [true, 'All cards']] as const).map(([v, label]) => (
                   <button key={label} aria-pressed={every === v} className={`press ${every === v ? 'on' : ''}`} onClick={() => { if (every !== v) change(() => { setEvery(v); setPicking(false); setPicked(new Set()); if (!v) setGlossed(null) }) }}>{label}</button>
                 ))}
               </div>
             </div>
-            <p><b>{fmt(places)}</b> of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · <b>{scope}</b></> : null}{every ? ' · greyed ones you haven’t found yet' : ''}</p>
+            <p><b>{fmt(places)}</b> of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · <b>{scope}</b></> : null}{every ? ' · grey ones you haven’t found yet' : ''}</p>
             <i className="atb-progress" aria-hidden><i style={{ width: `${Math.max(0.6, (places / pool.cards.length) * 100)}%` }} /></i>
           </div>
           {stamps}
@@ -332,7 +348,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           <button className="at-where-btn press" onClick={() => setWhereOpen(true)} aria-label="Choose a country or region">
             <span>{scope === 'all places' ? 'All places' : scope}</span><Icon i="chev" />
           </button>
-          <label className="at-field atb-find"><Icon i="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={every ? 'Search every place' : 'Search your places'} aria-label={every ? 'Search every place' : 'Search your places'} /></label>
+          <label className="at-field atb-find"><Icon i="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={every ? 'Search all places' : 'Search your places'} aria-label={every ? 'Search all places' : 'Search your places'} /></label>
           <Menu label="Rarity" count={tiers.length} items={TIERS.map((t) => ({ key: t, label: t, dot: <i className={`at-dot at-dot-${t.toLowerCase()}`} />, on: tiers.includes(t) }))}
             onToggle={(t) => change(() => { setTiers(tiers.includes(t as Tier) ? tiers.filter((x) => x !== t) : [...tiers, t as Tier]) })}
             onClear={tiers.length ? () => change(() => { setTiers([]) }) : undefined} />
@@ -361,7 +377,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
 
         <div className="atb-sub">
           <div className="atb-pills">
-            <span className="atb-count">{every && matched.length > shown.length ? `First ${fmt(shown.length)} of ${fmt(matched.length)}` : `${fmt(shown.length)} shown`}</span>
+            <span className="atb-count">{fmt(every ? ordered.length : shown.length)} shown</span>
             <button className="atb-maplink press" onClick={showOnMap} disabled={!shown.length}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>Show on map</button>
             <i className="atb-div" aria-hidden />
             {tiers.map((t) => <button key={t} className="atb-pill press" onClick={() => change(() => { setTiers(tiers.filter((x) => x !== t)) })} aria-label={`Remove ${t}`}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t}<b aria-hidden>×</b></button>)}
@@ -397,7 +413,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
                 <div className="at-grid">{g.cards.map((o) => card(o, 'at-cell', true))}</div>
               </section>
             )) : <p className="at-none">No places match.</p>}
-            {every && matched.length > shown.length ? <p className="at-none gl-more">Showing the rarest {fmt(shown.length)} of {fmt(matched.length)}. Pick a country or region, or search, to see the rest.</p> : null}
+            {more ? <div ref={sentinel} className="gl-sentinel" aria-hidden /> : null}
           </div>
         )}
         {picking || sellMsg ? (

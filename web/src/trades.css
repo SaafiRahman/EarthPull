@@ -181,8 +181,11 @@
 .gl-seg { display: inline-flex; border: 1px solid rgba(236,236,234,.25); }
 .gl-seg button { height: 32px; padding: 0 14px; font: 800 13.5px "Public Sans", system-ui, sans-serif; color: #a3a6ab; }
 .gl-seg button.on { background: #ececea; color: #1c1d20; }
-.at-cell.is-missing { opacity: .4; filter: grayscale(1); transition: opacity .15s, filter .2s; }
-.at-cell.is-missing:hover { opacity: .78; filter: grayscale(.4); }
+/* The dim is on the face inside, not the cell: the cell's deal-in animation runs its opacity to 1, which showed the
+   cards bright for a moment before they greyed (developer, 2026-12-05) */
+.at-cell.is-missing > :not(.gl-yours) { opacity: .4; filter: grayscale(1); transition: opacity .15s, filter .2s; }
+.at-cell.is-missing:hover > * { opacity: .78; filter: grayscale(.4); }
+.gl-sentinel { height: 1px; }
 .gl-yours { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; font: 800 10.5px "Public Sans", system-ui, sans-serif; color: #1c1d20; background: #ececea; }
 .gl-more { padding-top: 10px; }
 .at-page.has-gl .at-main { padding-right: 440px; }
