@@ -5,6 +5,7 @@
 // Same table as web/src/quests.ts.
 import { type Firestore } from 'firebase-admin/firestore'
 import { stampsOf, type PackState, type Pull } from './packs.js'
+import { award, statsOf } from './achievements.js'
 
 export type QuestStat = 'packs' | 'fresh' | 'rare' | 'variant' | 'local' | 'sold'
 export interface Quest { id: string; stat: QuestStat; need: number; reward: number }
@@ -71,8 +72,11 @@ export async function claimQuest(db: Firestore, uid: string, id: unknown, now = 
     const claimed = [...d.claimed, q.id]
     // Clearing all of today's quests also gives a free premium pack (developer, 2026-12-03)
     const cleared = questsFor(d.day).every((x) => claimed.includes(x.id))
-    tx.set(ref, { stamps: stampsOf(s) + q.reward, daily: { ...d, claimed }, ...(cleared ? { premium: (s?.premium ?? 0) + 1 } : {}) },
-      { mergeFields: ['stamps', 'daily', ...(cleared ? ['premium'] : [])] })
+    const next: Record<string, unknown> = { stamps: stampsOf(s) + q.reward, daily: { ...d, claimed }, ...(cleared ? { premium: (s?.premium ?? 0) + 1 } : {}) }
+    // Achievements (achievements.ts): quests claimed, and a sweep for clearing the day
+    const st = statsOf(s)
+    if (st) { st.quests++; if (cleared) st.sweeps++; Object.assign(next, award(st, s, next.stamps as number).fields) }
+    tx.set(ref, next, { mergeFields: Object.keys(next) })
     return q.reward
   })
 }

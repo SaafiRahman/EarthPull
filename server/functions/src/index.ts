@@ -9,6 +9,7 @@ import { loadPool } from './pool.js'
 import { NameError, setUsername as claimName } from './users.js'
 import { QuestError, claimQuest as claim } from './quests.js'
 import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, closeTrade, counterTrade as counterT, proposeTrade as proposeT, tradableCards } from './trades.js'
+import { syncAchievements as syncAch } from './achievements.js'
 
 initializeApp()
 const db = getFirestore()
@@ -159,7 +160,7 @@ export const cancelListing = onCall(OPTS, async (req) => {
 
 export const buyListing = onCall(OPTS, async (req) => {
   const uid = signedIn(req.auth?.uid)
-  return market(() => buy(db, uid, String(req.data?.listingId ?? '')))
+  return market(() => buy(db, uid, String(req.data?.listingId ?? ''), loadPool()))
 })
 
 export const reportListing = onCall(OPTS, async (req) => {
@@ -218,3 +219,11 @@ export const friend = onCall(OPTS, async (req) => {
   await market(() => answerF(db, uid, String(req.data?.uid ?? ''), !!req.data?.accept))
   return { result: 'ok' }
 })
+/** Achievements (achievements.ts): build the player's totals from their history if they aren't kept yet (players from
+ *  before achievements), paying every step already reached. The game calls it after sign-in; a no-op after the first
+ *  time. Returns { earned }: the step ids paid now. */
+export const syncAchievements = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return { earned: await syncAch(db, loadPool(), uid) }
+})
+

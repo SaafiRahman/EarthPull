@@ -372,3 +372,7 @@ body:has(.atlas-root) { background: #1c1d20; }
 .nt-link { flex: 1; min-width: 0; padding: 0; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
 .nt-link:hover b { color: #ff7a3d; }
 .nt-ico svg { margin-top: 2px; color: #a3a6ab; }
+/* Achievements link in "Almost there" (2026-12-04) */
+.gl-all { font: 700 12px var(--ch-font); color: var(--ch-muted); text-decoration: underline; text-underline-offset: 3px; }
+.gl-all:hover { color: #fff; }
+.gl li .gl-row b { color: #fff; font-weight: 800; }

@@ -6,6 +6,7 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { MIN_PACKS_TO_SELL, quickSell } from '../src/market.js'
 import { openPack } from '../src/packs.js'
 import { loadPool } from '../src/pool.js'
+import { paidFor } from '../src/achievements.js'
 import { QUESTS_PER_DAY, QuestError, claimQuest, dayOf, questsFor } from '../src/quests.js'
 
 const PROJECT = 'demo-ptp'
@@ -18,6 +19,8 @@ async function clearDb() {
   await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' })
 }
 const state = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()!
+/** The balance less what achievements paid (achievements.ts) */
+const net = async (uid: string) => { const d = await state(uid); return (d.stamps as number) - paidFor(d.ach) }
 const refused = (e: unknown) => e instanceof QuestError
 
 describe('Daily quests', () => {
@@ -46,10 +49,10 @@ describe('Daily quests', () => {
     if (mine.length === 2) await quickSell(db, 'qa', mine.map((x) => x.id))
     const after = (await state('qa')).daily
     for (const q of today) {
-      const before = (await state('qa')).stamps as number
+      const before = await net('qa')
       if ((after[q.stat] ?? 0) >= q.need) {
         assert.equal(await claimQuest(db, 'qa', q.id), q.reward)
-        assert.equal((await state('qa')).stamps, before + q.reward)
+        assert.equal(await net('qa'), before + q.reward)
         await assert.rejects(claimQuest(db, 'qa', q.id), refused) // only once
       } else await assert.rejects(claimQuest(db, 'qa', q.id), refused)
     }

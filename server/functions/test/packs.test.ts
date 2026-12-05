@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { paidFor } from '../src/achievements.js'
 import { LOCAL_EVERY_MS, LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, openPremiumPack, resetForTesting, rollTier, NoPremium, NotEnoughStamps, PRICES } from '../src/packs.js'
 import { LIMITED, PREMIUM_ODDS, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
@@ -213,7 +214,8 @@ after(async () => { await clearDb() })
 describe('Stamps for new cards (developer, 2026-12-03)', () => {
   beforeEach(clearDb)
   const pool = loadPool()
-  const stamps = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()?.stamps as number
+  /** The Stamps balance, less what achievements paid (achievements.ts), so the sums below test packs and the market only */
+const stamps = async (uid: string) => { const d = (await db.doc(`pack_state/${uid}`).get()).data(); return (d?.stamps == null ? d?.stamps : d.stamps - paidFor(d.ach)) as number }
 
   it('a place you never had pays NEW_CARD_STAMPS once, ever', async () => {
     const pulls = await openPack(db, pool, 'nina')

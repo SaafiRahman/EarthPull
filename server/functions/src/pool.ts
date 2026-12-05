@@ -61,6 +61,7 @@ export function rollVariant(tier: Tier, rand: () => number): Variant | null {
 
 export interface PoolCard {
   id: string; tier: Tier; lat: number; lon: number; region: string
+  country?: string // from the index's region table when it differs from the region's prefix (US-PR is Puerto Rico)
   reach?: number // towns: rough radius in km, from the town's area (or population), for "which town am I in"
 }
 export interface Pool { byId: Map<string, PoolCard>; byTier: Record<Tier, PoolCard[]>; cards: PoolCard[] }
@@ -84,9 +85,9 @@ export function townReach(facts: string): number {
   return 1.5
 }
 
-export function poolFromIndex(json: { cards: Row[] }): Pool {
+export function poolFromIndex(json: { cards: Row[]; regions?: Record<string, { country?: string }> }): Pool {
   return makePool(json.cards.map(([id, , t, type, region, lat, lon, , , facts]) => ({
-    id, tier: TIERS[t], lat, lon, region, ...(type === 't' ? { reach: townReach(String(facts ?? '')) } : {}),
+    id, tier: TIERS[t], lat, lon, region, ...(json.regions?.[region]?.country && json.regions[region].country !== region.split('-')[0] ? { country: json.regions[region].country } : {}), ...(type === 't' ? { reach: townReach(String(facts ?? '')) } : {}),
   })))
 }
 
