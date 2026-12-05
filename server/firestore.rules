@@ -56,6 +56,12 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid in resource.data.uids;
       allow write: if false;
     }
+    // Leaderboards (2026-12-04): every player's public score sheet (name, Stamps, places found, rarity score);
+    // any signed-in player can read them; only the server writes
+    match /leaders/{uid} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

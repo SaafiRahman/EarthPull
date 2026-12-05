@@ -4,6 +4,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { GROUPS, STEP_NAMES, TOTAL_STEPS, progressOf, stepOf, stepTitle, type Progress, type Stats } from './awards'
 import { StampIcon } from './Hud'
+import { Leaderboards, type Leader } from './Leaderboards'
 import { sfx } from './sfx'
 
 export const MEDAL = ['#6f7378', '#c8814a', '#c9d1d9', '#f3b63f'] // none, bronze, silver, gold
@@ -44,21 +45,29 @@ function Card({ p }: { p: Progress }) {
   )
 }
 
-export function Achievements({ stats, opened, earned, onClose, live }: {
+export function Achievements({ stats, opened, earned, onClose, live, uid, demoYou, start = 'ach' }: {
   stats: Stats; opened: number; /** the server's record (real game) */ earned?: Record<string, number>; onClose: () => void; live: boolean
+  /** Leaderboards (2026-12-04): the player (real game), or you among made-up players (demo) */ uid?: string; demoYou?: Leader; start?: 'ach' | 'boards'
 }) {
+  const [tab, setTab] = useState(start)
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
   const all = progressOf(stats, opened, earned)
   const steps = all.reduce((a, p) => a + p.done, 0)
   const paid = all.reduce((a, p) => a + p.a.steps.reduce((x, [, pay], i) => x + (p.at[i] ? pay : 0), 0), 0)
   return (
-    <div className="h-page" role="dialog" aria-label="Achievements">
+    <div className="h-page" role="dialog" aria-label="Awards">
       <div className="h-page-in ac-page">
         <header className="h-page-head">
-          <div><h1>Achievements</h1>
-            <p>{live ? 'Each step pays Stamps the moment you reach it.' : 'In the real game each step pays Stamps the moment you reach it.'}</p></div>
+          <div><h1>Awards</h1>
+            <p>{tab === 'boards' ? 'How you stack up against every other player.' : live ? 'Each achievement step pays Stamps the moment you reach it.' : 'In the real game each achievement step pays Stamps the moment you reach it.'}</p></div>
           <button className="h-close press" onClick={onClose} aria-label="Close">×</button>
         </header>
+        <nav className="mk-tabs ac-tabs" aria-label="Awards sections">
+          {([['ach', 'Achievements'], ['boards', 'Leaderboards']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>{label}</button>
+          ))}
+        </nav>
+        {tab === 'boards' ? <Leaderboards uid={uid} demoYou={demoYou} /> : (<>
         <div className="h-panel ac-sum">
           <div><b className="tabular-nums">{steps} <small>of {TOTAL_STEPS}</small></b><span>steps earned</span></div>
           <i className="ac-bar ac-bar-big"><i style={{ width: `${(steps / TOTAL_STEPS) * 100}%` }} /></i>
@@ -70,6 +79,7 @@ export function Achievements({ stats, opened, earned, onClose, live }: {
             <ul>{all.filter((p) => p.a.group === g).map((p) => <Card key={p.a.key} p={p} />)}</ul>
           </section>
         ))}
+        </>)}
       </div>
     </div>
   )

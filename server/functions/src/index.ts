@@ -3,6 +3,7 @@
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
+import { onDocumentWritten } from 'firebase-functions/v2/firestore'
 import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, quickSell as qsell, reportListing as report } from './market.js'
 import { BadPack, LocalUsed, NoPacks, NoPremium, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, openPremiumPack, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
@@ -10,6 +11,7 @@ import { NameError, setUsername as claimName } from './users.js'
 import { QuestError, claimQuest as claim } from './quests.js'
 import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, closeTrade, counterTrade as counterT, proposeTrade as proposeT, tradableCards } from './trades.js'
 import { syncAchievements as syncAch } from './achievements.js'
+import { refreshLeader } from './leaders.js'
 
 initializeApp()
 const db = getFirestore()
@@ -102,7 +104,9 @@ export const setUsername = onCall(OPTS, async (req) => {
   const uid = req.auth?.uid
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.')
   try {
-    return { name: await claimName(db, uid, req.data?.name) }
+    const name = await claimName(db, uid, req.data?.name)
+    await refreshLeader(db, uid) // the boards show the new name
+    return { name }
   } catch (e) {
     if (e instanceof NameError) throw new HttpsError(e.code, e.message)
     throw e
@@ -224,6 +228,11 @@ export const friend = onCall(OPTS, async (req) => {
  *  time. Returns { earned }: the step ids paid now. */
 export const syncAchievements = onCall(OPTS, async (req) => {
   const uid = signedIn(req.auth?.uid)
-  return { earned: await syncAch(db, loadPool(), uid) }
+  const earned = await syncAch(db, loadPool(), uid)
+  await refreshLeader(db, uid) // players from before leaderboards get their sheet on sign-in
+  return { earned }
 })
+
+/** Leaderboards (leaders.ts): whenever a player's Stamps or totals change, by any function, update their public sheet. */
+export const updateLeader = onDocumentWritten('pack_state/{uid}', async (e) => { await refreshLeader(db, e.params.uid) })
 

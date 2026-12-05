@@ -4,6 +4,7 @@ import { LogoMark } from './CardBack'
 import { CardPreview, seedVariants } from './CardPreview'
 import { SoundBoard } from './SoundBoard'
 import { AchievementToast, Achievements } from './Achievements'
+import { rarityScore, type Leader } from './Leaderboards'
 import { localStats, progressOf, stepId } from './awards'
 import { Album } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
@@ -24,7 +25,7 @@ import './expedition.css'
 import { PackScreen, type Kind } from './PackScreen'
 import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
-import { LIVE, TESTING, useRemote } from './remote'
+import { LIVE, STAMPS_PER_PACK, STARTING_STAMPS, TESTING, useRemote } from './remote'
 import { Market } from './Market'
 import type { Friendship, Trade } from './tradeData'
 import type { PackSpec } from './shop'
@@ -81,6 +82,11 @@ export default function App() {
   // demo's worked out from its cards
   const achStats = useMemo(() => (LIVE ? remote.achievements?.stats : null) ?? (pool && current ? localStats(pool, current) : null), [pool, current, remote.achievements])
   const achEarned = LIVE ? remote.achievements?.earned : undefined
+  // Leaderboards (2026-12-04): the demo puts you among made-up players, scored from your own cards
+  const demoYou = useMemo<Leader | undefined>(() => (LIVE || !achStats ? undefined : {
+    uid: 'you', name: 'You', places: achStats.places, rarity: rarityScore(achStats), stamps: STARTING_STAMPS + (current?.opened ?? 0) * STAMPS_PER_PACK,
+    mythic: achStats.byTier.Mythic ?? 0, legendary: achStats.byTier.Legendary ?? 0, epic: achStats.byTier.Epic ?? 0,
+  }), [achStats, current?.opened])
   const achieved = useMemo(() => (achStats ? progressOf(achStats, current?.opened ?? 0, achEarned) : null), [achStats, current?.opened, achEarned])
   // Steps earned since this visit began pop up (the first set seen is the baseline: nothing pops for old ones)
   const seenSteps = useRef<Set<string> | null>(null)
@@ -247,7 +253,7 @@ export default function App() {
       {(section === 'packs' || section === 'market') && market ? <Market key={`${section}${tradeN}`} pool={pool} start={section === 'packs' ? 'packs' : tradeN ? 'trades' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
         free={{ state, location: remote.location, onOpen: openFree }} /> : null}
       {section === 'achievements' && achStats ? (
-        <Achievements stats={achStats} opened={state.opened} earned={achEarned} live={LIVE} onClose={toMap} />
+        <Achievements stats={achStats} opened={state.opened} earned={achEarned} live={LIVE} onClose={toMap} uid={LIVE ? remote.user?.uid : undefined} demoYou={demoYou} />
       ) : null}
       {toasts.length && !packOpen ? <AchievementToast key={toasts[0].join()} ids={toasts[0]} live={LIVE} onDone={nextToast} onOpen={() => { nextToast(); setSection('achievements') }} /> : null}
       {section === 'profile' ? (
