@@ -199,7 +199,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     const root = box.current!
     gsap.from(root.querySelector('.at-main'), REDUCE ? { autoAlpha: 0, duration: 0.15 } : { y: 10, autoAlpha: 0, duration: 0.4, ease: EASE_IN })
     runIn(root.querySelectorAll('.row-in'), { x: -14, duration: 400, stagger: 20, at: 100 })
-    deal(root.querySelectorAll('.deal'), 150)
+    deal(onScreen(root), 150)
   }, { scope: box })
 
   const close = onClose
@@ -212,7 +212,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
 
   // Any filter or page change: the current cards slide out quickly, then the new ones are dealt
   const change = contextSafe((apply: () => void, dir = 1) => {
-    const cards = [...box.current!.querySelectorAll('.deal')]
+    const cards = onScreen(box.current!)
     if (REDUCE || !cards.length) { apply(); return }
     // The change must happen even if this exit is cut short (cancelled by another change, or a slow frame)
     let done = false
@@ -228,7 +228,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     if (first.current) { first.current = false; return } // the first deal is part of the open animation
     scroller.current?.scrollTo({ top: 0 })
     stopMotion(box.current!) // the exit's hidden end state, on every card React kept (dealt again or not)
-    deal(box.current!.querySelectorAll('.deal'), 0)
+    deal(onScreen(box.current!), 0)
   }, { scope: box, dependencies: [country, region, tiers, variants, localOnly, starredOnly, sort, size, ownedOnly, every] })
   // A country opening: its regions unroll and run down one by one
   useGSAP(() => {
@@ -526,12 +526,28 @@ function runIn(els: ArrayLike<Element>, o: { x: number; duration: number; stagge
 }
 
 /** Cards land one by one, as if dealt: from slightly below with a small tilt, settling with a soft overshoot. */
+/** Every card on screen (and just below), top to bottom. The deal used to take the first DEAL_MAX cards, and with
+ *  narrow cards the rest of the screen sat in place while those slid in (developer, 2026-12-05: "there's like 3 cards
+ *  already spawned in at the bottom"). One layout read, before any animation starts. */
+function onScreen(root: Element): Element[] {
+  const bottom = innerHeight + 60
+  const out: Element[] = []
+  for (const el of root.querySelectorAll('.at-cell')) {
+    const top = el.getBoundingClientRect().top
+    if (top > bottom) break // cells come in document order
+    out.push(el)
+  }
+  return out
+}
+
 function deal(cards: ArrayLike<Element>, at: number) {
+  // The whole screen lands in under a second however many cards fit on it
+  const step = Math.min(35, 700 / Math.max(1, cards.length))
   Array.from(cards).forEach((el, i) => {
     if (REDUCE) { motion(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: at, fill: 'backwards' }); return }
     const r = (Math.random() * 10 - 5).toFixed(1)
     motion(el, [{ transform: `translateY(26px) rotate(${r}deg) scale(.94)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
-      { duration: 500, delay: at + i * 35, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' })
+      { duration: 500, delay: at + i * step, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' })
   })
 }
 
