@@ -602,3 +602,35 @@ html::view-transition { pointer-events: none; }
   .globe-layer, .hm-layer, .hm > *, .hm-thumb img, .h-packs.ms { transition: none !important; animation: none !important; }
   .globe-layer.is-out { transform: none; }
 }
+
+/* Shop hover effects (developer, 2026-12-05: "when you hover over the buy, it kind of changes, and when you hover over
+   the pack itself, the pack like slightly moves"). The big pack leans toward the pointer with a sheen (PackScreen's
+   tilt()); the Buy buttons lift, glow and catch a light sweep; the small packs lift when their row or tile is hovered. */
+.ms-main-art { perspective: 700px; }
+.ms-tilt { position: relative; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.16,1,.3,1), filter .3s; transform-style: preserve-3d; will-change: transform; }
+.ms-main-art:hover .ms-tilt { transform: translateY(-6px) scale(1.04) rotate(4deg) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition-duration: .18s, .3s; filter: drop-shadow(0 16px 22px rgba(0,0,0,.5)); }
+.ms-sheen { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.75) calc(var(--mx, 50%) - 2%), transparent calc(var(--mx, 50%) + 22%)); }
+.ms-main-art:hover .ms-sheen { opacity: 1; }
+
+.ms-go, .ms-premium-go, .ms-buy2, .h-local-go { position: relative; overflow: hidden; }
+.ms-go::after, .ms-premium-go::after, .ms-buy2::after, .h-local-go::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.38), transparent); transform: skewX(-18deg); opacity: 0; }
+.ms-go:hover:not(:disabled)::after, .ms-premium-go:hover:not(:disabled)::after, .ms-buy2:hover:not(:disabled)::after, .h-local-go:hover:not(:disabled)::after { animation: ms-sweep .7s cubic-bezier(.3,0,.2,1); }
+@keyframes ms-sweep { 0% { left: -60%; opacity: 1; } 100% { left: 120%; opacity: 1; } }
+.ms-go:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 10px 24px -8px rgba(255,122,61,.65); }
+.ms-premium-go:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 12px 26px -10px rgba(232,194,90,.75); filter: brightness(1.08); }
+.h-local-go:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(208,87,78,.7); }
+.ms-go:hover:not(:disabled) .h-stamp-ico, .ms-premium-go:hover:not(:disabled) .h-stamp-ico, .ms-buy2:hover:not(:disabled) .h-stamp-ico { animation: ms-hop .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ms-hop { 40% { transform: translateY(-3px) rotate(-10deg); } 100% { transform: none; } }
+
+.ms-local-art, .ms-region-art { transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .3s; }
+.ms-local:hover .ms-local-art { transform: translateY(-4px) rotate(-1deg) scale(1.05); filter: drop-shadow(0 12px 14px rgba(0,0,0,.5)); }
+.ms-region:hover:not(:disabled) .ms-region-art { transform: translateY(-4px) rotate(-3deg) scale(1.06); filter: drop-shadow(0 10px 12px rgba(0,0,0,.5)); }
+.ms-region:hover:not(:disabled) .ms-price { filter: brightness(1.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-tilt, .ms-main-art:hover .ms-tilt, .ms-local:hover .ms-local-art, .ms-region:hover .ms-region-art { transform: none !important; transition: none; }
+  .ms-go::after, .ms-premium-go::after, .ms-buy2::after, .h-local-go::after { display: none; }
+  .ms-go .h-stamp-ico, .ms-premium-go .h-stamp-ico, .ms-buy2 .h-stamp-ico { animation: none !important; }
+}
