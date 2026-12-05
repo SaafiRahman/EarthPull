@@ -7,7 +7,7 @@ const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chro
 try {
   const p = await b.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   await p.setViewport({ width: 1440, height: 1000 })
-  await p.goto('http://localhost:5175/', { waitUntil: 'domcontentloaded' })
+  await p.goto(`http://localhost:${process.env.PORT ?? 5175}/`, { waitUntil: 'domcontentloaded' })
   await p.evaluate(async () => {
     const { loadPool } = await import('/src/data.ts'); const g = await import('/src/game.ts'); const pool = await loadPool()
     let s = { ...g.newState(), packs: 3, opened: 1 }; let a = 7; const rng = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
@@ -16,7 +16,7 @@ try {
   })
   const shot = async (hash, name, click, w = 1440, h = 1000) => {
     await p.setViewport({ width: w, height: h })
-    await p.goto('about:blank'); await p.goto(`http://localhost:5175/${hash}`, { waitUntil: 'domcontentloaded' }); await sleep(3500)
+    await p.goto('about:blank'); await p.goto(`http://localhost:${process.env.PORT ?? 5175}/${hash}`, { waitUntil: 'domcontentloaded' }); await sleep(3500)
     if (click) { await p.evaluate((t) => [...document.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(t))?.click(), click); await sleep(1500) }
     await p.screenshot({ path: `${out}/${name}.png`, fullPage: false })
   }

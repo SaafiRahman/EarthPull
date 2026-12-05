@@ -1,4 +1,6 @@
-/* Trades page (2026-12-04). Builds on the Market page's classes in pages.css (mk-*, at-*, pk-h). */
+/* Trades, the Market page's Trades tab (2026-12-04). Builds on the Market page's classes in pages.css (mk-*, at-*, pk-h). */
+.tr-subtabs { margin: -4px 0 22px; }
+.tr-subtabs .tr-badge { margin-left: 2px; vertical-align: 0; }
 .tr-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 7px; padding: 0 5px; font: 800 11px var(--ch-font); color: #1c1d20; background: #ff7a3d; vertical-align: 2px; }
 .tr-sec { margin-bottom: 34px; }
 .tr-sec > .pk-h { margin-bottom: 14px; }

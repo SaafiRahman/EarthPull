@@ -23,7 +23,6 @@ import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
-import { Trades, type Draft } from './Trades'
 import type { Friendship, Trade } from './tradeData'
 import type { PackSpec } from './shop'
 import { MarketContext, type Listing, type MarketCtx } from './marketData'
@@ -44,11 +43,9 @@ export default function App() {
   const toMap = useCallback(() => setSection('map'), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
   const [renaming, setRenaming] = useState(false)
-  // A trade to start (from a market listing or a notification): opens the Trades page on New trade
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [tradeN, setTradeN] = useState(0) // each new way in starts the page afresh
-  const toTrades = useCallback((d: Draft | null) => { setMapCard(null); setDraft(d); setTradeN((n) => n + 1); setSection('trades') }, [])
-  const trade = useCallback((d: Draft) => toTrades(d), [toTrades])
+  // Trades live on the Market page's Trades tab (developer, 2026-12-04). An alert opens it; each time starts it afresh
+  const [tradeN, setTradeN] = useState(0) // 0: the Market opens on For sale
+  const toTrades = useCallback(() => { setMapCard(null); setTradeN((n) => n + 1); setSection('market') }, [])
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook; spec?: PackSpec } | null>(null)
@@ -149,8 +146,8 @@ export default function App() {
     const tab = location.hash.split('/')[1]
     return (
       <MarketContext.Provider value={{ uid: 'preview', stamps: 640, opened: 12, calls }}>
-        <div className="dir-a atlas-root"><SideRail active="trades" go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} />
-          <Trades pool={pool} state={{ ...demo, owned: mine }} onClose={() => {}} onPacks={() => {}} preview={{ trades, friends }}
+        <div className="dir-a atlas-root"><SideRail active="market" go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} />
+          <Market pool={pool} start="trades" onClose={() => {}} onBuy={() => {}} tradePreview={{ trades, friends }} free={{ state: { ...demo, owned: mine }, location: 'prompt', onOpen: () => {} }}
             draft={tab === 'new' ? { to: 'maya_maps', get: [theirs[3].pullId] } : tab === 'counter' ? { to: 'maya_maps', counter: trades[0] } : null} />
         </div>
       </MarketContext.Provider>
@@ -183,8 +180,8 @@ export default function App() {
       <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { setMapCard(null); setDraft(null); setSection(s) }} hide={market ? [] : ['packs', 'market', 'trades']}
-            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={() => toTrades(null)} /> : null} />
+          <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setSection(s) }} hide={market ? [] : ['packs', 'market']}
+            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={toTrades} /> : null} />
           {section === 'map' ? <div className="h-top">
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
@@ -224,9 +221,8 @@ export default function App() {
           onPick={(h) => { setState((s) => ({ ...s, here: h })); setAskHere(false) }}
           onSkip={() => setAskHere(false)} />
       ) : null}
-      {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
-        free={{ state, location: remote.location, onOpen: openFree }} onTrade={(to, pullId) => trade({ to, get: [pullId] })} /> : null}
-      {section === 'trades' && market ? <Trades key={tradeN} pool={pool} state={state} draft={draft} onClose={toMap} onPacks={() => setSection('packs')} /> : null}
+      {(section === 'packs' || section === 'market') && market ? <Market key={`${section}${tradeN}`} pool={pool} start={section === 'packs' ? 'packs' : tradeN ? 'trades' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
+        free={{ state, location: remote.location, onOpen: openFree }} /> : null}
       {section === 'profile' ? (
         <Profile pool={pool} state={state} owned={owned} onClose={toMap} name={remote.username ?? undefined} account={LIVE ? (<>
           <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings and trades</small></span>

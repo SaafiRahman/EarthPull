@@ -12,6 +12,9 @@ import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type Pac
 import { PackFace } from './Pack'
 import { LOCAL_EVERY_MS, MAX_PACKS, REFILL_MS, localReady, nextLocalAt, whereAmI, type GameState } from './game'
 import type { LocationAccess } from './remote'
+import { Trades, waiting, type Draft } from './Trades'
+import { useTrades, type Friendship, type Trade } from './tradeData'
+import './trades.css'
 
 /** The player's free packs, for the Packs page (App.tsx): open one and it opens on the map */
 export interface FreePacks { state: GameState; location: LocationAccess; onOpen: (kind: 'normal' | 'local') => void }
@@ -140,9 +143,13 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
 }
 
 /** The Packs page (the shop) or the Market page (cards for sale, your listings). `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free, onTrade }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[]; /** start a trade for a listed card with its seller (2026-12-04) */ onTrade?: (seller: string, pullId: string) => void }) {
+export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free, draft, tradePreview }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine' | 'trades'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[]; /** a trade to start on the Trades tab (2026-12-04) */ draft?: Draft | null; /** dev preview only: made-up trades and friends */ tradePreview?: { trades: Trade[]; friends: Friendship[] } }) {
   const m = useMarket()
-  const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>(start)
+  const [tab, setTab] = useState<'packs' | 'buy' | 'mine' | 'trades'>(start)
+  const [tradeStart, setTradeStart] = useState<{ d: Draft | null; n: number }>({ d: draft ?? null, n: 0 })
+  const realTrades = useTrades(tradePreview || start === 'packs' ? null : m?.uid ?? null)
+  const trades = tradePreview?.trades ?? realTrades
+  const offer = (seller: string, pullId: string) => { setTradeStart((t) => ({ d: { to: seller, get: [pullId] }, n: t.n + 1 })); setTab('trades') }
   const [tier, setTier] = useState<Tier | null>(null)
   const [q, setQ] = useState('')
   const [notice, setNotice] = useState('')
@@ -179,14 +186,18 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   return (
     <div className="h-page" aria-label="Market">
       <div className="h-page-in">
-        {head('Market', 'Buy places from other players.')}
+        {head('Market', 'Buy places from other players, or trade cards with them.')}
         <nav className="mk-tabs" aria-label="Market sections">
-          {([['buy', 'For sale'], ['mine', 'Your listings']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>{label}</button>
+          {([['buy', 'For sale'], ['mine', 'Your listings'], ['trades', 'Trades']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => { if (k === 'trades' && tab !== 'trades') setTradeStart((t) => ({ d: null, n: t.n + 1 })); setTab(k) }} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>
+              {label}{k === 'trades' && m && waiting(trades, m.uid) ? <span className="tr-badge">{waiting(trades, m.uid)}</span> : null}
+            </button>
           ))}
         </nav>
-        {note}
-        {tab === 'buy' ? (
+        {tab === 'trades' ? null : note}
+        {tab === 'trades' ? (
+          free ? <Trades key={tradeStart.n} pool={pool} state={free.state} draft={tradeStart.d} trades={trades} preview={tradePreview} /> : null
+        ) : tab === 'buy' ? (
           <>
             <div className="mk-tools">
               <label className="at-field mk-find"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places" aria-label="Search the market" /></label>
@@ -206,7 +217,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
                       onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
                   </Price>
                   {m.stamps < l.price ? <p className="mk-small">You need <Cost n={l.price - m.stamps} /> more</p> : null}
-                  {onTrade && l.sellerName ? <button className="mk-trade press" onClick={() => onTrade(l.sellerName!, l.pullId)}>Offer a trade instead</button> : null}
+                  {l.sellerName ? <button className="mk-trade press" onClick={() => offer(l.sellerName!, l.pullId)}>Offer a trade instead</button> : null}
                   <Report id={l.id} onDone={setNotice} />
                 </>
               )} />
