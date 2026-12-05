@@ -8,10 +8,10 @@
 // Other players never see your hometown (a real town is personal).
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { CardFace } from './Card'
+import { CardFace, type Stamp } from './Card'
 import { ownedCards, type OwnedCard } from './Collection'
 import { LIMITED, TIERS, VARIANTS, VARIANT_LABEL, variantRank, type IndexCard, type Pool, type Tier, type Variant } from './data'
-import type { GameState } from './game'
+import { stampOf, type GameState } from './game'
 import { SHOWCASE_MAX, usePlayer, useRarityRank, useShowcase, type PublicPlayer, type ShowcaseCard } from './marketData'
 import { TIER_HEX } from './Survey'
 import './profile.css'
@@ -32,7 +32,8 @@ export function PlayerName({ name, className = '' }: { name: string | null | und
 
 // ---- The shared page ----
 
-export interface Shown { key: string; card: IndexCard; foil: boolean; variant?: Variant; serial: number | null; pullId?: string }
+export interface Shown { key: string; card: IndexCard; foil: boolean; variant?: Variant; serial: number | null; pullId?: string
+  /** the Local sticker: only on your own view (it names a town you were in, like the hometown) */ stamp?: Stamp }
 
 /** What a copy says under it on the shelf: its run, finish or number */
 export function copyLabel(s: { foil: boolean; variant?: Variant; serial: number | null; card: IndexCard }): string {
@@ -74,9 +75,9 @@ export function ProfileLayout({ pool, name, sub, actions, shown, empty, onCard, 
                 <div key={s.key} className="pf-slot">
                   {onCard ? (
                     <button className="pf-card lift" onClick={() => onCard(s)} aria-label={`${s.card.label}, ${s.card.tier}. ${cardHint ?? ''}`} title={cardHint}>
-                      <CardFace pool={pool} card={s.card} serial={s.serial} foil={s.foil} variant={s.variant} size="md" />
+                      <CardFace pool={pool} card={s.card} serial={s.serial} foil={s.foil} variant={s.variant} stamp={s.stamp} size="md" />
                     </button>
-                  ) : <div className="pf-card"><CardFace pool={pool} card={s.card} serial={s.serial} foil={s.foil} variant={s.variant} size="md" /></div>}
+                  ) : <div className="pf-card"><CardFace pool={pool} card={s.card} serial={s.serial} foil={s.foil} variant={s.variant} stamp={s.stamp} size="md" /></div>}
                   <small>{copyLabel(s)}</small>
                 </div>
               ))}
@@ -195,7 +196,7 @@ export function ShowcaseEditor({ pool, state, start, onSave, onClose }: {
             const o = picked[i]
             return o ? (
               <button key={o.key} className="pf-ed-slot lift" onClick={() => toggle(o)} aria-label={`Take ${o.card.label} off the shelf`} title="Take it off">
-                <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} size="sm" /><b aria-hidden>{i + 1}</b>
+                <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stampOf(o, state)} size="sm" /><b aria-hidden>{i + 1}</b>
               </button>
             ) : <div key={i} className="pf-ed-slot is-empty"><b aria-hidden>{i + 1}</b></div>
           })}
@@ -222,7 +223,7 @@ export function ShowcaseEditor({ pool, state, start, onSave, onClose }: {
             return (
               <button key={o.key} className={`pf-ed-cell lift ${at >= 0 ? 'on' : ''}`} onClick={() => toggle(o)} aria-pressed={at >= 0}
                 disabled={at < 0 && picked.length >= SHOWCASE_MAX} aria-label={`${o.card.label}, ${o.card.tier}`}>
-                <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} size="sm" />
+                <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stampOf(o, state)} size="sm" />
                 {at >= 0 ? <b className="pf-ed-n">{at + 1}</b> : null}
               </button>
             )
@@ -246,6 +247,6 @@ export function demoShowcaseLoad(pool: Pool, state: GameState): Shown[] {
   let keys: string[] = []
   try { keys = JSON.parse(localStorage.getItem(DEMO_KEY) ?? '[]') } catch { /* none */ }
   const owned = ownedCards(pool, state)
-  return keys.flatMap((k) => { const o = owned.find((x) => x.key === k); return o ? [{ key: o.key, card: o.card, foil: o.foil, variant: o.variant, serial: o.serial }] : [] })
+  return keys.flatMap((k) => { const o = owned.find((x) => x.key === k); return o ? [{ key: o.key, card: o.card, foil: o.foil, variant: o.variant, serial: o.serial, stamp: stampOf(o, state) }] : [] })
 }
 export function demoShowcaseSave(picked: OwnedCard[]) { try { localStorage.setItem(DEMO_KEY, JSON.stringify(picked.map((o) => o.key))) } catch { /* this visit only */ } }

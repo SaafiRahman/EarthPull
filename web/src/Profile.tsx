@@ -7,7 +7,8 @@ import type { OwnedCard } from './Collection'
 import type { Pool, Tier } from './data'
 import type { Progress } from './awards'
 import { medalOf } from './Achievements'
-import { discovered, type GameState } from './game'
+import { discovered, stampOf, type GameState } from './game'
+import { ownedCards } from './Collection'
 import { SettingsRows } from './Hud'
 import { useMarket, usePlayer, useRarityRank, useShowcase } from './marketData'
 import { ProfileLayout, ShowcaseEditor, demoShowcaseLoad, demoShowcaseSave, resolveShowcase, type Shown } from './Showcase'
@@ -42,7 +43,12 @@ export function Profile({ pool, state, onClose, account, name, achieved, onAchie
   const [demoN, setDemoN] = useState(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const demo = useMemo(() => (m ? null : demoShowcaseLoad(pool, state)), [m, pool, state, demoN])
-  const shown: Shown[] | null = m ? resolveShowcase(pool, real) : demo
+  // Your own view puts the Local sticker back on local pulls (the server's showcase leaves it out for everyone else)
+  const mine = useMemo(() => ownedCards(pool, state), [pool, state])
+  const shown: Shown[] | null = m ? resolveShowcase(pool, real)?.map((s) => {
+    const o = mine.find((x) => x.each.some((c) => c.pullId === s.pullId))
+    return o ? { ...s, stamp: stampOf(o, state) } : s
+  }) ?? null : demo
   const save = async (picked: OwnedCard[]) => {
     if (m) await m.calls.setShowcase(picked.flatMap((o) => o.each[0]?.pullId ?? []))
     else { demoShowcaseSave(picked); setDemoN((n) => n + 1) }
