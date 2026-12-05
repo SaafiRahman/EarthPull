@@ -76,7 +76,7 @@ export function CardPreview({ pool }: { pool: Pool }) {
 }
 
 /** Dev view at /#variants (2026-12-03): replaces the demo collection with one card of every variant, a foil, a Local
- *  pull and a Hometown card, then opens the game, so each can be looked at in the Atlas and the card view. The old
+ *  pull and a Hometown card, a few places in several versions (2026-12-05), then opens the game, so each can be looked at in the Atlas and the card view. The old
  *  demo collection is kept under `ptp-demo-v1-backup`. */
 export function seedVariants(pool: Pool) {
   const photo = (t: Tier, skip = 0) => pool.byTier[t].filter((c) => c.image.includes('photo'))[skip] ?? pool.byTier[t][0]
@@ -89,6 +89,13 @@ export function seedVariants(pool: Pool) {
   owned.push({ id: photo('Rare', 20).id, serial: 512, at: now - 20000, local: 'Kelowna' })
   owned.push({ id: photo('Epic', 21).id, serial: 88, at: now - 21000, hometown: true })
   owned.push({ id: photo('Common', 22).id, serial: null, at: now - 22000 })
+  // Places held in several versions, for the card view's Your versions picker (2026-12-05): a plain pair, a foil and a
+  // variant of the first three cards above, plus a second Local copy
+  owned.slice(0, 3).forEach((o, i) => {
+    owned.push({ id: o.id, serial: 120 + i, at: now - 30000 - i }, { id: o.id, serial: 340 + i, at: now - 31000 - i })
+    if (o.variant || !o.foil) owned.push({ id: o.id, serial: 12 + i, at: now - 32000 - i, foil: true })
+    if (o.foil || o.variant !== 'gold') owned.push({ id: o.id, serial: 20 + i, at: now - 33000 - i, variant: i === 1 ? 'etched' : 'gold' })
+  })
   const old = localStorage.getItem('ptp-demo-v1')
   if (old && !localStorage.getItem('ptp-demo-v1-backup')) localStorage.setItem('ptp-demo-v1-backup', old)
   saveState({ ...newState(), opened: 20, hometown: home, here: home, owned })
