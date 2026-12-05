@@ -432,3 +432,37 @@ body:has(.atlas-root) { background: #1c1d20; }
 .mf-panel .at-chips { flex-wrap: wrap; overflow: visible; }
 /* The filter panel opens over the quests panel (both are layer 4; the quests come later in the page) */
 .h-top { z-index: 5; }
+
+/* Globe on/off (2026-12-05). No blur behind the question: blurring a live page is costly on the slow computers it's for */
+.gb-btn { display: inline-flex; align-items: center; gap: 8px; height: 100%; min-height: 44px; padding: 0 14px; font: 800 14px var(--ch-font); color: #ececea; }
+.gb-btn.is-off { color: #ff7a3d; }
+.no-globe { position: fixed; inset: 0; z-index: 0; display: flex; align-items: center; justify-content: center; padding-left: 104px;
+  background: radial-gradient(60% 70% at 62% 50%, #2a2c31 0%, #1c1d20 70%); }
+.no-globe p { margin: 0; text-align: center; font-size: 14px; line-height: 1.7; color: var(--ch-dim); }
+.no-globe button { color: var(--ch-muted); text-decoration: underline; }
+.no-globe button:hover { color: #ececea; }
+.gc-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,21,24,.9); }
+.gc { width: 100%; max-width: 620px; padding: 28px; background: #26272b; }
+.gc h2 { margin: 0; font: 900 26px var(--ch-font); color: #fff; }
+.gc-sub { margin: 6px 0 20px; font-size: 14px; color: var(--ch-muted); }
+.gc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.gc-opt { display: flex; flex-direction: column; gap: 8px; padding: 16px; text-align: left; background: #1c1d20; border: 2px solid rgba(236,236,234,.14); }
+.gc-opt:hover { border-color: rgba(236,236,234,.35); }
+.gc-opt.is-on { border-color: #ff7a3d; }
+.gc-opt b { display: flex; align-items: center; gap: 8px; font: 900 18px var(--ch-font); color: #fff; }
+.gc-opt b small { padding: 2px 7px; font: 800 10.5px var(--ch-font); letter-spacing: .05em; text-transform: uppercase; color: #1c1d20; background: #ff7a3d; }
+.gc-opt > span { font-size: 13.5px; line-height: 1.5; color: var(--ch-muted); }
+.gc-art { display: block; height: 92px; margin-bottom: 4px; background: #17181b; }
+.gc-full .gc-art { background: radial-gradient(circle 36px at 50% 50%, #b9d3c6 0, #6f9fb4 14px, #2d5670 34px, transparent 36px), #17181b; }
+.gc-off .gc-art { background:
+  linear-gradient(#2c2e33, #2c2e33) 14px 16px / 34% 60px no-repeat,
+  linear-gradient(#2c2e33, #2c2e33) right 14px top 16px / 22% 26px no-repeat,
+  linear-gradient(#2c2e33, #2c2e33) right 14px bottom 16px / 40% 18px no-repeat, #17181b; }
+.gc-warn { margin: 16px 0 0; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; color: #ffd3bd; background: rgba(255,122,61,.12); border-left: 3px solid #ff7a3d; }
+.gc-go { width: 100%; height: 48px; margin-top: 20px; font: 900 16px var(--ch-font); color: #1c1d20; background: #ff7a3d; }
+@media (max-width: 560px) {
+  .gc { padding: 20px; }
+  .gc-opts { grid-template-columns: 1fr; }
+  .gc-art { height: 56px; }
+  .no-globe { padding-left: 0; }
+}

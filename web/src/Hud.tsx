@@ -6,6 +6,7 @@ import { LogoMark } from './CardBack'
 import type { OwnedCard } from './Collection'
 import { TIERS, imageUrl, type Tier } from './data'
 import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects'
+import { setGlobe, useGlobe } from './globeSetting'
 import { TIER_HEX } from './Survey'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 
@@ -102,6 +103,7 @@ export function LatestFinds({ owned, onOpen, onAtlas }: { owned: OwnedCard[]; on
 /** Sound and effects, the first part of the Profile page (stats and milestones come with it later). */
 export function SettingsRows() {
   const fx = useEffectsSetting()
+  const globe = useGlobe()
   const [muted, set] = useState(isMuted)
   useEffect(() => onMuteChange(set), [])
   return (
@@ -109,6 +111,10 @@ export function SettingsRows() {
       <div className="h-row">
         <span>Sound<small>Pack tears, reveals and the globe</small></span>
         <button role="switch" aria-checked={!muted} aria-label="Sound" className={`h-switch ${muted ? '' : 'is-on'}`} onClick={() => setMuted(!muted)} />
+      </div>
+      <div className="h-row">
+        <span>Globe<small>Off is lighter on older computers; turns off the pack tour too</small></span>
+        <button role="switch" aria-checked={globe !== 'off'} aria-label="Globe" className={`h-switch ${globe !== 'off' ? 'is-on' : ''}`} onClick={() => setGlobe(globe === 'off' ? 'full' : 'off')} />
       </div>
       <div className="h-row">
         <span>Effects<small>The globe tour after each card</small></span>

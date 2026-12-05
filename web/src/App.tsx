@@ -25,6 +25,8 @@ import './expedition.css'
 import { PackScreen, type Kind } from './PackScreen'
 import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
+import { useGlobe } from './globeSetting'
+import { GlobeButton, GlobeChoice } from './GlobeChoice'
 import { LIVE, STAMPS_PER_PACK, STARTING_STAMPS, TESTING, useRemote } from './remote'
 import { Market } from './Market'
 import type { Friendship, Trade } from './tradeData'
@@ -42,6 +44,7 @@ export default function App() {
   const [section, setSection] = useState<Section>('map')
   const collOpen = section === 'atlas'
   const [packOpen, setPackOpen] = useState(false)
+  const globe = useGlobe() // null until chosen: no globe drawn behind the question (2026-12-05)
   const fx = useEffectsSetting() // "full": a pack plays on the home globe (TourMap), so it stays visible
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
   const toMap = useCallback(() => setSection('map'), [])
@@ -205,13 +208,18 @@ export default function App() {
       {/* Hidden, not removed, under a full page or a pack without the tour (developer, 2026-12-03: hide the globe under the
           other pages). Measured: a still globe costs nothing per frame, but hidden it isn't drawn at all, and it comes
           back instantly with its camera and tiles (rebuilding it would take seconds). */}
-      <WorldMap owned={onMap} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
+      {/* Globe off (developer, 2026-12-05: hide it "so it's a bit easier to run for low-end PCs"): not drawn at all */}
+      {globe === 'full' ? <WorldMap owned={onMap} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
+        : globe === 'off' && section === 'map' && !packOpen ? (
+          <div className="no-globe"><p>The globe is off to keep things light.<br /><button onClick={() => setSection('atlas')}>Your places are in the Atlas</button></p></div>
+        ) : null}
       {!packOpen ? (
         <>
           <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setSection(s) }} hide={market ? [] : ['packs', 'market']}
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={toTrades} /> : null} />
           {section === 'map' ? <div className="h-top">
-            <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} />
+            {globe ? <GlobeButton on={globe === 'full'} /> : null}
+            {globe === 'full' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}
@@ -236,6 +244,8 @@ export default function App() {
         <UsernamePicker onSave={remote.setUsername} />
       ) : renaming && remote.username ? (
         <UsernamePicker current={remote.username} onSave={remote.setUsername} onCancel={() => setRenaming(false)} />
+      ) : globe === null ? (
+        <GlobeChoice />
       ) : showHome && LIVE ? (
         <HometownLocate onLocate={remote.setHometown} onSkip={() => { skipHome(skipKey); setAskHome((v) => !v) }} />
       ) : showHome ? (
