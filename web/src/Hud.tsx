@@ -121,14 +121,18 @@ export function GearIcon({ size = 18 }: { size?: number }) {
 /** The Settings drawer: game settings, the account, help and legal. Opened from the home page's top bar and from the
  *  Profile page (developer, 2026-12-05: "access the settings from the main home menu, not just your profile"). */
 export function SettingsDrawer({ account, onClose }: { account: ReactNode; onClose: () => void }) {
+  // It slides in from the right and back out (developer, 2026-12-05: "slide in instead of just appearing")
+  const [leaving, setLeaving] = useState(false)
+  const close = () => { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) onClose(); else setLeaving(true) }
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.lg')) onClose() }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.lg')) close() }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
-  }, [onClose])
+  })
   return (
-    <div className="pf-scrim is-side" onClick={onClose}>
-      <aside className="pf-set rise" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
-        <header><h2>Settings</h2><button className="h-close press" onClick={onClose} aria-label="Close">×</button></header>
+    <div className={`pf-scrim is-side set-scrim ${leaving ? 'is-leaving' : ''}`} onClick={close}>
+      <aside className="pf-set set-drawer" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}
+        onAnimationEnd={(e) => { if (leaving && e.target === e.currentTarget) onClose() }}>
+        <header><h2>Settings</h2><button className="h-close press" onClick={close} aria-label="Close">×</button></header>
         <div className="h-panel"><b>Game</b><SettingsRows /></div>
         <div className="h-panel"><b>Account</b>{account}</div>
         <div className="h-panel"><b>Help and legal</b><LegalRows /></div>

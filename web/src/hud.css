@@ -465,6 +465,10 @@ body:has(.atlas-root) { background: #1c1d20; }
    layout), so the swap is cheap on the slower computers the home page is for. */
 .globe-layer { position: fixed; inset: 0; z-index: 0; transition: opacity .5s ease, transform .56s cubic-bezier(.4,0,.2,1); }
 .globe-layer.is-out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+/* The slide (globeSetting.ts, 2026-12-05): off to the right, speeding up as it goes; back in, slowing as it lands */
+.globe-layer.is-out { opacity: 1; transform: translateX(105vw); transition: transform .52s cubic-bezier(.55,0,.8,.25); }
+.globe-layer.is-pre { transform: translateX(105vw); transition: none; pointer-events: none; }
+.globe-layer.is-in { transition: transform .7s cubic-bezier(.16,1,.3,1); }
 .hm-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background: radial-gradient(60% 70% at 58% 40%, #25272b 0%, #1c1d20 75%); transition: opacity .45s ease; }
 .hm-layer.is-out { opacity: 0; transition-duration: .5s; }
@@ -642,11 +646,20 @@ html::view-transition { pointer-events: none; }
 
 /* Top right, 2026-12-05 (developer: "too many things in the top right"): the globe switch and the map filter are one
    joined group, Settings moved to the foot of the rail (phones: the gear joins the group, the tab bar has no room) */
-.h-tools { display: flex; align-items: stretch; }
-.h-tools > * + * { margin-left: -1px; }
-.h-tools .gb-btn:hover, .h-tools .mf-btn:hover { position: relative; z-index: 1; }
+.h-tools { display: flex; align-items: stretch; gap: 10px; } /* the same gap as the rest of the row (developer: the joined pair looked off) */
 .h-tools-set { padding: 0 13px; }
 .h-rail-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 @media (min-width: 900px) { .h-tools-set { display: none; } }
 @media (max-width: 899px) { .h-rail-set { display: none !important; } }
 @media (max-width: 899px) { .h-rail-foot:not(:has(.nt)) { display: none; } }
+
+/* The Settings drawer slides in from the right and back out (Hud.tsx SettingsDrawer, 2026-12-05) */
+.set-scrim { animation: set-fade .3s ease both; }
+.set-drawer { animation: set-in .42s cubic-bezier(.22,1,.36,1) both; box-shadow: -18px 0 40px rgba(0,0,0,.35); }
+.set-scrim.is-leaving { animation: set-fade-out .26s ease .04s both; }
+.set-scrim.is-leaving .set-drawer { animation: set-out .28s cubic-bezier(.55,0,.8,.3) both; }
+@keyframes set-fade { from { background: rgba(12,12,14,0); } }
+@keyframes set-fade-out { to { background: rgba(12,12,14,0); } }
+@keyframes set-in { from { transform: translateX(100%); } }
+@keyframes set-out { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .set-scrim, .set-drawer, .set-scrim.is-leaving, .set-scrim.is-leaving .set-drawer { animation: none; } }
