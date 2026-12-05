@@ -9,6 +9,7 @@ import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects
 import { setGlobe, useGlobe } from './globeSetting'
 import { TIER_HEX } from './Survey'
 import { isMuted, onMuteChange, setMuted } from './sfx'
+import { LegalRows } from './Legal'
 
 export type Section = 'map' | 'atlas' | 'packs' | 'market' | 'achievements' | 'profile'
 
@@ -101,6 +102,35 @@ export function LatestFinds({ owned, onOpen, onAtlas }: { owned: OwnedCard[]; on
 }
 
 /** Sound and effects, the first part of the Profile page (stats and milestones come with it later). */
+/** A gear: Settings (the first icon, 2026-12-05, read as a sun or brightness to the developer). */
+export function GearIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+      <path d="M10.3 2.6h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.3 0 1.9l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7a6 6 0 0 1 0-1.9l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
+/** The Settings drawer: game settings, the account, help and legal. Opened from the home page's top bar and from the
+ *  Profile page (developer, 2026-12-05: "access the settings from the main home menu, not just your profile"). */
+export function SettingsDrawer({ account, onClose }: { account: ReactNode; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.lg')) onClose() }
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="pf-scrim is-side" onClick={onClose}>
+      <aside className="pf-set rise" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
+        <header><h2>Settings</h2><button className="h-close press" onClick={onClose} aria-label="Close">×</button></header>
+        <div className="h-panel"><b>Game</b><SettingsRows /></div>
+        <div className="h-panel"><b>Account</b>{account}</div>
+        <div className="h-panel"><b>Help and legal</b><LegalRows /></div>
+      </aside>
+    </div>
+  )
+}
+
 export function SettingsRows() {
   const fx = useEffectsSetting()
   const globe = useGlobe()

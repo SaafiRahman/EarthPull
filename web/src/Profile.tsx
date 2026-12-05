@@ -2,29 +2,27 @@
 // page right now"; three rounds of mocks, the "display case" picked). The page other players see when they tap your
 // name (Showcase.tsx, PlayerProfile), plus what only you see: Edit showcase, your achievements, and Settings and your
 // account behind one button. The first profile (2026-12-03) was a stats strip, rarity bars and settings side by side.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { OwnedCard } from './Collection'
 import type { Pool, Tier } from './data'
 import type { Progress } from './awards'
 import { medalOf } from './Achievements'
 import { discovered, stampOf, type GameState } from './game'
 import { ownedCards } from './Collection'
-import { SettingsRows } from './Hud'
+import { GearIcon } from './Hud'
 import { useMarket, usePlayer, useRarityRank, useShowcase } from './marketData'
 import { ProfileLayout, ShowcaseEditor, demoShowcaseLoad, demoShowcaseSave, resolveShowcase, type Shown } from './Showcase'
-import { LegalRows } from './Legal'
 
 export const STATES = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-export function Profile({ pool, state, onClose, account, name, achieved, onAchievements }: {
-  pool: Pool; state: GameState; owned: OwnedCard[]; onClose: () => void; account: ReactNode; /** the username, real game */ name?: string
+export function Profile({ pool, state, onClose, onSettings, settingsOpen, name, achieved, onAchievements }: {
+  pool: Pool; state: GameState; owned: OwnedCard[]; onClose: () => void; /** open the app's Settings drawer (Hud.tsx) */ onSettings: () => void; settingsOpen: boolean; /** the username, real game */ name?: string
   achieved: Progress[] | null; onAchievements: () => void
 }) {
   const m = useMarket()
-  const [settings, setSettings] = useState(false)
   const [editing, setEditing] = useState(false)
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !editing) { if (settings) setSettings(false); else onClose() } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose, settings, editing])
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !editing && !settingsOpen) onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose, settingsOpen, editing])
 
   // Your numbers come from your own collection (the same ones the public sheet holds)
   const found = discovered(state)
@@ -69,7 +67,7 @@ export function Profile({ pool, state, onClose, account, name, achieved, onAchie
           {state.hometown ? <> · Hometown {state.hometown.label}<span className="pf-private" title="Only you see your hometown"> (only you see this)</span></> : null}</>}
         actions={<>
           <button className="mk-ghost press" onClick={() => setEditing(true)}>Edit showcase</button>
-          <button className="mk-ghost press pf-gear" onClick={() => setSettings(true)} aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M4.2 6.5l2.6 1.5M17.2 16l2.6 1.5M4.2 17.5l2.6-1.5M17.2 8l2.6-1.5" /></svg>Settings</button>
+          <button className="mk-ghost press pf-gear" onClick={onSettings} aria-haspopup="dialog"><GearIcon size={16} />Settings</button>
           <button className="h-close press" onClick={onClose} aria-label="Close">×</button>
         </>}
         shown={shown}
@@ -93,16 +91,6 @@ export function Profile({ pool, state, onClose, account, name, achieved, onAchie
             </ul>
           </section>
         } />
-      {settings ? (
-        <div className="pf-scrim is-side" onClick={() => setSettings(false)}>
-          <aside className="pf-set rise" role="dialog" aria-modal="true" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
-            <header><h2>Settings</h2><button className="h-close press" onClick={() => setSettings(false)} aria-label="Close">×</button></header>
-            <div className="h-panel"><b>Game</b><SettingsRows /></div>
-            <div className="h-panel"><b>Account</b>{account}</div>
-            <div className="h-panel"><b>Help and legal</b><LegalRows /></div>
-          </aside>
-        </div>
-      ) : null}
       {editing ? <ShowcaseEditor pool={pool} state={state} start={shown ?? []} onSave={save} onClose={() => setEditing(false)} /> : null}
     </div>
   )

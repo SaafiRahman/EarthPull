@@ -16,7 +16,7 @@ import { UsernamePicker } from './Username'
 import { Bell } from './Notices'
 import { Goals } from './Goals'
 import { MapFilterButton, applyFilter, isFiltered, useMapFilter } from './MapFilter'
-import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
+import { GearIcon, LatestFinds, Progress, SettingsDrawer, SideRail, StampsChip, type Section } from './Hud'
 import { PlayerContext, PlayerProfile } from './Showcase'
 import type { Draft } from './Trades'
 import { Profile } from './Profile'
@@ -46,6 +46,7 @@ export default function App() {
   const remote = useRemote(pool)
   // Which section is open over the globe (side rail, redesign 2026-12-03)
   const [section, setSection] = useState<Section>('map')
+  const [settings, setSettings] = useState(false)
   // Which page a bug report was sent from (Legal.tsx reads it)
   useEffect(() => { document.body.dataset.section = section }, [section])
   const collOpen = section === 'atlas'
@@ -258,6 +259,7 @@ export default function App() {
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={() => { setTradeDraft(null); toTrades() }} /> : null} />
           {section === 'map' ? <div className="h-top">
             {globe ? <GlobeButton on={globe === 'full'} waiting={swap.map === 'wait'} /> : null}
+            <button className="gb-btn h-panel press" onClick={() => setSettings(true)} aria-haspopup="dialog" title="Settings"><GearIcon /><span>Settings</span></button>
             {globe === 'full' && swap.map === 'in' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
@@ -307,15 +309,17 @@ export default function App() {
       ) : null}
       {toasts.length && !packOpen ? <AchievementToast key={toasts[0].join()} ids={toasts[0]} live={LIVE} onDone={nextToast} onOpen={() => { nextToast(); setSection('achievements') }} /> : null}
       {section === 'profile' ? (
-        <Profile pool={pool} state={state} owned={owned} onClose={toMap} achieved={achieved} onAchievements={() => setSection('achievements')} name={remote.username ?? undefined} account={LIVE ? (<>
+        <Profile pool={pool} state={state} owned={owned} onClose={toMap} achieved={achieved} onAchievements={() => setSection('achievements')} name={remote.username ?? undefined}
+          onSettings={() => setSettings(true)} settingsOpen={settings} />
+      ) : null}
+      {settings ? <SettingsDrawer onClose={() => setSettings(false)} account={LIVE ? (<>
           <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings and trades</small></span>
             <button className="h-ghost press" onClick={() => setRenaming(true)}>Change</button></div>
           <div className="h-row"><span>Signed in with Google<small>Nobody else sees your Google name or email</small></span>
             <button className="h-ghost press" onClick={() => void remote.signOut()}>Sign out</button></div>
         </>) : (
           <div className="h-row"><span>Demo collection<small>Kept in this browser only</small></span><ResetButton onReset={reset} /></div>
-        )} />
-      ) : null}
+        )} /> : null}
       {player ? <PlayerProfile key={player} pool={pool} name={player} me={remote.username} onClose={() => setPlayer(null)} onTrade={market ? tradeWith : undefined} demo={!LIVE} /> : null}
     </div>
     </PlayerContext.Provider>
