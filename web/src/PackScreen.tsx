@@ -154,10 +154,14 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const tx = target.left + target.width / 2, ty = target.top + target.height / 2, mid = (els.length - 1) / 2
     gsap.set(els, { zIndex: (i) => 30 + i, transformOrigin: '50% 50%' })
     sfx.quickSell(els.length) // the riffle, the swishes and the clinks, timed to this timeline
+    // Only the cards fly: the star under each and its "New +Stamps" tag fade out first (developer, 2026-12-04: they
+    // "should not be there"). The cards are hidden once sold, so the overlays never need to come back.
+    const extras = els.flatMap((el) => [...el.querySelectorAll<HTMLElement>('.rv-star, .rv-new')])
     gsap.timeline({ onComplete: () => { done(); gsap.set(els, { clearProps: 'transform,zIndex,opacity,visibility' }) } })
+      .to(extras, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 0)
       // gather: into a loose stack between them
       .to(els, { x: (i) => cx - (rects[i].left + rects[i].width / 2) + (i - mid) * 6, y: (i) => cy - (rects[i].top + rects[i].height / 2) - i * 3,
-        rotation: (i) => (i - mid) * 5, scale: 0.85, duration: 0.26, ease: 'power3.inOut', stagger: 0.03 })
+        rotation: (i) => (i - mid) * 5, scale: 0.85, duration: 0.26, ease: 'power3.inOut', stagger: 0.03 }, 0)
       // drop into the counter
       .to(els, { x: (i) => tx - (rects[i].left + rects[i].width / 2), y: (i) => ty - (rects[i].top + rects[i].height / 2),
         rotation: 0, scale: 0.08, autoAlpha: 0, duration: 0.34, ease: 'power2.in', stagger: 0.035 }, '+=0.06')
