@@ -294,7 +294,7 @@ function Report({ id, onDone }: { id: string; onDone: (s: string) => void }) {
 
 /** The pack shop (developer, 2026-12-03; laid out as the "Shop" mock, 2026-12-03): three region packs a day, one
  *  leaving each night, with a countdown; the normal and local packs always; what's coming up next; the odds. Each pack
- *  pays its 20 Stamps back when opened, like every pack. */
+ *  opens straight away. */
 const hm = (ms: number) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` }
 
 /** Your free packs (developer, 2026-12-03): the refilling free packs, and the free local pack, explained, which used to sit

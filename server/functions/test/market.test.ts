@@ -37,14 +37,14 @@ async function seller(uid = 'sam') {
 describe('Stamps', () => {
   beforeEach(clearDb)
 
-  it('a new player starts with 100 and every opened pack pays 20, plus its new cards', async () => {
+  it('a new player starts with 100, and an opened pack pays only its new cards', async () => {
     const a = await openPack(db, pool, 'ann')
     assert.equal(await stamps('ann'), STARTING_STAMPS + STAMPS_PER_PACK + fresh(a))
     const b = await openPack(db, pool, 'ann')
     assert.equal(await stamps('ann'), STARTING_STAMPS + 2 * STAMPS_PER_PACK + fresh(a) + fresh(b))
   })
 
-  it('a bought pack costs 100, opens at once, pays its 20 back and is marked bought', async () => {
+  it('a bought pack costs 100, opens at once and is marked bought', async () => {
     const pulls = await openPack(db, pool, 'ann', { bought: true })
     assert.equal(pulls.length, 5)
     assert.equal(await stamps('ann'), STARTING_STAMPS - PACK_PRICE + STAMPS_PER_PACK + fresh(pulls))
@@ -229,9 +229,9 @@ describe('Quick sell', () => {
   }
 
   it('prices: by rarity, x1.5 foil or reverse, x2 other variants, none for limited runs', () => {
-    assert.equal(quickPrice('Common'), 4)
+    assert.equal(quickPrice('Common'), 9)
     assert.equal(quickPrice('Mythic'), 200)
-    assert.equal(quickPrice('Rare', true), 15)
+    assert.equal(quickPrice('Rare', true), 30)
     assert.equal(quickPrice('Epic', false, 'reverse'), 45)
     assert.equal(quickPrice('Legendary', false, 'etched'), 160)
     for (const v of ['obsidian', 'gold', 'glitch', 'starlight'] as const) assert.equal(quickPrice('Common', false, v), null)
@@ -240,8 +240,9 @@ describe('Quick sell', () => {
   it('pays the quick price and the copies are gone', async () => {
     const a = await pullOf('ann', { tier: 'Common' }), b = await pullOf('ann', { tier: 'Rare', serial: 3, foil: true })
     const r = await quickSell(db, 'ann', [a, b])
-    assert.deepEqual(r, { stamps: 4 + 15, sold: 2 })
-    assert.equal(await stamps('ann'), STARTING_STAMPS + 19)
+    const paid = quickPrice('Common')! + quickPrice('Rare', true)!
+    assert.deepEqual(r, { stamps: paid, sold: 2 })
+    assert.equal(await stamps('ann'), STARTING_STAMPS + paid)
     assert.equal((await db.doc(`pulls/${a}`).get()).exists, false)
     assert.equal((await db.doc('serials/x~foil_3').get()).data()?.quickSold, true)
   })

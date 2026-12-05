@@ -41,7 +41,10 @@ export const VARIANTS: { v: Variant; odds: number; tiers: Tier[] }[] = [
 ]
 /** Copies of each place a limited variant can ever have. Obsidian's one copy is claimed in oneOfOne/{cardId}. */
 export const LIMITED: Partial<Record<Variant, number>> = { obsidian: 1, gold: 50, glitch: 100, starlight: 100 }
-export const QUICK_PRICE: Record<Tier, number> = { Common: 4, Rare: 10, Epic: 30, Legendary: 80, Mythic: 200 }
+// Common and Rare raised 2026-12-05 (developer: a standard pack should pay for the next one about 60-70% of the time when
+// every card is quick sold, new-card Stamps included). Simulated over 1,000,000 packs, all places new: 65.5% pay back,
+// 132 Stamps on average, median 117 (was 36%, 101, 79). Same table in web/src/data.ts.
+export const QUICK_PRICE: Record<Tier, number> = { Common: 9, Rare: 20, Epic: 30, Legendary: 80, Mythic: 200 }
 /** What a copy quick sells for, or null if it can't be (a limited run). */
 export function quickPrice(tier: Tier, foil?: boolean, variant?: Variant | null): number | null {
   if (variant && LIMITED[variant]) return null

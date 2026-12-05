@@ -6,7 +6,7 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { ACHIEVEMENTS, emptyStats, newlyEarned, paidFor, stepId, syncAchievements } from '../src/achievements.js'
 import { MIN_PACKS_TO_SELL, buyListing, listCard } from '../src/market.js'
-import { openPack } from '../src/packs.js'
+import { openPack, STAMPS_PER_PACK, STARTING_STAMPS } from '../src/packs.js'
 import { loadPool, makePool, type PoolCard } from '../src/pool.js'
 import { claimQuest, dayOf, questsFor } from '../src/quests.js'
 
@@ -54,11 +54,11 @@ describe('Achievements', () => {
     assert.equal(s.stats.places, (await db.collection('found').where('uid', '==', 'new').get()).size)
     assert.ok(s.stats.byTier.Legendary >= 1, 'the rigged roll gives the Legendary')
     assert.ok(s.ach['legendary-1'])
-    // Paid: the starting Stamps, the pack's 20, its new places, and every step reached (the Legendary's 50 among them)
+    // Paid: the starting Stamps, its new places, and every step reached (the Legendary's 50 among them)
     const pulls = (await db.collection('pulls').where('uid', '==', 'new').get()).docs.map((d) => d.data())
     const fresh = pulls.reduce((a, p) => a + (p.fresh ?? 0), 0)
     assert.ok(paidFor(s.ach) >= 50)
-    assert.equal(s.stamps, 100 + 20 + fresh + paidFor(s.ach))
+    assert.equal(s.stamps, STARTING_STAMPS + STAMPS_PER_PACK + fresh + paidFor(s.ach))
     assert.ok(s.stats.states.every((x: string) => ['WA', 'OR'].includes(x)))
   })
 

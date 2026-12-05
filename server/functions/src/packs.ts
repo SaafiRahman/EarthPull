@@ -27,15 +27,17 @@ export const PACK_SIZE = 5
 export const MAX_PACKS = 3
 export const REFILL_MS = 60 * 60 * 1000 // one free pack an hour, up to MAX_PACKS (developer, 2026-12-03: was 2 h)
 export const HOMETOWN_KM = 50
-// Stamps (Decisions 2026-12-03): earned only, never bought with money. Every opened pack pays STAMPS_PER_PACK (bought
-// ones too), new players start with STARTING_STAMPS, and a bought pack costs PACK_PRICE. A pack pays less than it costs,
-// so buying packs never makes Stamps.
+// Stamps (Decisions 2026-12-03): earned only, never bought with money. New players start with STARTING_STAMPS, and a
+// bought pack costs PACK_PRICE. Opening a pack used to pay 20 Stamps too; dropped 2026-12-05 (developer: "that
+// technically just reduces the price of the pack"), so STAMPS_PER_PACK is 0. Since then a pack earns back through its
+// cards: quick selling all five plus the new-card Stamps pays for the next pack about 65% of the time (pool.ts,
+// QUICK_PRICE), and pays more than it costs on average while the places are new to the player.
 export const STARTING_STAMPS = 100
-export const STAMPS_PER_PACK = 20
+export const STAMPS_PER_PACK = 0
 export const PACK_PRICE = 100
 // New cards (developer, 2026-12-03): a place entering your collection for the first time ever pays extra, more for rarer
 // ones. "Ever": found/{uid}~{cardId} remembers it, so selling a card and pulling it again doesn't pay twice. An all-new
-// pack pays about 55 on average on top of STAMPS_PER_PACK, still under PACK_PRICE.
+// pack pays about 55 on average.
 export const NEW_CARD_STAMPS: Record<Tier, number> = { Common: 5, Rare: 15, Epic: 40, Legendary: 100, Mythic: 250 }
 
 // The pack shop (developer, 2026-12-03): a normal pack, an area or country pack (every card from there, normal odds), or

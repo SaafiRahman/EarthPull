@@ -42,7 +42,7 @@ interface PackDoc {
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
 export const STARTING_STAMPS = 100
 export const PACK_PRICE = 100
-export const STAMPS_PER_PACK = 20
+export const STAMPS_PER_PACK = 0 // was 20 until 2026-12-05; same as server/functions/src/packs.ts
 
 const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
   const c = id ? pool.byId.get(id) : undefined
