@@ -201,6 +201,13 @@ describe('local packs', () => {
     assert.equal((await db.doc('pack_state/t').get()).data()?.opened, 2 * MAX_PACKS)
   })
 
+  it('every province or state with 100+ cards has a Mythic of its own (2026-12-05), so a local Mythic stays in it', async () => {
+    const count = new Map<string, number>(), myth = new Set<string>()
+    for (const c of pool.cards) { count.set(c.region, (count.get(c.region) ?? 0) + 1); if (c.tier === 'Mythic') myth.add(c.region) }
+    const without = [...count].filter(([r, n]) => n >= 100 && !myth.has(r)).map(([r]) => r)
+    assert.deepEqual(without, [])
+  })
+
   it('a tiny island still fills a local pack', async () => {
     const saba = pool.cards.find((c) => c.region === 'NL-BQ2' && c.id.startsWith('gn:')) // Saba (Caribbean Netherlands)
     assert.ok(saba, 'a Caribbean Netherlands town in the pool')

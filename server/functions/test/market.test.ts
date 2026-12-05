@@ -252,6 +252,12 @@ describe('Quick sell', () => {
     assert.deepEqual((await db.doc('mintCounts/x~foil').get()).data()?.free, [3])
   })
 
+  it('a copy pulled before its card was promoted sells at the price of its rarity now (2026-12-05)', async () => {
+    const vancouver = pool.cards.find((c) => c.region === 'CA-BC' && c.tier === 'Mythic')!
+    const old = await pullOf('ann', { cardId: vancouver.id, tier: 'Legendary', serial: 7 })
+    assert.equal((await quickSell(db, 'ann', [old])).stamps, quickPrice('Mythic'))
+  })
+
   it("won't sell an Obsidian, listed cards or someone else's, and sells nothing if one is refused", async () => {
     const ok = await pullOf('ann', {}), obsidian = await pullOf('ann', { variant: 'obsidian' })
     const listed = await pullOf('ann', { listing: 'L1' }), bobs = await pullOf('bob', {})

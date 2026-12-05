@@ -13,7 +13,7 @@
 // owner, the listing closes), so a listing can sell only once and nobody pays for a card they don't get.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { emptyState, stampsOf, type PackState } from './packs.js'
-import { LIMITED, quickPrice, type Tier, type Variant } from './pool.js'
+import { LIMITED, quickPrice, tierNow, type Variant } from './pool.js'
 import { notifyIn } from './notify.js'
 import { bump, dailyOf } from './quests.js'
 import { addPlace, award, statsOf } from './achievements.js'
@@ -56,7 +56,7 @@ export async function listCard(db: Firestore, uid: string, pullId: string, price
     }
     if ((s?.listings ?? 0) >= MAX_OPEN_LISTINGS) throw new MarketError('resource-exhausted', `You can have ${MAX_OPEN_LISTINGS} cards listed at once.`)
     tx.create(listing, {
-      status: 'open', pullId, cardId: p.cardId, tier: p.tier, serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}),
+      status: 'open', pullId, cardId: p.cardId, tier: tierNow(p.cardId, p.tier), serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}),
       hometown: !!p.hometown, localTown: p.localTown ?? null, price, sellerUid: uid, sellerName: (user.data()?.username as string | undefined) ?? null, listedAt: FieldValue.serverTimestamp(),
     })
     tx.update(pull.ref, { listing: listing.id })
@@ -161,7 +161,7 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
       if (!p || p.uid !== uid) throw new MarketError('not-found', "That card isn't in your collection.")
       if (p.listing) throw new MarketError('failed-precondition', 'Take that card off the market first.')
       if (p.fav) throw new MarketError('failed-precondition', 'Unstar that card first.')
-      const price = quickPrice(p.tier as Tier, !!p.foil, (p.variant as Variant | undefined) ?? null)
+      const price = quickPrice(tierNow(p.cardId, p.tier), !!p.foil, (p.variant as Variant | undefined) ?? null)
       if (price == null) throw new MarketError('failed-precondition', "Obsidian 1 of 1s can't be quick sold.")
       total += price
     }

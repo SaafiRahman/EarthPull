@@ -419,7 +419,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
 
 const pct = (x: number) => (x >= 0.1 ? `${+(x * 100).toFixed(0)}%` : x >= 0.01 ? `${+(x * 100).toFixed(1)}%` : `${+(x * 100).toFixed(2)}%`)
 const oneIn = (x: number) => `1 in ${Math.round(1 / x).toLocaleString('en-US')}`
-// Bars on a square-root scale, so a 0.1% Mythic still shows
+// Bars on a square-root scale, so a 0.2% Mythic still shows
 const bar = (x: number) => `${Math.max(2, Math.sqrt(x) * 100)}%`
 
 /** Every odd in the game, in two tables (developer, 2026-12-03: "make it its own section ... in a fun table"). */
@@ -450,7 +450,7 @@ function Odds() {
               ))}
             </tbody>
           </table>
-          <p className="od-foot">The chance for each card. Local packs use the standard odds among places near you; if there's no place that rare nearby, the card comes one rarity lower.</p>
+          <p className="od-foot">The chance for each card. Local packs use the standard odds among places near you; if there's no place that rare nearby, it comes from your province or state (every big one has its own Mythic), then your country.</p>
         </div>
         <div className="od-card">
           <h3>Variants</h3>

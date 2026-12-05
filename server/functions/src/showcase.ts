@@ -8,6 +8,7 @@
 // A showcased copy that leaves its owner (sold, traded, sold to a request, quick sold) drops out of the showcase: the
 // pulls/{id} trigger in index.ts calls dropShowcased. The profile's numbers come from the public leaders/{uid} sheet.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
+import { tierNow } from './pool.js'
 import { MarketError } from './market.js'
 
 export const SHOWCASE_MAX = 6
@@ -24,7 +25,7 @@ export async function setShowcase(db: Firestore, uid: string, raw: unknown): Pro
     const cards: ShowcaseCard[] = pulls.map((p) => {
       const d = p.data()
       if (!d || d.uid !== uid) throw new MarketError('not-found', "One of those cards isn't in your collection any more.")
-      return { pullId: p.id, cardId: d.cardId, tier: d.tier, foil: !!d.foil, ...(d.variant ? { variant: d.variant } : {}), serial: d.serial ?? null }
+      return { pullId: p.id, cardId: d.cardId, tier: tierNow(d.cardId, d.tier), foil: !!d.foil, ...(d.variant ? { variant: d.variant } : {}), serial: d.serial ?? null }
     })
     const before = new Set(((old.data()?.cards ?? []) as ShowcaseCard[]).map((c) => c.pullId))
     // Every read is done: mark the new copies, unmark the ones taken out (if still the player's)

@@ -21,7 +21,7 @@
 import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore'
 import { MIN_PACKS_TO_SELL, MarketError } from './market.js'
 import { emptyState, stampsOf, type PackState } from './packs.js'
-import { LIMITED, type Variant } from './pool.js'
+import { LIMITED, tierNow, type Variant } from './pool.js'
 import { notifyIn } from './notify.js'
 import { heldOf, matches } from './requests.js'
 
@@ -72,7 +72,7 @@ export function cleanOffer(raw: { give?: unknown; get?: unknown; giveStamps?: un
 }
 
 const cardOf = (id: string, p: FirebaseFirestore.DocumentData): TradeCard =>
-  ({ pullId: id, cardId: p.cardId, tier: p.tier, serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}) })
+  ({ pullId: id, cardId: p.cardId, tier: tierNow(p.cardId, p.tier), serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}) })
 
 /** Read cards inside a transaction and check `owner` still has every one. A card on the market may be traded: accepting
  *  takes its listing down in the same transaction (so "Propose a trade" works from a listing). */

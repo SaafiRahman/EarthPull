@@ -9,9 +9,9 @@ export type Tier = (typeof TIERS)[number]
 export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: null }
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 // Pull odds per card slot (Game Design, starting values)
-export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
+export const ODDS: Record<Tier, number> = { Common: 0.699, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.002 }
 /** The premium pack's odds (2026-12-03; the server's pool.ts PREMIUM_ODDS counts) */
-export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.4, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.005 }
+export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.395, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.01 }
 // Variants (full redesign, 2026-12-03; odds as proposed on the mock and OK'd by the developer). One roll per card: at most
 // one variant. Foils are numbered as their own run; the other variants share the plain run. Obsidian is 1 of 1: only one
 // Obsidian copy of each place can ever exist, so after the first it comes out plain. Breakout was retired 2026-12-03

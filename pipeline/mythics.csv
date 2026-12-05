@@ -1,4 +1,4 @@
-# Hand-picked Mythics (1/1). A country with none here gets its most famous unshared card (rarity.py). id = pool id (wd:Q... or gn:...).
+# Hand-picked Mythics. Every big province or state also gets its most famous card (rarity.py, since 2026-12-05). A country with none here gets its most famous unshared card (rarity.py). id = pool id (wd:Q... or gn:...).
 # Names in the roadmap: Everest, Eiffel Tower, Niagara Falls. Add more only with the developer.
 id,name
 wd:Q34221,Niagara Falls

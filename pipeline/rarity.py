@@ -9,7 +9,9 @@ Then floors from the roadmap and the developer:
   - built landmarks are at least Rare and get wider top tiers (developer: structures are high rarity)
 Mythics are hand-picked (mythics.csv), about 50 for the whole world. A country with no hand-picked Mythic gets
 one anyway (developer, 2026-11-26): its most famous card that no other country shares (so Hispaniola or Navassa
-Island can't be one country's Mythic).
+Island can't be one country's Mythic). Since 2026-12-05 (developer: Mythics "don't need to be that rare now that we have
+1 of 1 variants") every province or state with at least REGION_MYTHIC_MIN cards gets one too, the same way, so a local
+pack's Mythic comes from the player's own province instead of across the country.
 A candidate with fame 0 stays Common unless a floor lifts it.
 
     python pipeline/rarity.py --country CA
@@ -34,6 +36,28 @@ TOP = {
     "nature": {"Legendary": 0.005, "Epic": 0.05, "Rare": 0.25},
     "built": {"Legendary": 0.03, "Epic": 0.20, "Rare": 1.0},
 }
+
+
+# A province or state with at least this many cards gets its own Mythic (developer, 2026-12-05: "regions with 100+
+# cards"; the tiny Caribbean parishes are left to their country's)
+REGION_MYTHIC_MIN = 100
+
+
+def most_famous_own(g: pd.DataFrame):
+    """The most famous card of g that no other country shares (else the most famous of all): a Mythic pick."""
+    own = g[g["also_in"].map(len) == 0]
+    return (own if len(own) else g)["fame"].idxmax()
+
+
+def region_mythics(df: pd.DataFrame) -> list:
+    """Promote the most famous card of every big enough province or state that has no Mythic yet. Returns their index."""
+    out = []
+    for _, g in df.groupby("region"):
+        if len(g) >= REGION_MYTHIC_MIN and not (g["rarity"] == "Mythic").any():
+            top = most_famous_own(g)
+            df.loc[top, "rarity"], df.loc[top, "rarity_reason"] = "Mythic", "most famous in region"
+            out.append(top)
+    return out
 
 
 def tier_from_rank(pct: float, top: dict) -> str:
@@ -73,9 +97,9 @@ def main():
     if missing:
         print("Mythics not in this country:", len(missing))
     if not hit.any() and len(df):
-        own = df[df["also_in"].map(len) == 0]
-        top = (own if len(own) else df)["fame"].idxmax()
+        top = most_famous_own(df)
         df.loc[top, "rarity"], df.loc[top, "rarity_reason"] = "Mythic", "most famous in country"
+    region_mythics(df)
 
     df.to_parquet(d / "rarity.parquet")
 
