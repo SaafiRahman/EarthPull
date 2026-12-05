@@ -465,10 +465,27 @@ body:has(.atlas-root) { background: #1c1d20; }
    layout), so the swap is cheap on the slower computers the home page is for. */
 .globe-layer { position: fixed; inset: 0; z-index: 0; transition: opacity .5s ease, transform .56s cubic-bezier(.4,0,.2,1); }
 .globe-layer.is-out { opacity: 0; transform: scale(1.06); pointer-events: none; }
-/* The slide (globeSetting.ts, 2026-12-05): off to the right, speeding up as it goes; back in, slowing as it lands */
+/* Without View Transitions the globe slides off to the right as the home page comes in */
 .globe-layer.is-out { opacity: 1; transform: translateX(105vw); transition: transform .52s cubic-bezier(.55,0,.8,.25); }
-.globe-layer.is-pre { transform: translateX(105vw); transition: none; pointer-events: none; }
-.globe-layer.is-in { transition: transform .7s cubic-bezier(.16,1,.3,1); }
+/* With them (globeSetting.ts inOneStep, 2026-12-05: "in tandem"): the globe is its own part of the swap and slides out
+   or in while the panels move. Only the drawn globe is named (not while it loads under the home page), and the rail
+   and top bar are named too so the sliding globe passes under them, as it does on the page */
+.is-swapping .globe-layer.is-in { view-transition-name: globe; }
+.is-swapping .h-rail { view-transition-name: rail; }
+.is-swapping .h-top { view-transition-name: topbar; }
+::view-transition-old(globe) { animation: vt-globe-out .55s cubic-bezier(.4,0,.2,1) both; }
+::view-transition-new(globe) { animation: vt-globe-in .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes vt-globe-out { to { transform: translateX(105vw); } }
+@keyframes vt-globe-in { from { transform: translateX(105vw); } }
+/* Layers during the swap as on the page: the page's background, then the globe, then every panel and bar above it */
+::view-transition-group(*) { z-index: 2; }
+::view-transition-group(root) { z-index: 0; }
+::view-transition-group(globe) { z-index: 1; }
+/* The top bar's buttons change (Show globe, then Hide globe and Filter): keep both pictures at their real size against
+   the right edge and swap them quickly, rather than stretching one over the other */
+::view-transition-old(topbar), ::view-transition-new(topbar) { width: 100%; height: 100%; object-fit: none; object-position: right top; }
+::view-transition-old(topbar) { animation: vt-out .15s ease both; }
+::view-transition-new(topbar) { animation: vt-in .25s ease .15s both; }
 .hm-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background: radial-gradient(60% 70% at 58% 40%, #25272b 0%, #1c1d20 75%); transition: opacity .45s ease; }
 .hm-layer.is-out { opacity: 0; transition-duration: .5s; }

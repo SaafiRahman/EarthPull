@@ -57,15 +57,12 @@ export function renderer(): 'none' | 'software' | 'gpu' {
  *   to home:      the home page mounts below its place ('pre'), the globe fades and grows away ('out'), the home
  *                 page's entrance plays with its parts one after another, then the globe is removed (its WebGL freed).
  * With reduced motion the CSS makes each step instant.
- * Where the browser has View Transitions (most): two steps one after the other (developer, 2026-12-05: "the globe slides
- * off the screen and then the panels expand, and then in reverse"). Hiding: the globe slides off to the right ('out'),
- * then the panels grow into the home page. Showing: once the globe has drawn, the panels shrink back to their places
- * with the globe still off to the right ('pre'), then it slides in ('in').
+ * Where the browser has View Transitions (most), it is one step: the globe slides off to the right while the panels grow
+ * into the home page, and back (developer, 2026-12-05: "the globe slides off the screen and then the panels expand",
+ * then "should happen in tandem"). The globe is its own part of the transition (hud.css, view-transition-name globe).
  */
 export type Phase = 'pre' | 'wait' | 'in' | 'out'
 const OUT_MS = 560
-/** The globe's slide off or on (hud.css .globe-layer); the panels' move is the View Transition's .55 s */
-const SLIDE_MS = 520
 
 /** One smooth step for the whole page (developer, 2026-12-05: the swap "isn't smooth enough"): the browser's View
  *  Transitions take a picture of the page, make the change, and animate between the two on the graphics card. The
@@ -80,19 +77,14 @@ function inOneStep(change: () => void): Promise<void> {
 export function useGlobeSwap(g: Globe | null): { map: Phase | null; home: Phase | null; mapReady: () => void } {
   const [map, setMap] = useState<Phase | null>(g === 'full' ? 'in' : null)
   const [home, setHome] = useState<Phase | null>(g === 'full' ? null : 'in')
-  const first = useRef(true), timers = useRef<number[]>([]), waiting = useRef(false), turn = useRef(0)
+  const first = useRef(true), timers = useRef<number[]>([]), waiting = useRef(false)
   const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)) }
-  const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; turn.current++ }
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
   const reveal = useCallback(() => {
     if (!waiting.current) return
     waiting.current = false
     clear()
-    if (smooth()) {
-      const t = turn.current
-      // the slide starts once the panels have settled (and not if the player switched back meanwhile)
-      void inOneStep(() => { setMap('pre'); setHome(null) }).then(() => requestAnimationFrame(() => { if (turn.current === t) setMap('in') }))
-      return
-    }
+    if (smooth()) { void inOneStep(() => { setMap('in'); setHome(null) }); return }
     setMap('in'); setHome((h) => (h ? 'out' : null))
     later(() => setHome(null), OUT_MS)
   }, [])
@@ -105,11 +97,7 @@ export function useGlobeSwap(g: Globe | null): { map: Phase | null; home: Phase 
       later(reveal, 5000)
     } else {
       waiting.current = false
-      if (smooth()) {
-        setMap((m) => (m ? 'out' : null))
-        later(() => inOneStep(() => { setHome('in'); setMap(null) }), SLIDE_MS)
-        return clear
-      }
+      if (smooth()) { void inOneStep(() => { setHome('in'); setMap(null) }); return clear }
       // 'pre' plays a CSS entrance as soon as the page is drawn (no waiting on extra frames, which take long on the
       // slow computers that hide the globe)
       setHome('pre'); setMap((m) => (m ? 'out' : null))
