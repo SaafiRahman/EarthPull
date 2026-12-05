@@ -1,0 +1,128 @@
+/* Profiles (2026-12-05, the "display case" mock): Profile.tsx and Showcase.tsx.
+   A ring avatar and name; six cards behind glass on felt; one engraved line of numbers; a rarity bar and medals. */
+.pf-page { background: #17181b; }
+.pf-over { z-index: 40; }
+.pf { max-width: 1680px; margin: 0 auto; padding: 42px clamp(20px, 4vw, 80px) 56px; }
+.pf-close { position: fixed; top: 16px; right: 18px; z-index: 2; }
+.pf-center { padding-top: 30vh; text-align: center; }
+
+.pf-top { display: flex; align-items: center; gap: 22px; }
+.pf-av { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: 900 28px "Public Sans", system-ui, sans-serif; color: #1c1d20;
+  background: conic-gradient(from 210deg, #ff7a3d, #f3b63f, #ff5f8f, #ff7a3d); box-shadow: 0 0 0 4px #17181b, 0 0 0 5px rgba(255,122,61,.6); }
+.pf-who { min-width: 0; }
+.pf-who h1 { margin: 0; font: 900 40px/1.05 "Public Sans", system-ui, sans-serif; color: #fff; overflow-wrap: anywhere; }
+.pf-who p { margin: 6px 0 0; font-size: 14.5px; color: #a3a6ab; }
+.pf-private { color: #6f7378; }
+.pf-act { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.pf-act .mk-ghost { height: 38px; gap: 7px; }
+
+/* The case: glass, a light from above, felt the cards stand on */
+.pf-case { position: relative; margin-top: 34px; padding: 44px 60px 0; overflow: hidden;
+  background: linear-gradient(#3a1f24, #2a1519) bottom / 100% 88px no-repeat, linear-gradient(180deg, #24262b 0%, #1e2024 70%, #15161a 100%); border: 1px solid rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -60px 80px rgba(0,0,0,.45), 0 30px 60px rgba(0,0,0,.45); }
+.pf-case::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255,255,255,.07) 0 18%, transparent 18% 60%, rgba(255,255,255,.04) 60% 64%, transparent 64%); }
+.pf-case::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 140px; pointer-events: none; background: radial-gradient(ellipse 50% 100% at 50% 0, rgba(255,240,215,.14), transparent); }
+.pf-row { --cols: 6; --gap: 30px; position: relative; z-index: 1; display: grid; grid-template-columns: repeat(min(var(--n, 6), var(--cols)), calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols))); justify-content: center; gap: 0 var(--gap); align-items: end; }
+.pf-slot { position: relative; padding-bottom: 52px; }
+/* each slot's felt runs into its neighbours', so a row stands on one ledge */
+.pf-slot::before { content: ""; position: absolute; left: -15px; right: -15px; bottom: 0; height: 88px; z-index: -1;
+  background: linear-gradient(#3a1f24, #2a1519); box-shadow: inset 0 8px 14px rgba(0,0,0,.5); }
+.pf-card { position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; box-shadow: 0 14px 18px rgba(0,0,0,.6); }
+button.pf-card { cursor: pointer; }
+.pf-slot small { display: block; margin-top: 12px; text-align: center; font: 700 11.5px "Public Sans", system-ui, sans-serif; letter-spacing: .06em; color: #d9c9a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-slot.is-empty .pf-ph { display: block; aspect-ratio: 5 / 7; border: 1px dashed rgba(236,236,234,.12); }
+.pf-slot.is-empty::after { content: ""; display: block; height: 26px; }
+.pf-empty { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 70px 20px 80px; text-align: center; color: #a3a6ab; }
+.pf-empty b { font: 900 22px "Public Sans", system-ui, sans-serif; color: #fff; }
+.pf-empty .mk-cta { margin-top: 8px; }
+.pf-case:has(.pf-empty)::after { height: 100%; }
+
+.pf-eng { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px 60px; margin: 30px 0 8px; font: 800 12px "Public Sans", system-ui, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #8d8f95; }
+.pf-eng b { margin-right: 8px; font-size: 18px; letter-spacing: 0; color: #fff; }
+
+.pf-under { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px 80px; margin-top: 40px; }
+.pf-under.is-one { grid-template-columns: minmax(0, 900px); justify-content: center; }
+.pf-lbl { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 16px; font: 800 11.5px "Public Sans", system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #a3a6ab; }
+.pf-all { font: 700 12.5px "Public Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: #ececea; text-decoration: underline; }
+.pf-spec { display: flex; gap: 3px; height: 12px; }
+.pf-spec i { display: block; min-width: 4px; }
+.pf-spk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px; }
+.pf-spk b { display: block; font: 900 22px "Public Sans", system-ui, sans-serif; color: #fff; }
+.pf-spk span { display: flex; align-items: center; gap: 6px; font: 700 12.5px "Public Sans", system-ui, sans-serif; color: #ececea; }
+.pf-spk span i { width: 8px; height: 8px; border-radius: 50%; }
+.pf-spk small { font-size: 11.5px; color: #7d8187; }
+.pf-wait { color: #8d8f95; font-size: 14px; }
+
+.pf-medals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 26px; }
+.pf-medals li { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.pf-medals li > i { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 900 17px "Public Sans", system-ui, sans-serif; font-style: normal; color: #1c1d20;
+  background: radial-gradient(circle at 35% 30%, #fff9, transparent 45%), var(--m); box-shadow: 0 0 0 3px #17181b, 0 0 0 4px var(--m); }
+.pf-medals li:not(.is-got) > i { filter: saturate(.3) brightness(.75); }
+.pf-medals span { min-width: 0; }
+.pf-medals b { display: block; font: 800 14px "Public Sans", system-ui, sans-serif; color: #fff; }
+.pf-medals small { font-size: 12px; color: #a3a6ab; }
+.pf-medals em { display: block; margin-top: 6px; height: 3px; width: 120px; background: rgba(236,236,234,.1); }
+.pf-medals em i { display: block; height: 100%; background: var(--m); }
+
+/* Any player's name opens their profile */
+.pl-name { padding: 0; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: rgba(236,236,234,.35); text-underline-offset: 3px; cursor: pointer; }
+.pl-name:hover { color: #fff; text-decoration-color: #ff7a3d; }
+
+/* Settings, behind one button */
+.pf-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(12,12,14,.66); }
+.pf-scrim.is-side { place-items: stretch end; padding: 0; }
+.pf-set { width: min(460px, 100vw); height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 24px; background: #1e1f23; border-left: 1px solid rgba(236,236,234,.12); }
+.pf-set header { display: flex; align-items: center; justify-content: space-between; }
+.pf-set h2 { margin: 0; font: 900 24px "Public Sans", system-ui, sans-serif; color: #fff; }
+
+/* The showcase picker */
+.pf-ed { width: min(1200px, 100%); height: min(880px, calc(100dvh - 48px)); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 16px; padding: 24px 26px; background: #1e1f23; border: 1px solid rgba(236,236,234,.14); }
+.pf-ed-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pf-ed-head h2 { margin: 0; font: 900 24px "Public Sans", system-ui, sans-serif; color: #fff; }
+.pf-ed-head p { margin: 4px 0 0; font-size: 14px; color: #a3a6ab; }
+.pf-ed-shelf { display: grid; grid-template-columns: repeat(6, minmax(0, 96px)); gap: 14px; padding: 14px 16px 18px; background: linear-gradient(transparent 70%, #2a1519 70%), #1a1b1f; border: 1px solid rgba(255,255,255,.08); }
+.pf-ed-slot { position: relative; aspect-ratio: 5 / 7; display: block; }
+.pf-ed-slot.is-empty { border: 1px dashed rgba(236,236,234,.2); }
+.pf-ed-slot b { position: absolute; left: 4px; top: 4px; min-width: 20px; height: 20px; display: grid; place-items: center; font: 900 11.5px "Public Sans", system-ui, sans-serif; color: #1c1d20; background: #ececea; }
+.pf-ed-slot.is-empty b { color: #8d8f95; background: transparent; }
+.pf-ed-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-width: 0; }
+.pf-ed-bar .at-chips { min-width: 0; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+.pf-ed-find { flex: 0 1 320px; }
+.pf-ed-grid { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; align-content: start; padding: 2px; }
+.pf-ed-cell { position: relative; display: block; aspect-ratio: 5 / 7; transition: opacity .15s; }
+.pf-ed-cell.on { outline: 3px solid #ff7a3d; outline-offset: 2px; }
+.pf-ed-cell:disabled { opacity: .35; cursor: default; }
+.pf-ed-n { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; display: grid; place-items: center; font: 900 13px "Public Sans", system-ui, sans-serif; color: #1c1d20; background: #ff7a3d; }
+.pf-ed-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.pf-ed-foot > span { margin-right: auto; }
+.pf-err { color: #ff8a8a; font-size: 14px; }
+
+@media (max-width: 1280px) {
+  .pf-case { padding: 36px 36px 0; }
+  .pf-row { --gap: 20px; }
+  .pf-slot::before { left: -10px; right: -10px; }
+  .pf-under { grid-template-columns: 1fr; }
+}
+@media (max-width: 899px) {
+  .pf { padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
+  .pf-top { flex-wrap: wrap; gap: 14px; }
+  .pf-av { width: 52px; height: 52px; font-size: 22px; }
+  .pf-who h1 { font-size: 28px; }
+  .pf-act { margin-left: 0; width: 100%; justify-content: flex-start; }
+  .pf-act .h-close { position: absolute; top: 14px; right: 12px; }
+  .pf-case { padding: 24px 18px 0; margin-top: 22px; }
+  .pf-row { --cols: 3; --gap: 14px; }
+  .pf-slot { padding-bottom: 40px; }
+  .pf-slot::before { left: -7px; right: -7px; height: 70px; }
+  .pf-row > .pf-slot:nth-child(3n+1)::before { left: -18px; } .pf-row > .pf-slot:nth-child(3n)::before { right: -18px; }
+  .pf-case { background-size: 100% 70px, auto; }
+  .pf-slot small { font-size: 10px; letter-spacing: .02em; }
+  .pf-eng { gap: 10px 26px; }
+  .pf-spk { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 0; }
+  .pf-medals { grid-template-columns: 1fr; }
+  .pf-ed { padding: 18px 14px; height: 100dvh; }
+  .pf-ed-shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 10px; }
+  .pf-ed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pf-scrim { padding: 0; }
+}

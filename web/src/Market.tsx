@@ -2,6 +2,7 @@
 // (SellBox). Listings are anonymous (developer, 2026-12-03: no usernames for now). Real game only; the browser demo has
 // no other players. Two pages beside the side rail since the full redesign (2026-12-03, design canvas "Shop" and
 // "Market"): Packs (the shop) and Market (cards for sale, your listings); the globe is hidden under them.
+import { PlayerName } from './Showcase'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CardFace } from './Card'
 import { LIMITED, ODDS, PREMIUM_ODDS, TIERS, VARIANTS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
@@ -274,7 +275,7 @@ function Grid({ pool, rows, empty, render }: { pool: Pool; rows: Listing[] | nul
         return (
           <li key={l.id} className="mk-item">
             <div className="aspect-[5/7]"><CardFace pool={pool} card={card} serial={l.serial} foil={l.foil} variant={l.variant} size="sm" /></div>
-            <p className="mk-small mk-meta"><span>{serialText(l) || ' '}</span>{l.sellerName ? <span className="mk-seller">{l.sellerName}</span> : null}</p>
+            <p className="mk-small mk-meta"><span>{serialText(l) || ' '}</span>{l.sellerName ? <span className="mk-seller"><PlayerName name={l.sellerName} /></span> : null}</p>
             {render(l)}
           </li>
         )

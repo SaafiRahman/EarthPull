@@ -37,7 +37,8 @@ export async function setUsername(db: Firestore, uid: string, raw: unknown): Pro
     const old = u.data()?.usernameLower as string | undefined
     if (old && old !== lower) tx.delete(db.doc(`usernames/${old}`))
     tx.set(claim, { uid, at: FieldValue.serverTimestamp() })
-    tx.set(user, { username: name, usernameLower: lower }, { merge: true })
+    // `since` (2026-12-05, public profiles): when the player first picked a name, shown as "Exploring since"
+    tx.set(user, { username: name, usernameLower: lower, ...(u.data()?.since ? {} : { since: Date.now() }) }, { merge: true })
   })
   return name
 }

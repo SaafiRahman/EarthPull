@@ -17,6 +17,7 @@ import { Cost, TwoStep, StarIcon } from './Market'
 import { useMarket } from './marketData'
 import { discovered, stampOf, type GameState } from './game'
 import { fitTo } from './WorldMap'
+import { Glossary } from './Glossary'
 import './pages.css'
 
 gsap.registerPlugin(useGSAP)
@@ -24,6 +25,7 @@ gsap.registerPlugin(useGSAP)
 const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const EASE_IN = 'power3.out'
 const DEAL_MAX = 24 // only the first screenful is dealt; cards further down are already in place
+const EVERY_MAX = 480 // Every card: places on one page (2026-12-05)
 const DRAW_PER_FRAME = 6 // card faces drawn per frame (see `want`)
 const fmt = fmtInt
 
@@ -69,6 +71,16 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     })
     return [...held, ...gone]
   }, [pool, state])
+  // Every card (developer, 2026-12-05: "glossary where you can check out every card in the game"): the places you
+  // never found join the list, greyed out; tapping one opens the side panel (Glossary.tsx) to request or buy it
+  const [every, setEvery] = useState(false)
+  const all = useMemo(() => {
+    if (!every) return owned
+    const had = new Set(owned.map((o) => o.card.id))
+    const missing: OwnedCard[] = pool.cards.filter((c) => !had.has(c.id)).map((card) => ({ key: `all:${card.id}`, card, serial: null, copies: 0, at: 0, hometown: false, foil: false, each: [], missing: true }))
+    return [...owned, ...missing]
+  }, [every, owned, pool])
+  const [glossed, setGlossed] = useState<OwnedCard | null>(null)
   const tree = useMemo(() => buildTree(pool, owned), [pool, owned])
   const places = useMemo(() => new Set(owned.map((o) => o.card.id)).size, [owned])
 
@@ -112,13 +124,15 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   }, [tree])
   const cur = country ? tree.find((c) => c.code === country) : undefined
   const needle = find.trim().toLowerCase()
-  const shown = useMemo(() => owned
+  const matched = useMemo(() => all
     .filter((o) => (!country || (pool.regions[o.card.region]?.country ?? o.card.region.slice(0, 2)) === country) && (!region || o.card.region === region)
-      && (!tiers.length || tiers.includes(o.card.tier)) && (!variants.length || variants.includes(o.variant ?? (o.foil ? 'foil' : 'plain'))) && (!localOnly || !!o.local) && (!starredOnly || o.each.some((c) => c.fav)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (!ownedOnly || !o.gone))
+      && (!tiers.length || tiers.includes(o.card.tier)) && (!variants.length || variants.includes(o.variant ?? (o.foil ? 'foil' : 'plain'))) && (!localOnly || !!o.local) && (!starredOnly || o.each.some((c) => c.fav)) && (!needle || o.card.label.toLowerCase().includes(needle)) && (every || !ownedOnly || !o.gone))
     .sort((a, b) => sort === 'name' ? a.card.label.localeCompare(b.card.label)
       : sort === 'new' ? b.at - a.at
-        : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at),
-  [owned, pool, country, region, tiers, variants, localOnly, starredOnly, needle, sort, ownedOnly])
+        : TIERS.indexOf(b.card.tier) - TIERS.indexOf(a.card.tier) || variantRank(b.foil ? 'foil' : b.variant) - variantRank(a.foil ? 'foil' : a.variant) || b.at - a.at || a.card.num - b.card.num),
+  [all, pool, country, region, tiers, variants, localOnly, starredOnly, needle, sort, ownedOnly, every])
+  // Every card can be 86,371 places: a page shows the first EVERY_MAX; a country, region or search narrows it
+  const shown = useMemo(() => (every ? matched.slice(0, EVERY_MAX) : matched), [every, matched])
   // Scroll view: one group per region, in the contents panel's order
   const groups = useMemo(() => {
     const by = new Map<string, OwnedCard[]>()
@@ -199,7 +213,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     scroller.current?.scrollTo({ top: 0 })
     stopMotion(box.current!) // the exit's hidden end state, on every card React kept (dealt again or not)
     deal(box.current!.querySelectorAll('.deal'), 0)
-  }, { scope: box, dependencies: [country, region, tiers, variants, localOnly, starredOnly, sort, size, ownedOnly] })
+  }, { scope: box, dependencies: [country, region, tiers, variants, localOnly, starredOnly, sort, size, ownedOnly, every] })
   // A country opening: its regions unroll and run down one by one
   useGSAP(() => {
     if (!expanded || REDUCE) return
@@ -253,13 +267,14 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
   }
   useEffect(() => { if (!sellMsg) return; const t = setTimeout(() => setSellMsg(''), 5000); return () => clearTimeout(t) }, [sellMsg])
   const card = (o: OwnedCard, cls: string, lazy: boolean) => (
-    <Cell key={o.key} pool={pool} o={o} cls={cls} lazy={lazy} drawn={seen.has(o.key)} deal={dealt++ < DEAL_MAX} stamp={stampOf(o, state)} onOpen={picking ? togglePick : setOpen}
+    <Cell key={o.key} pool={pool} o={o} cls={cls} lazy={lazy} drawn={seen.has(o.key)} deal={dealt++ < DEAL_MAX} stamp={stampOf(o, state)} yours={every && !o.missing && !o.gone}
+      onOpen={picking ? togglePick : (x) => (x.missing || x.gone ? setGlossed(x) : setOpen(x))}
       pick={picking ? (!sellOf(o).length ? 'no' : picked.has(o.key) ? 'on' : 'off') : undefined} />
   )
 
   const bar = (found: number, total: number) => <i className="at-bar" style={{ '--f': `${Math.max(1.5, (found / Math.max(1, total)) * 100)}%` } as CSSProperties} />
   return (
-    <div ref={box} className="h-page at-page" aria-label="Your atlas">
+    <div ref={box} className={`h-page at-page ${glossed ? 'has-gl' : ''}`} aria-label="Your atlas">
       <aside className={`at-contents ${whereOpen ? 'is-open' : ''}`}>
         <p className="at-label row-in">Contents</p>
         <label className="at-field row-in"><Icon i="search" /><input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Find a country or region" aria-label="Find a country or region" /></label>
@@ -300,8 +315,14 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
             use as pills, and the selling tools. */}
         <header className="atb-head">
           <div className="atb-title">
-            <h1>Atlas</h1>
-            <p><b>{fmt(places)}</b> of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · <b>{scope}</b></> : null}</p>
+            <div className="gl-titlerow"><h1>Atlas</h1>
+              <div className="gl-seg" role="group" aria-label="Show">
+                {([[false, 'Mine'], [true, 'Every card']] as const).map(([v, label]) => (
+                  <button key={label} aria-pressed={every === v} className={`press ${every === v ? 'on' : ''}`} onClick={() => { if (every !== v) change(() => { setEvery(v); setPicking(false); setPicked(new Set()); if (!v) setGlossed(null) }) }}>{label}</button>
+                ))}
+              </div>
+            </div>
+            <p><b>{fmt(places)}</b> of {fmt(pool.cards.length)} places found{scope !== 'all places' ? <> · <b>{scope}</b></> : null}{every ? ' · greyed ones you haven’t found yet' : ''}</p>
             <i className="atb-progress" aria-hidden><i style={{ width: `${Math.max(0.6, (places / pool.cards.length) * 100)}%` }} /></i>
           </div>
           {stamps}
@@ -311,7 +332,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           <button className="at-where-btn press" onClick={() => setWhereOpen(true)} aria-label="Choose a country or region">
             <span>{scope === 'all places' ? 'All places' : scope}</span><Icon i="chev" />
           </button>
-          <label className="at-field atb-find"><Icon i="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search your places" aria-label="Search your places" /></label>
+          <label className="at-field atb-find"><Icon i="search" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={every ? 'Search every place' : 'Search your places'} aria-label={every ? 'Search every place' : 'Search your places'} /></label>
           <Menu label="Rarity" count={tiers.length} items={TIERS.map((t) => ({ key: t, label: t, dot: <i className={`at-dot at-dot-${t.toLowerCase()}`} />, on: tiers.includes(t) }))}
             onToggle={(t) => change(() => { setTiers(tiers.includes(t as Tier) ? tiers.filter((x) => x !== t) : [...tiers, t as Tier]) })}
             onClear={tiers.length ? () => change(() => { setTiers([]) }) : undefined} />
@@ -340,7 +361,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
 
         <div className="atb-sub">
           <div className="atb-pills">
-            <span className="atb-count">{fmt(shown.length)} shown</span>
+            <span className="atb-count">{every && matched.length > shown.length ? `First ${fmt(shown.length)} of ${fmt(matched.length)}` : `${fmt(shown.length)} shown`}</span>
             <button className="atb-maplink press" onClick={showOnMap} disabled={!shown.length}><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>Show on map</button>
             <i className="atb-div" aria-hidden />
             {tiers.map((t) => <button key={t} className="atb-pill press" onClick={() => change(() => { setTiers(tiers.filter((x) => x !== t)) })} aria-label={`Remove ${t}`}><i className={`at-dot at-dot-${t.toLowerCase()}`} />{t}<b aria-hidden>×</b></button>)}
@@ -350,7 +371,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
             {!ownedOnly ? <button className="atb-pill press" onClick={() => change(() => { setOwnedOnly(true) })} aria-label="Hide sold places again"><i className="at-dot at-dot-owned" />Sold shown<b aria-hidden>×</b></button> : null}
             {tiers.length || variants.length || localOnly || starredOnly || !ownedOnly ? <button className="atb-clear" onClick={() => change(() => { setTiers([]); setVariants([]); setLocalOnly(false); setStarredOnly(false); setOwnedOnly(true) })}>Clear all</button> : null}
           </div>
-          {market ? (
+          {market && !every ? (
             <div className="atb-sell">
               {stamps ? <SellDupes pool={pool} state={state} /> : null}
               {picking ? (
@@ -366,7 +387,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           ) : null}
         </div>
 
-        {!owned.length ? (
+        {!owned.length && !every ? (
           <div className="at-scroll"><p className="at-none">Your atlas is empty. Open a pack to pull your first places.</p></div>
         ) : (
           <div ref={scroller} className={`at-scroll at-scroll-${size}`}>
@@ -376,6 +397,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
                 <div className="at-grid">{g.cards.map((o) => card(o, 'at-cell', true))}</div>
               </section>
             )) : <p className="at-none">No places match.</p>}
+            {every && matched.length > shown.length ? <p className="at-none gl-more">Showing the rarest {fmt(shown.length)} of {fmt(matched.length)}. Pick a country or region, or search, to see the rest.</p> : null}
           </div>
         )}
         {picking || sellMsg ? (
@@ -392,6 +414,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
           </div>
         ) : null}
       </div>
+      {glossed ? <Glossary key={glossed.key} pool={pool} o={glossed} state={state} onClose={() => setGlossed(null)}
+        onMap={() => { const at: [number, number] = [glossed.card.lon, glossed.card.lat]; close(); setTimeout(() => fitTo([at], 8), 60) }} /> : null}
       {open ? (
         <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)}
           onMap={() => { const at: [number, number] = [open.card.lon, open.card.lat]; close(); setTimeout(() => fitTo([at], 8), 60) }} />
@@ -443,22 +467,24 @@ function Menu({ label, count, items, onToggle, onClear }: {
   )
 }
 
-const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen, pick }: {
+const Cell = memo(function Cell({ pool, o, cls, lazy, drawn, deal, stamp, onOpen, pick, yours }: {
   pool: Pool; o: OwnedCard; cls: string; lazy: boolean; drawn: boolean; deal: boolean; stamp: Stamp | undefined; onOpen: (o: OwnedCard) => void
+  /** Every card view: tag the ones you have */ yours?: boolean
   /** Selecting to quick sell: on, off, or no (can't be quick sold); undefined when not selecting */ pick?: 'on' | 'off' | 'no'
 }) {
   return (
-    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''} ${o.gone ? 'is-gone' : ''} ${pick ? `pk-${pick}` : ''}`} onClick={() => onOpen(o)}
+    <button data-k={lazy ? o.key : undefined} className={`${cls} lift ${deal ? 'deal' : ''} ${o.gone ? 'is-gone' : ''} ${o.missing ? 'is-missing' : ''} ${pick ? `pk-${pick}` : ''}`} onClick={() => onOpen(o)}
       aria-pressed={pick ? pick === 'on' : undefined}
-      aria-label={`${o.card.label}, ${o.card.tier}${o.gone ? ', sold' : ''}${o.each.some((c) => c.fav) ? ', starred' : ''}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
+      aria-label={`${o.card.label}, ${o.card.tier}${o.missing ? ', not found yet' : ''}${o.gone ? ', sold' : ''}${o.each.some((c) => c.fav) ? ', starred' : ''}${o.variant ? `, ${VARIANT_LABEL[o.variant]}` : ''}${o.foil ? ', foil' : ''}${o.copies > 1 ? `, ${o.copies} copies` : ''}`}>
       {drawn ? <CardFace pool={pool} card={o.card} serial={o.serial} foil={o.foil} variant={o.variant} stamp={stamp} size="sm" /> : <i className="at-ph" />}
       {o.copies > 1 ? <span className="at-copies">×{o.copies}</span> : null}
       {o.gone ? <span className="at-gone">Sold</span> : null}
+      {yours ? <span className="gl-yours">Yours</span> : null}
       {o.each.some((c) => c.fav) ? <span className="at-star" aria-label="Starred"><StarIcon on /></span> : null}
       {pick && pick !== 'no' ? <span className="at-check" aria-hidden>{pick === 'on' ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="square"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}</span> : null}
     </button>
   )
-}, (a, b) => a.o === b.o && a.pick === b.pick && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool
+}, (a, b) => a.o === b.o && a.pick === b.pick && a.yours === b.yours && a.drawn === b.drawn && a.deal === b.deal && a.cls === b.cls && a.lazy === b.lazy && a.pool === b.pool
   && a.stamp?.kind === b.stamp?.kind && a.stamp?.place === b.stamp?.place && a.stamp?.date === b.stamp?.date)
 
 // Card and row motion uses the browser's Web Animations API, not GSAP (2026-12-02, the Atlas lagged): GSAP reads each

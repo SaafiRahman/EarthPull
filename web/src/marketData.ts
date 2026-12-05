@@ -2,7 +2,7 @@
 // (server/firestore.rules). Writes only go through the server (remote.ts MarketCalls). The queries match the indexes in
 // server/firestore.indexes.json.
 import { createContext, useContext, useEffect, useState } from 'react'
-import { collection, getFirestore, limit, onSnapshot, orderBy, query, where, type QueryConstraint, type Timestamp } from 'firebase/firestore'
+import { collection, doc, getCountFromServer, getFirestore, limit, onSnapshot, orderBy, query, where, type QueryConstraint, type Timestamp } from 'firebase/firestore'
 import { VARIANT_LABEL, type Tier, type Variant } from './data'
 import { firebase, type MarketCalls } from './remote'
 
@@ -85,4 +85,53 @@ export function useRequests(): CardRequest[] | null {
 /** The player's own requests, open or not, newest first (the board shows the open ones) */
 export function useMyRequests(uid: string | null): CardRequest[] | null {
   return useQuery<CardRequest>(uid ? () => [where('uid', '==', uid), orderBy('at', 'desc'), limit(40)] : null, [uid], 'requests')
+}
+
+/** For the Atlas glossary (2026-12-05): how many copies of a place are for sale, and how many players ask for it */
+export function useCardDemand(cardId: string): { forSale: number; requests: number } | null {
+  const sale = useQuery(() => [where('status', '==', 'open'), where('cardId', '==', cardId), orderBy('price', 'asc'), limit(50)], [cardId])
+  const asks = useQuery<CardRequest>(() => [where('status', '==', 'open'), where('cardId', '==', cardId), limit(50)], [cardId], 'requests')
+  return sale && asks ? { forSale: sale.length, requests: asks.filter((r) => r.expiresAt > Date.now()).length } : null
+}
+
+// ---- Profiles and showcases (2026-12-05; server/functions/src/showcase.ts) ----
+
+export const SHOWCASE_MAX = 6
+export interface ShowcaseCard { pullId: string; cardId: string; tier: Tier; foil: boolean; variant?: Variant; serial: number | null }
+/** A player's public numbers (the leaderboard sheet, leaders/{uid}) */
+export interface PublicPlayer {
+  uid: string; name: string; places: number; countries: number; opened: number; rarity: number; stamps: number
+  byTier?: Record<Tier, number>; since?: number | null
+}
+
+/** A player's showcase, live. null while loading. */
+export function useShowcase(uid: string | null): ShowcaseCard[] | null {
+  const [cards, setCards] = useState<ShowcaseCard[] | null>(null)
+  useEffect(() => {
+    if (!uid) { setCards([]); return }
+    setCards(null)
+    return onSnapshot(doc(getFirestore(firebase()), 'showcases', uid), (s) => setCards((s.data()?.cards as ShowcaseCard[] | undefined) ?? []), () => setCards([]))
+  }, [uid])
+  return cards
+}
+
+/** A player by their username: their public sheet. undefined while loading, null if there is nobody by that name. */
+export function usePlayer(name: string | null): PublicPlayer | null | undefined {
+  const rows = useQuery<PublicPlayer>(name ? () => [where('name', '==', name), limit(1)] : null, [name], 'leaders')
+  if (!name) return null
+  if (!rows) return undefined
+  return rows[0] ? { ...rows[0], uid: (rows[0] as unknown as { id: string }).id } : null
+}
+
+/** Where a rarity score ranks among every player (1 = the rarest collection). */
+export function useRarityRank(score: number | null): number | null {
+  const [rank, setRank] = useState<number | null>(null)
+  useEffect(() => {
+    if (score == null) { setRank(null); return }
+    let on = true
+    getCountFromServer(query(collection(getFirestore(firebase()), 'leaders'), where('rarity', '>', score)))
+      .then((c) => { if (on) setRank(c.data().count + 1) }, () => { if (on) setRank(null) })
+    return () => { on = false }
+  }, [score])
+  return rank
 }

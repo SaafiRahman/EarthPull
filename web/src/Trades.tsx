@@ -2,6 +2,7 @@
 // sections: Requests (to you, from you, past ones), New trade (pick a player, the cards each side gives, Stamps on one side)
 // and Friends. "Trade" on a market listing opens New trade with that card asked for; Counter opens it with the request
 // turned around. The server (functions/src/trades.ts) checks everything again; this page only builds the offer.
+import { PlayerName } from './Showcase'
 import { useEffect, useMemo, useState } from 'react'
 import { CardFace } from './Card'
 import { TIERS, VARIANT_LABEL, type Pool } from './data'
@@ -105,7 +106,8 @@ const ENDED: Record<string, string> = { accepted: 'Traded', declined: 'Declined'
 /** One request from my side: what I give, what I get, and its buttons */
 function Row({ pool, t, me, past, children }: { pool: Pool; t: Trade; me: string; past?: boolean; children?: React.ReactNode }) {
   const mine = t.from === me
-  const other = (mine ? t.toName : t.fromName) ?? 'A player'
+  const otherName = mine ? t.toName : t.fromName
+  const other = otherName ? <PlayerName name={otherName} /> : 'A player'
   const [give, get] = mine ? [t.give, t.get] : [t.get, t.give]
   const [giveS, getS] = mine ? [t.giveStamps, t.getStamps] : [t.getStamps, t.giveStamps]
   return (
@@ -288,7 +290,7 @@ function Friends({ m, rows, onTrade }: { m: MarketCtx; rows: Friendship[] | null
       {asked.length ? (
         <section className="tr-sec"><h2 className="pk-h">Friend requests</h2>
           <ul className="tr-people">{asked.map((p) => (
-            <li key={p.f.id}><b>{p.name ?? 'A player'}</b>
+            <li key={p.f.id}><b>{p.name ? <PlayerName name={p.name} /> : 'A player'}</b>
               <button className="mk-cta press" onClick={act(() => m.calls.answerFriend(p.uid, true), `You and ${p.name} are friends now.`)}>Accept</button>
               <button className="mk-ghost press" onClick={act(() => m.calls.answerFriend(p.uid, false), 'Declined.')}>Decline</button>
             </li>))}</ul>
@@ -297,7 +299,7 @@ function Friends({ m, rows, onTrade }: { m: MarketCtx; rows: Friendship[] | null
       {rows ? (
         <section className="tr-sec"><h2 className="pk-h">Friends</h2>
           {pals.length ? <ul className="tr-people">{pals.map((p) => (
-            <li key={p.f.id}><b>{p.name ?? 'A player'}</b>
+            <li key={p.f.id}><b>{p.name ? <PlayerName name={p.name} /> : 'A player'}</b>
               <button className="mk-cta press" disabled={!p.name} onClick={() => p.name && onTrade(p.name)}>Trade</button>
               <TwoStep label="Remove" confirm="Tap again to remove" className="mk-ghost press" danger onGo={act(() => m.calls.answerFriend(p.uid, false), `Removed ${p.name ?? 'them'}.`)} />
             </li>))}</ul> : <p className="mk-empty tr-empty">No friends yet. Add someone by their username.</p>}
@@ -306,7 +308,7 @@ function Friends({ m, rows, onTrade }: { m: MarketCtx; rows: Friendship[] | null
       {sent.length ? (
         <section className="tr-sec"><h2 className="pk-h">Waiting for them</h2>
           <ul className="tr-people">{sent.map((p) => (
-            <li key={p.f.id}><b>{p.name ?? 'A player'}</b><span className="mk-small">Request sent</span>
+            <li key={p.f.id}><b>{p.name ? <PlayerName name={p.name} /> : 'A player'}</b><span className="mk-small">Request sent</span>
               <button className="mk-ghost press" onClick={act(() => m.calls.answerFriend(p.uid, false), 'Request cancelled.')}>Cancel</button>
             </li>))}</ul>
         </section>

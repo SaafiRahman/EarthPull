@@ -17,6 +17,8 @@ import { Bell } from './Notices'
 import { Goals } from './Goals'
 import { MapFilterButton, applyFilter, isFiltered, useMapFilter } from './MapFilter'
 import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
+import { PlayerContext, PlayerProfile } from './Showcase'
+import type { Draft } from './Trades'
 import { Profile } from './Profile'
 import './hud.css'
 import { WorldMap, fitTo } from './WorldMap'
@@ -55,6 +57,10 @@ export default function App() {
   // Trades live on the Market page's Trades tab (developer, 2026-12-04). An alert opens it; each time starts it afresh
   const [tradeN, setTradeN] = useState(0) // 0: the Market opens on For sale
   const toTrades = useCallback(() => { setMapCard(null); setTradeN((n) => n + 1); setSection('market') }, [])
+  // Any player's name opens their profile (2026-12-05, Showcase.tsx); "Trade with" starts a trade on the Trades tab
+  const [player, setPlayer] = useState<string | null>(null)
+  const [tradeDraft, setTradeDraft] = useState<Draft | null>(null)
+  const tradeWith = useCallback((to: string, pullId?: string) => { setPlayer(null); setTradeDraft({ to, get: pullId ? [pullId] : undefined }); toTrades() }, [toTrades])
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook; spec?: PackSpec } | null>(null)
@@ -226,6 +232,7 @@ export default function App() {
 
   return (
     <MarketContext.Provider value={market}>
+    <PlayerContext.Provider value={setPlayer}>
     <div className={`dir-a atlas-root ${swap.home && section === 'map' && !packOpen ? 'is-home' : ''}`}>
       {/* Hidden, not removed, under a full page or a pack without the tour (developer, 2026-12-03: hide the globe under the
           other pages). Measured: a still globe costs nothing per frame, but hidden it isn't drawn at all, and it comes
@@ -244,8 +251,8 @@ export default function App() {
       ) : null}
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setSection(s) }} hide={market ? [] : ['packs', 'market']}
-            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={toTrades} /> : null} />
+          <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setTradeDraft(null); setPlayer(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
+            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={() => { setTradeDraft(null); toTrades() }} /> : null} />
           {section === 'map' ? <div className="h-top">
             {globe ? <GlobeButton on={globe === 'full'} waiting={swap.map === 'wait'} /> : null}
             {globe === 'full' && swap.map === 'in' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
@@ -290,7 +297,7 @@ export default function App() {
           onSkip={() => setAskHere(false)} />
       ) : null}
       {(section === 'packs' || section === 'market') && market ? <Market key={`${section}${tradeN}`} pool={pool} start={section === 'packs' ? 'packs' : tradeN ? 'trades' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
-        free={{ state, location: remote.location, onOpen: openFree }} /> : null}
+        draft={tradeN ? tradeDraft : null} free={{ state, location: remote.location, onOpen: openFree }} /> : null}
       {section === 'achievements' && achStats ? (
         <Achievements stats={achStats} opened={state.opened} earned={achEarned} live={LIVE} onClose={toMap} uid={LIVE ? remote.user?.uid : undefined} demoYou={demoYou} />
       ) : null}
@@ -305,7 +312,9 @@ export default function App() {
           <div className="h-row"><span>Demo collection<small>Kept in this browser only</small></span><ResetButton onReset={reset} /></div>
         )} />
       ) : null}
+      {player ? <PlayerProfile key={player} pool={pool} name={player} me={remote.username} onClose={() => setPlayer(null)} onTrade={market ? tradeWith : undefined} demo={!LIVE} /> : null}
     </div>
+    </PlayerContext.Provider>
     </MarketContext.Provider>
   )
 }

@@ -9,6 +9,8 @@ export interface OwnedCard {
   each: Copy[]
   /** Discovered but no copy left (sold): shown faded in the Atlas (2026-12-03) */
   gone?: boolean
+  /** Never found: the Atlas's Every card glossary shows it greyed out (2026-12-05) */
+  missing?: boolean
 }
 export interface Copy { pullId: string; serial: number | null; listing?: string; fav?: boolean }
 

@@ -2,6 +2,7 @@
 // discovered"). A tab of the Awards page. The real game reads the server's public score sheets (leaders/{uid}, kept
 // by server/functions/src/leaders.ts): the top 50 of the chosen board, and your own place even when you're further
 // down. The demo has made-up players around you. Styles in pages.css (.lb-*).
+import { PlayerName } from './Showcase'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { collection, doc, getCountFromServer, getDoc, getDocs, getFirestore, limit, orderBy, query, where } from 'firebase/firestore'
 import type { Stats } from './awards'
@@ -56,7 +57,7 @@ function Row({ l, i, board, me }: { l: Leader; i: number; board: Board; me: bool
   return (
     <li className={`lb-row ${me ? 'is-me' : ''} ${i < 3 ? 'is-podium' : ''}`} style={i < 3 ? ({ '--m': MEDAL[3 - i] } as CSSProperties) : undefined}>
       <span className="lb-rank tabular-nums">{i < 3 ? <i aria-hidden /> : null}{(i + 1).toLocaleString('en-US')}</span>
-      <span className="lb-name">{l.name}{me && l.name !== 'You' ? <small>You</small> : null}</span>
+      <span className="lb-name">{me ? l.name : <PlayerName name={l.name} />}{me && l.name !== 'You' ? <small>You</small> : null}</span>
       {board === 'rarity' ? (
         <span className="lb-tiers tabular-nums" aria-label={`${l.mythic} Mythic, ${l.legendary} Legendary, ${l.epic} Epic`}>
           {l.mythic ? <span className="lb-t lb-t-mythic">{l.mythic} Mythic</span> : null}

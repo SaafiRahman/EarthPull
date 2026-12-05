@@ -14,6 +14,7 @@ import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, clo
 import { syncAchievements as syncAch } from './achievements.js'
 import { refreshLeader } from './leaders.js'
 import { cancelRequest, expireRequests, fillRequest, postRequest } from './requests.js'
+import { dropShowcased, setShowcase as saveShowcase } from './showcase.js'
 
 initializeApp()
 const db = getFirestore()
@@ -243,6 +244,22 @@ export const request = onCall(OPTS, async (req) => {
 
 /** Every hour, close requests past their time and give their Stamps back. */
 export const expireOldRequests = onSchedule('every 60 minutes', async () => { await expireRequests(db) })
+
+// ---- Showcases (developer, 2026-12-05; showcase.ts) ----
+
+/** Set your showcase: `pullIds`, up to 6 of your cards in order. Returns { cards }. */
+export const setShowcase = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return { cards: await market(() => saveShowcase(db, uid, req.data?.pullIds)) }
+})
+
+/** A showcased copy that changes owner or is deleted leaves its old owner's showcase. Only showcased copies do work. */
+export const keepShowcases = onDocumentWritten('pulls/{id}', async (e) => {
+  const before = e.data?.before.data(), after = e.data?.after.data()
+  if (!before?.showcased) return
+  if (after && after.uid === before.uid) return
+  await dropShowcased(db, before.uid as string, e.params.id, !!after)
+})
 
 /** Achievements (achievements.ts): build the player's totals from their history if they aren't kept yet (players from
  *  before achievements), paying every step already reached. The game calls it after sign-in; a no-op after the first

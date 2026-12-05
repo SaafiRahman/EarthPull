@@ -136,6 +136,7 @@ export interface MarketCalls {
   cancelRequest: (id: string) => Promise<void>
   fillRequest: (id: string, pullId: string) => Promise<number> // resolves with the Stamps earned, after the fee
   sweepRequests: () => Promise<void> // close your own requests past their time
+  setShowcase: (pullIds: string[]) => Promise<void> // your profile's showcase, up to 6 of your cards in order (2026-12-05)
 }
 
 /** One card in a trade, as the server stores it in the request */
@@ -161,7 +162,7 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
  * changes nothing, but it starts the server, so the real call a moment later finds it running. Sent when the game
  * loads and every 5 minutes while the tab is open.
  */
-const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'proposeTrade', 'answerTrade', 'playerCards', 'syncAchievements', 'request']
+const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'proposeTrade', 'answerTrade', 'playerCards', 'syncAchievements', 'request', 'setShowcase']
 function warmUp() {
   const project = import.meta.env.VITE_FIREBASE_PROJECT_ID
   if (!LIVE || !project) return
@@ -190,6 +191,7 @@ const MARKET: MarketCalls = {
   cancelRequest: async (id) => { await call('request', { how: 'cancel', id }) },
   fillRequest: async (id, pullId) => (await call<{ got: number }>('request', { how: 'fill', id, pullId })).got,
   sweepRequests: async () => { await call('request', { how: 'sweep' }) },
+  setShowcase: async (pullIds) => { await call('setShowcase', { pullIds }) },
   list: async (pullId, price) => { await call('listCard', { pullId, price }) },
   cancel: async (listingId) => { await call('cancelListing', { listingId }) },
   buy: async (listingId) => { await call('buyListing', { listingId }) },

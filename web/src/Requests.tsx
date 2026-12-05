@@ -7,6 +7,7 @@
 //     accepting it closes the request and gives the set-aside Stamps back first.
 //   - Requests close after REQUEST_DAYS days, or when filled or cancelled; the Stamps come back.
 // Styles in trades.css (.rq-*).
+import { PlayerName } from './Showcase'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { imageUrl, regionName, TIERS, type Pool, type Tier, type Variant } from './data'
@@ -107,7 +108,7 @@ export function Requests({ pool, m, owned, trades, want, preview, onNotice, onTr
                   <b className="rq-name">{card.label}</b>
                   <span className="rq-what"><em>{r.tier}</em><span className={`rq-fin rq-fin-${r.finish}`}>{finishLabel(r.finish)}</span></span>
                   <span className="rq-price"><Cost n={r.price} /></span>
-                  <span className="rq-meta">{yours ? 'You' : r.name ?? 'A player'} · {left(r, now)}</span>
+                  <span className="rq-meta">{yours ? 'You' : r.name ? <PlayerName name={r.name} /> : 'A player'} · {left(r, now)}</span>
                 </div>
                 {counter === r.id && copy ? (
                   <Counter r={r} copy={copy} m={m} onDone={(s) => { setCounter(null); if (s) onNotice(s) }} />
@@ -170,7 +171,7 @@ function Counter({ r, copy, m, onDone }: { r: CardRequest; copy: Owned; m: Marke
  *  asked for, with which copy and the price on the right. With no search it browses the rarest places. */
 const BROWSE = 48
 const RANK: Record<Tier, number> = { Common: 0, Rare: 1, Epic: 2, Legendary: 3, Mythic: 4 }
-function PostForm({ pool, m, owned, start, onClose }: { pool: Pool; m: MarketCtx; owned: Owned[]; start: Want; onClose: (s?: string) => void }) {
+export function PostForm({ pool, m, owned, start, onClose }: { pool: Pool; m: MarketCtx; owned: Owned[]; start: Want; onClose: (s?: string) => void }) {
   const [cardId, setCard] = useState(start.cardId)
   const [finish, setFinish] = useState<Finish>(start.finish ?? 'any')
   const [q, setQ] = useState('')
