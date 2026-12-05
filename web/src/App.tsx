@@ -14,6 +14,7 @@ import { HometownLocate, HometownPicker } from './Hometown'
 import { UsernamePicker } from './Username'
 import { Bell } from './Notices'
 import { Goals } from './Goals'
+import { MapFilterButton, applyFilter, isFiltered, useMapFilter } from './MapFilter'
 import { LatestFinds, Progress, SideRail, StampsChip, type Section } from './Hud'
 import { Profile } from './Profile'
 import './hud.css'
@@ -70,11 +71,12 @@ export default function App() {
 
   const [askHere, setAskHere] = useState(false)
   const current = LIVE ? remote.state : demo
-  const owned = useMemo(() => {
-    if (!pool || !current) return []
-    const seen = new Set<string>()
-    return ownedCards(pool, current).filter((o) => (seen.has(o.card.id) ? false : (seen.add(o.card.id), true)))
-  }, [pool, current])
+  const entries = useMemo(() => (pool && current ? ownedCards(pool, current) : []), [pool, current])
+  const owned = useMemo(() => onePerPlace(entries), [entries])
+  // What the globe shows (developer, 2026-12-04: filter the cards on the globe); filtered before one-per-place, so a foil
+  // copy of a place also held plain still counts for "Foils & variants"
+  const [mapFilter, setMapFilter] = useMapFilter()
+  const onMap = useMemo(() => (isFiltered(mapFilter) ? onePerPlace(applyFilter(entries, mapFilter)) : owned), [entries, owned, mapFilter])
   // Achievements (2026-12-04): the server's totals and record in the real game (local ones until it has them), the
   // demo's worked out from its cards
   const achStats = useMemo(() => (LIVE ? remote.achievements?.stats : null) ?? (pool && current ? localStats(pool, current) : null), [pool, current, remote.achievements])
@@ -124,10 +126,10 @@ export default function App() {
     return <UsernamePicker onSave={async () => { throw new Error('That username is taken.') }} />
   }
   // Dev preview of the map's mini shop as the signed-in game shows it
-  if (import.meta.env.DEV && location.hash === '#minishop') return (
+  if (import.meta.env.DEV && (location.hash === '#minishop' || location.hash === '#minishop-staging')) return (
     <div className="dir-a atlas-root"><main className="atlas-stage">
       <PackScreen pool={pool} state={demo} onOpen={async () => []} onAddPack={() => {}} onChangeHere={() => {}} onResetLocal={() => {}} onActive={() => {}}
-        live={{ location: 'prompt', stamps: 1195 }} onShop={() => {}} onBuy={() => {}} />
+        live={{ location: 'prompt', stamps: 1195, reset: location.hash === '#minishop-staging' ? async () => {} : undefined }} onShop={() => {}} onBuy={() => {}} />
     </main></div>
   )
   if (import.meta.env.DEV && (location.hash === '#shop' || location.hash === '#market')) {
@@ -197,12 +199,13 @@ export default function App() {
       {/* Hidden, not removed, under a full page or a pack without the tour (developer, 2026-12-03: hide the globe under the
           other pages). Measured: a still globe costs nothing per frame, but hidden it isn't drawn at all, and it comes
           back instantly with its camera and tiles (rebuilding it would take seconds). */}
-      <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
+      <WorldMap owned={onMap} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
           <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setSection(s) }} hide={market ? [] : ['packs', 'market']}
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={toTrades} /> : null} />
           {section === 'map' ? <div className="h-top">
+            <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} />
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}
@@ -260,6 +263,12 @@ export default function App() {
     </div>
     </MarketContext.Provider>
   )
+}
+
+/** One entry per place (the first: ownedCards puts the best copy first) */
+function onePerPlace(list: OwnedCard[]): OwnedCard[] {
+  const seen = new Set<string>()
+  return list.filter((o) => (seen.has(o.card.id) ? false : (seen.add(o.card.id), true)))
 }
 
 function skippedHome(key: string): boolean { try { return localStorage.getItem(key) === '1' } catch { return false } }
