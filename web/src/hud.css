@@ -639,3 +639,14 @@ html::view-transition { pointer-events: none; }
 /* Help and legal links under the globe-free home page (Legal.tsx, 2026-12-05) */
 .hm { flex-direction: column; gap: 10px; }
 .hm-legal { flex: none; justify-content: flex-end; }
+
+/* Top right, 2026-12-05 (developer: "too many things in the top right"): the globe switch and the map filter are one
+   joined group, Settings moved to the foot of the rail (phones: the gear joins the group, the tab bar has no room) */
+.h-tools { display: flex; align-items: stretch; }
+.h-tools > * + * { margin-left: -1px; }
+.h-tools .gb-btn:hover, .h-tools .mf-btn:hover { position: relative; z-index: 1; }
+.h-tools-set { padding: 0 13px; }
+.h-rail-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+@media (min-width: 900px) { .h-tools-set { display: none; } }
+@media (max-width: 899px) { .h-rail-set { display: none !important; } }
+@media (max-width: 899px) { .h-rail-foot:not(:has(.nt)) { display: none; } }

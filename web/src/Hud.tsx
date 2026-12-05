@@ -28,7 +28,8 @@ export function Icon({ name, className = 'h-ico' }: { name: Section; className?:
 }
 
 /** Every section in one fixed place: a rail on the left, a tab bar along the bottom on phones. */
-export function SideRail({ active, go, hide, extra }: { active: Section; go: (s: Section) => void; hide?: Section[]; /** at the foot (the bell) */ extra?: ReactNode }) {
+export function SideRail({ active, go, hide, extra, onSettings }: { active: Section; go: (s: Section) => void; hide?: Section[]; /** at the foot (the bell) */ extra?: ReactNode
+  /** Settings sits at the rail's foot on desktop (developer, 2026-12-05: too many things in the top right); phones have it in the top bar */ onSettings?: () => void }) {
   const items = (Object.keys(LABEL) as Section[]).filter((s) => !hide?.includes(s))
   return (
     <nav className="h-rail" aria-label="Sections">
@@ -38,7 +39,12 @@ export function SideRail({ active, go, hide, extra }: { active: Section; go: (s:
           <Icon name={s} />{LABEL[s]}
         </button>
       ))}
-      {extra ? <div className="h-rail-foot">{extra}</div> : null}
+      {extra || onSettings ? (
+        <div className="h-rail-foot">
+          {onSettings ? <button className="h-rail-item h-rail-set" onClick={onSettings} aria-haspopup="dialog"><GearIcon size={22} />Settings</button> : null}
+          {extra}
+        </div>
+      ) : null}
     </nav>
   )
 }

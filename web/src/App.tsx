@@ -255,12 +255,16 @@ export default function App() {
       ) : null}
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setTradeDraft(null); setPlayer(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
+          <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setTradeDraft(null); setPlayer(null); setSection(s) }} hide={market ? [] : ['packs', 'market']} onSettings={() => setSettings(true)}
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={() => { setTradeDraft(null); toTrades() }} /> : null} />
           {section === 'map' ? <div className="h-top">
-            {globe ? <GlobeButton on={globe === 'full'} waiting={swap.map === 'wait'} /> : null}
-            <button className="gb-btn h-panel press" onClick={() => setSettings(true)} aria-haspopup="dialog" title="Settings"><GearIcon /><span>Settings</span></button>
-            {globe === 'full' && swap.map === 'in' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
+            {/* The map's own tools as one joined group (developer, 2026-12-05: five separate things in a row was too many);
+                Settings joins them only on phones, where the rail is a tab bar with no room */}
+            <div className="h-tools">
+              {globe ? <GlobeButton on={globe === 'full'} waiting={swap.map === 'wait'} /> : null}
+              {globe === 'full' && swap.map === 'in' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
+              <button className="gb-btn h-panel press h-tools-set" onClick={() => setSettings(true)} aria-haspopup="dialog" aria-label="Settings" title="Settings"><GearIcon /></button>
+            </div>
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}
