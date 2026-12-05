@@ -206,7 +206,7 @@ export default function App() {
 
   return (
     <MarketContext.Provider value={market}>
-    <div className="dir-a atlas-root">
+    <div className={`dir-a atlas-root ${swap.home && section === 'map' && !packOpen ? 'is-home' : ''}`}>
       {/* Hidden, not removed, under a full page or a pack without the tour (developer, 2026-12-03: hide the globe under the
           other pages). Measured: a still globe costs nothing per frame, but hidden it isn't drawn at all, and it comes
           back instantly with its camera and tiles (rebuilding it would take seconds). */}
