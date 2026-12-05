@@ -147,8 +147,8 @@ export async function reportListing(db: Firestore, uid: string, listingId: strin
 
 export const MAX_QUICK_SELL = 100 // copies per call
 
-/** Sell copies straight back to the game for their fixed quick price (pool.ts quickPrice). The copies are gone for good;
- *  limited runs and listed cards can't be quick sold. All or nothing. Returns the Stamps earned. */
+/** Sell copies straight back to the game for their fixed quick price (pool.ts quickPrice). A numbered copy's number goes
+ *  back to its run for someone else to pull; Obsidian 1 of 1s, listed and starred cards can't be quick sold. All or nothing. Returns the Stamps earned. */
 export async function quickSell(db: Firestore, uid: string, pullIds: unknown): Promise<{ stamps: number; sold: number }> {
   if (!Array.isArray(pullIds) || !pullIds.length || pullIds.some((x) => typeof x !== 'string' || !x)) throw new MarketError('invalid-argument', 'Pick a card to sell.')
   const ids = [...new Set(pullIds as string[])]
@@ -162,7 +162,7 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
       if (p.listing) throw new MarketError('failed-precondition', 'Take that card off the market first.')
       if (p.fav) throw new MarketError('failed-precondition', 'Unstar that card first.')
       const price = quickPrice(p.tier as Tier, !!p.foil, (p.variant as Variant | undefined) ?? null)
-      if (price == null) throw new MarketError('failed-precondition', "Limited cards can't be quick sold.")
+      if (price == null) throw new MarketError('failed-precondition', "Obsidian 1 of 1s can't be quick sold.")
       total += price
     }
     const s = state.data() as PackState | undefined
@@ -171,8 +171,16 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
     for (const pull of pulls) {
       const p = pull.data()!
       tx.delete(pull.ref)
-      // The numbered copy no longer belongs to anyone (its number is never reused)
-      if (p.serial != null) tx.set(db.doc(`serials/${p.foil ? `${p.cardId}~foil` : p.cardId}_${p.serial}`), { uid: '', quickSold: true }, { merge: true })
+      // The number goes back to its run for the next player who pulls this place (developer, 2026-12-05). Limited runs
+      // keep their own list; plain and foil runs free their serials/ document and list the number on the run's counter.
+      if (p.serial == null) continue
+      if (p.variant && LIMITED[p.variant as Variant]) {
+        tx.set(db.doc(`limited/${p.cardId}~${p.variant}`), { free: FieldValue.arrayUnion(p.serial) }, { merge: true })
+      } else {
+        const key = p.foil ? `${p.cardId}~foil` : p.cardId
+        tx.delete(db.doc(`serials/${key}_${p.serial}`))
+        tx.set(db.doc(`mintCounts/${key}`), { free: FieldValue.arrayUnion(p.serial) }, { merge: true })
+      }
     }
     return { stamps: total, sold: pulls.length }
   })

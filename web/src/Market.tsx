@@ -135,7 +135,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
             ) : null}
           </div>
         </div>
-      ) : quick == null ? <p className="text-xs text-muted">Limited cards can't be quick sold. Sell them on the market.</p>
+      ) : quick == null ? <p className="text-xs text-muted">Obsidian 1 of 1s can't be quick sold. Sell them on the market.</p>
         : starred && free.length ? <p className="text-xs text-muted">Starred, so quick sell leaves it alone. Unstar it to quick sell.</p> : null}
       {msg ? <p className="text-sm" role="status">{msg}</p> : null}
     </section>

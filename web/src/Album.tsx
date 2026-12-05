@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { CardFace, fmtInt, type Stamp } from './Card'
 import { CardModal } from './CardModal'
 import { ownedCards, type OwnedCard } from './Collection'
-import { TIERS, VARIANTS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier, type Variant } from './data'
+import { LIMITED, TIERS, VARIANTS, VARIANT_LABEL, quickPrice, variantRank, type Pool, type Tier, type Variant } from './data'
 import { Cost, TwoStep, StarIcon } from './Market'
 import { useMarket } from './marketData'
 import { discovered, stampOf, type GameState } from './game'
@@ -238,7 +238,8 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
     setPicked((s) => { const n = new Set(s); if (n.has(o.key)) n.delete(o.key); else n.add(o.key); return n })
   }, [sellOf])
   const selling = shown.filter((o) => picked.has(o.key)).flatMap(sellOf)
-  const pickable = shown.filter((o) => sellOf(o).length)
+  // Select all never takes a limited run (Gold, Glitched, Starlight); they can still be picked one by one (2026-12-05)
+  const pickable = shown.filter((o) => sellOf(o).length && !(o.variant && LIMITED[o.variant]))
   const allPicked = pickable.length > 0 && pickable.every((o) => picked.has(o.key))
   const stopPicking = () => { setPicking(false); setPicked(new Set()) }
   const sellPicked = async () => {

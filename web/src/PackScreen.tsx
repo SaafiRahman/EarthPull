@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CardBack, CardFace, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
-import { TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
+import { LIMITED, TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
 import { Cost, StarButton, TwoStep } from './Market'
 import { useMarket } from './marketData'
 import { PACK_ARTS, Pack, PackFace, preloadPackArt, type PackLook } from './Pack'
@@ -173,8 +173,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const favs = new Set([...mine.values()].filter((o) => o.fav).map((o) => o.pullId!))
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
-    // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not, unless starred
-    return p.pullId && price != null && !sold.includes(p.pullId) && !favs.has(p.pullId) && mine.has(p.pullId) && !mine.get(p.pullId)!.listing ? [{ pullId: p.pullId, price }] : []
+    // Everything goes, numbered or not, unless starred, but never a limited run (1 of 1, 1 of 50, 1 of 100) in one tap
+    // (developer, 2026-12-05: limited copies can be quick sold, so they're sold one at a time from the card view instead)
+    return p.pullId && price != null && !(p.variant && LIMITED[p.variant]) && !sold.includes(p.pullId) && !favs.has(p.pullId) && mine.has(p.pullId) && !mine.get(p.pullId)!.listing ? [{ pullId: p.pullId, price }] : []
   })
   const [phase, setPhase] = useState<'pack' | 'opening' | 'cards'>('pack')
   const [fakeFrom, setFakeFrom] = useState<Tier | null>(null)

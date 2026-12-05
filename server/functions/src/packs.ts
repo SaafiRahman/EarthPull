@@ -18,7 +18,7 @@
 //                          Atlas shows sold ones as discovered, so the player may read their own)
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
-import { FieldValue, type Firestore } from 'firebase-admin/firestore'
+import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore'
 import { bump, dailyOf, packProgress } from './quests.js'
 import { addPlace, addPull, award, emptyStats, statsOf } from './achievements.js'
 import { CAPS, LIMITED, NUMBERED, ODDS, PREMIUM_ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
@@ -123,15 +123,20 @@ export async function claimOneOfOne(db: Firestore, cardId: string, uid: string):
   }
 }
 
-/** Claim the next copy of a limited run (Gold, Glitched, Starlight) of a place. Its number, or null if the run is full. */
+/** Claim a copy of a limited run (Gold, Glitched, Starlight) of a place: the lowest number given back by a quick sell
+ *  (`free`, developer 2026-12-05: a quick sold numbered card "goes back into the pool and someone else can pull it"),
+ *  else the next new one. Its number, or null if the run is full. */
 export async function claimLimited(db: Firestore, cardId: string, v: Variant): Promise<number | null> {
   const cap = LIMITED[v]
   if (!cap) throw new Error(`${v} is not limited`)
   const ref = db.doc(`limited/${cardId}~${v}`)
   return db.runTransaction(async (tx) => {
-    const minted = ((await tx.get(ref)).data()?.minted as number | undefined) ?? 0
+    const d = (await tx.get(ref)).data()
+    const minted = (d?.minted as number | undefined) ?? 0
+    const free = [...((d?.free as number[] | undefined) ?? [])].sort((a, b) => a - b)
+    if (free.length) { tx.set(ref, { minted, cap, free: free.slice(1) }); return free[0] }
     if (minted >= cap) return null
-    tx.set(ref, { minted: minted + 1, cap })
+    tx.set(ref, { minted: minted + 1, cap, free: [] })
     return minted + 1
   })
 }
@@ -232,7 +237,13 @@ export async function mint(db: Firestore, card: PoolCard, opts: { uid?: string; 
   const key = foil ? `${card.id}~foil` : card.id
   const counter = db.doc(`mintCounts/${key}`)
   const minted = async () => ((await counter.get()).data()?.minted as number | undefined) ?? 0
-  let n = (await minted()) + 1
+  // A number given back by a quick sell goes to the next player who pulls this place, lowest first (2026-12-05)
+  const first = (await counter.get()).data()
+  if ((first?.free as number[] | undefined)?.length) {
+    const back = await reclaim(db, counter, key, card.id, foil, opts.uid ?? '')
+    if (back != null) return back
+  }
+  let n = ((first?.minted as number | undefined) ?? 0) + 1
   for (let conflicts = 0; cap == null || n <= cap; ) {
     try {
       await db.doc(`serials/${key}_${n}`).create({ cardId: card.id, foil, serial: n, uid: opts.uid ?? '', at: FieldValue.serverTimestamp() })
@@ -248,6 +259,19 @@ export async function mint(db: Firestore, card: PoolCard, opts: { uid?: string; 
     return n
   }
   return null
+}
+
+/** Take the lowest freed number of a run, in one transaction with its new serials/ document. Only runs that have freed
+ *  numbers come here (rare), so the transaction on the counter doesn't slow ordinary minting. Null if none is left. */
+async function reclaim(db: Firestore, counter: DocumentReference, key: string, cardId: string, foil: boolean, uid: string): Promise<number | null> {
+  return db.runTransaction(async (tx) => {
+    const free = [...(((await tx.get(counter)).data()?.free as number[] | undefined) ?? [])].sort((a, b) => a - b)
+    if (!free.length) return null
+    const n = free[0]
+    tx.set(db.doc(`serials/${key}_${n}`), { cardId, foil, serial: n, uid, at: FieldValue.serverTimestamp() })
+    tx.update(counter, { free: FieldValue.arrayRemove(n) })
+    return n
+  })
 }
 
 /** Cards a local pack can hold, by tier: the nearest ring that has any of that tier, else the province or state,
