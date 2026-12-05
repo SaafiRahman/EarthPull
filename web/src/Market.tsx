@@ -140,7 +140,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
 }
 
 /** The Packs page (the shop) or the Market page (cards for sale, your listings). `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[] }) {
+export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free, onTrade }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[]; /** start a trade for a listed card with its seller (2026-12-04) */ onTrade?: (seller: string, pullId: string) => void }) {
   const m = useMarket()
   const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>(start)
   const [tier, setTier] = useState<Tier | null>(null)
@@ -206,6 +206,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
                       onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
                   </Price>
                   {m.stamps < l.price ? <p className="mk-small">You need <Cost n={l.price - m.stamps} /> more</p> : null}
+                  {onTrade && l.sellerName ? <button className="mk-trade press" onClick={() => onTrade(l.sellerName!, l.pullId)}>Offer a trade instead</button> : null}
                   <Report id={l.id} onDone={setNotice} />
                 </>
               )} />

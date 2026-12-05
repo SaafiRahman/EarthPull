@@ -1,0 +1,52 @@
+/* Trades page (2026-12-04). Builds on the Market page's classes in pages.css (mk-*, at-*, pk-h). */
+.tr-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 7px; padding: 0 5px; font: 800 11px var(--ch-font); color: #1c1d20; background: #ff7a3d; vertical-align: 2px; }
+.tr-sec { margin-bottom: 34px; }
+.tr-sec > .pk-h { margin-bottom: 14px; }
+.tr-empty { padding: 6px 0 0; font-size: 14px; }
+
+.tr-row { margin-bottom: 14px; padding: 16px 18px; background: #232428; border: 1px solid rgba(236,236,234,.1); }
+.tr-row.is-past { opacity: .72; }
+.tr-row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 12px; font-size: 15px; color: #fff; }
+.tr-row-head .mk-small { margin-left: auto; }
+.tr-tag { padding: 2px 7px; font: 800 11px var(--ch-font); text-transform: uppercase; letter-spacing: .04em; color: #ff7a3d; border: 1px solid rgba(255,122,61,.5); }
+.tr-sides { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: start; }
+.tr-arrow { align-self: center; font-size: 22px; color: #7d8187; }
+.tr-side > h3 { margin: 0 0 8px; font: 800 12px var(--ch-font); text-transform: uppercase; letter-spacing: .05em; color: #a3a6ab; }
+.tr-cards { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tr-cards > li:not(.tr-stamps):not(.mk-small) { width: 100px; }
+.tr-stamps { display: flex; align-items: center; height: 40px; padding: 0 12px; font: 900 16px var(--ch-font); color: #fff; background: rgba(236,236,234,.06); align-self: center; }
+.tr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(236,236,234,.08); }
+.tr-actions .mk-cta, .tr-actions .mk-ghost { height: 38px; }
+
+.tr-to { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; }
+.tr-name { width: 240px; }
+.tr-pals { flex-basis: 100%; }
+.tr-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.tr-pick { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tr-pick-head { display: flex; align-items: baseline; justify-content: space-between; }
+.tr-pick-head > h3, .tr-stamp-box > h3 { margin: 0; font: 900 17px var(--ch-font); color: #fff; }
+.tr-pick-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; max-height: 560px; overflow-y: auto; margin: 0; padding: 4px 4px 4px 0; list-style: none;
+  scrollbar-width: thin; scrollbar-color: rgba(236,236,234,.25) transparent; }
+.tr-pick-card { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 4px; text-align: left; border: 2px solid transparent; }
+.tr-pick-card.is-on { border-color: #ff7a3d; background: rgba(255,122,61,.1); }
+.tr-pick-card:disabled { opacity: .4; cursor: not-allowed; }
+.tr-pick-meta { overflow: hidden; font-size: 11px; color: #a3a6ab; text-overflow: ellipsis; white-space: nowrap; }
+.tr-stamp-box { display: flex; flex-direction: column; gap: 10px; margin-top: 26px; }
+.tr-stamp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tr-stamp-in { width: 140px; }
+.tr-send { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-top: 22px; padding: 14px 0;
+  background: var(--ch-ground); border-top: 1px solid rgba(236,236,234,.13); }
+.tr-send .mk-small { max-width: 560px; font-size: 13px; }
+
+.tr-people { margin: 0; padding: 0; list-style: none; }
+.tr-people li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(236,236,234,.1); font-size: 15px; color: #fff; }
+.tr-people li b { margin-right: auto; }
+.tr-people .mk-cta { height: 36px; }
+
+@media (max-width: 899px) {
+  .tr-pick-grid { grid-template-columns: 1fr; }
+  .tr-sides { grid-template-columns: 1fr; }
+  .tr-arrow { display: none; }
+  .tr-name { width: 100%; flex: 1; }
+  .tr-pick-cards { max-height: 380px; }
+}

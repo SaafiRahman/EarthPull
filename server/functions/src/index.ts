@@ -8,6 +8,7 @@ import { BadPack, LocalUsed, NoPacks, NoPremium, NoTownNearby, NotEnoughStamps, 
 import { loadPool } from './pool.js'
 import { NameError, setUsername as claimName } from './users.js'
 import { QuestError, claimQuest as claim } from './quests.js'
+import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, closeTrade, counterTrade as counterT, proposeTrade as proposeT, tradableCards } from './trades.js'
 
 initializeApp()
 const db = getFirestore()
@@ -183,4 +184,37 @@ export const claimQuest = onCall(OPTS, async (req) => {
     if (e instanceof QuestError) throw new HttpsError(e.code, e.message)
     throw e
   }
+})
+
+// ---- Trading and friends (developer, 2026-12-04; trades.ts) ----
+
+/** Send a trade request. `to`: their username; `give`/`get`: pull ids (yours / theirs); `giveStamps`/`getStamps`.
+ *  Returns { id }. */
+export const proposeTrade = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return { id: await market(() => proposeT(db, uid, req.data?.to, req.data ?? {})) }
+})
+
+/** Answer a trade request: `how` accept | decline | cancel (your own) | counter (with an offer like proposeTrade's). */
+export const answerTrade = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  const id = String(req.data?.id ?? ''), how = String(req.data?.how ?? '')
+  if (how === 'accept') { await market(() => acceptT(db, uid, id)); return { ok: true } }
+  if (how === 'decline' || how === 'cancel') { await market(() => closeTrade(db, uid, id, how)); return { ok: true } }
+  if (how === 'counter') return { id: await market(() => counterT(db, uid, id, req.data ?? {})) }
+  throw new HttpsError('invalid-argument', 'Unknown answer.')
+})
+
+/** Another player's cards that could be traded. `name`: their username. Returns { uid, name, cards }. */
+export const playerCards = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return market(() => tradableCards(db, uid, req.data?.name))
+})
+
+/** Friends: `name` to send a request (or accept theirs); `uid` with `accept` true/false to answer, cancel or unfriend. */
+export const friend = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  if (req.data?.name != null) return { result: await market(() => addF(db, uid, req.data.name)) }
+  await market(() => answerF(db, uid, String(req.data?.uid ?? ''), !!req.data?.accept))
+  return { result: 'ok' }
 })

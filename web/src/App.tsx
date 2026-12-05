@@ -23,6 +23,8 @@ import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
 import { LIVE, TESTING, useRemote } from './remote'
 import { Market } from './Market'
+import { Trades, type Draft } from './Trades'
+import type { Friendship, Trade } from './tradeData'
 import type { PackSpec } from './shop'
 import { MarketContext, type Listing, type MarketCtx } from './marketData'
 
@@ -42,6 +44,11 @@ export default function App() {
   const toMap = useCallback(() => setSection('map'), [])
   const [askHome, setAskHome] = useState(() => { const s = loadState(); return !s.hometown && s.opened === 0 })
   const [renaming, setRenaming] = useState(false)
+  // A trade to start (from a market listing or a notification): opens the Trades page on New trade
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [tradeN, setTradeN] = useState(0) // each new way in starts the page afresh
+  const toTrades = useCallback((d: Draft | null) => { setMapCard(null); setDraft(d); setTradeN((n) => n + 1); setSection('trades') }, [])
+  const trade = useCallback((d: Draft) => toTrades(d), [toTrades])
   // A pack bought in the shop: which one, and a counter that tells the pack screen to open it
   const buySpec = useRef<PackSpec>({ type: 'normal' })
   const [request, setRequest] = useState<{ kind: Kind; n: number; look?: PackLook; spec?: PackSpec } | null>(null)
@@ -118,6 +125,37 @@ export default function App() {
       </MarketContext.Provider>
     )
   }
+  // Dev preview of the Trades page (2026-12-04): made-up requests, friends and another player's cards; sending does nothing
+  if (import.meta.env.DEV && location.hash.startsWith('#trades')) {
+    const pick = (n: number, k: number) => pool.cards.filter((c) => c.image && !c.image.includes('minimap')).filter((_, i) => i % k === 0).slice(0, n)
+    const tc = (c: (typeof pool.cards)[number], i: number) => ({ pullId: `x${c.id}`, cardId: c.id, tier: c.tier, serial: c.tier === 'Common' ? null : 4 + i * 13, foil: i % 4 === 1 })
+    const theirs = pick(40, 613).map(tc), mine = demo.owned.map((o, i) => ({ ...o, pullId: o.pullId ?? `p${i}` }))
+    const mc = (i: number) => ({ pullId: mine[i]?.pullId ?? 'p0', cardId: mine[i]?.id ?? theirs[0].cardId, tier: pool.byId.get(mine[i]?.id ?? '')?.tier ?? 'Common', serial: mine[i]?.serial ?? null, foil: false })
+    const soon = Date.now() + 2 * 86_400_000
+    const trades = [
+      { id: 't1', status: 'open', from: 'u_maya', to: 'preview', fromName: 'maya_maps', toName: 'you', give: theirs.slice(0, 2), get: [mc(0)], giveStamps: 0, getStamps: 40, expiresAt: soon },
+      { id: 't2', status: 'open', from: 'u_jo', to: 'preview', fromName: 'jo_travels', toName: 'you', give: [theirs[5]], get: [mc(1), mc(2)], giveStamps: 120, getStamps: 0, expiresAt: Date.now() + 5 * 3_600_000, counterOf: 't0' },
+      { id: 't3', status: 'open', from: 'preview', to: 'u_sam', fromName: 'you', toName: 'sam_99', give: [mc(3)], get: [theirs[9]], giveStamps: 0, getStamps: 0, expiresAt: soon },
+      { id: 't4', status: 'accepted', from: 'preview', to: 'u_maya', fromName: 'you', toName: 'maya_maps', give: [mc(4)], get: [theirs[12]], giveStamps: 0, getStamps: 0, expiresAt: soon },
+      { id: 't5', status: 'failed', reason: "One of their cards isn't in their collection any more.", from: 'u_sam', to: 'preview', fromName: 'sam_99', toName: 'you', give: [theirs[14]], get: [mc(5)], giveStamps: 0, getStamps: 0, expiresAt: soon },
+    ] as unknown as Trade[]
+    const friends = [
+      { id: 'f1', uids: ['preview', 'u_maya'], from: 'preview', names: { u_maya: 'maya_maps' }, status: 'friends' },
+      { id: 'f2', uids: ['preview', 'u_jo'], from: 'u_jo', names: { u_jo: 'jo_travels' }, status: 'friends' },
+      { id: 'f3', uids: ['preview', 'u_kit'], from: 'u_kit', names: { u_kit: 'kit_atlas' }, status: 'pending' },
+      { id: 'f4', uids: ['preview', 'u_lee'], from: 'preview', names: { u_lee: 'lee_explores' }, status: 'pending' },
+    ] as Friendship[]
+    const calls = { ...remote.market, playerCards: async (name: string) => ({ uid: 'u', name, cards: theirs }), propose: async () => {}, counter: async () => {}, answerTrade: async () => {}, addFriend: async () => 'sent' as const, answerFriend: async () => {} }
+    const tab = location.hash.split('/')[1]
+    return (
+      <MarketContext.Provider value={{ uid: 'preview', stamps: 640, opened: 12, calls }}>
+        <div className="dir-a atlas-root"><SideRail active="trades" go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} />
+          <Trades pool={pool} state={{ ...demo, owned: mine }} onClose={() => {}} onPacks={() => {}} preview={{ trades, friends }}
+            draft={tab === 'new' ? { to: 'maya_maps', get: [theirs[3].pullId] } : tab === 'counter' ? { to: 'maya_maps', counter: trades[0] } : null} />
+        </div>
+      </MarketContext.Provider>
+    )
+  }
   // Dev preview of the Atlas as the signed-in game shows it (Select, quick sell); selling here does nothing
   if (import.meta.env.DEV && location.hash === '#atlas') return (
     <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: { ...remote.market, quickSell: async (ids) => ids.length * 4 } }}>
@@ -145,8 +183,8 @@ export default function App() {
       <WorldMap owned={owned} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
       {!packOpen ? (
         <>
-          <SideRail active={section} go={(s) => { setMapCard(null); setSection(s) }} hide={market ? [] : ['packs', 'market']}
-            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} /> : null} />
+          <SideRail active={section} go={(s) => { setMapCard(null); setDraft(null); setSection(s) }} hide={market ? [] : ['packs', 'market', 'trades']}
+            extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={() => toTrades(null)} /> : null} />
           {section === 'map' ? <div className="h-top">
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
@@ -187,10 +225,11 @@ export default function App() {
           onSkip={() => setAskHere(false)} />
       ) : null}
       {(section === 'packs' || section === 'market') && market ? <Market key={section} pool={pool} start={section === 'packs' ? 'packs' : 'buy'} onClose={toMap} onBuy={buy} onPacks={() => setSection('packs')}
-        free={{ state, location: remote.location, onOpen: openFree }} /> : null}
+        free={{ state, location: remote.location, onOpen: openFree }} onTrade={(to, pullId) => trade({ to, get: [pullId] })} /> : null}
+      {section === 'trades' && market ? <Trades key={tradeN} pool={pool} state={state} draft={draft} onClose={toMap} onPacks={() => setSection('packs')} /> : null}
       {section === 'profile' ? (
         <Profile pool={pool} state={state} owned={owned} onClose={toMap} name={remote.username ?? undefined} account={LIVE ? (<>
-          <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings</small></span>
+          <div className="h-row"><span>Username: {remote.username}<small>Shown on your market listings and trades</small></span>
             <button className="h-ghost press" onClick={() => setRenaming(true)}>Change</button></div>
           <div className="h-row"><span>Signed in with Google<small>Nobody else sees your Google name or email</small></span>
             <button className="h-ghost press" onClick={() => void remote.signOut()}>Sign out</button></div>

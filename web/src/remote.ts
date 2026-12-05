@@ -115,7 +115,20 @@ export interface MarketCalls {
   quickSell: (pullIds: string[]) => Promise<number> // resolves with the Stamps earned
   /** Star a card to keep it (quick sell skips starred cards). Written straight to the card; the rules allow only `fav`. */
   star: (pullIds: string[], on: boolean) => Promise<void>
+  // Trading and friends (functions/src/trades.ts, 2026-12-04)
+  propose: (to: string, offer: OfferIn) => Promise<void>
+  answerTrade: (id: string, how: 'accept' | 'decline' | 'cancel') => Promise<void>
+  counter: (id: string, offer: OfferIn) => Promise<void>
+  playerCards: (name: string) => Promise<{ uid: string; name: string; cards: TradeCard[] }>
+  addFriend: (name: string) => Promise<'sent' | 'friends'>
+  /** Accept a friend request, or (accept false) decline it, cancel yours, or unfriend */
+  answerFriend: (uid: string, accept: boolean) => Promise<void>
 }
+
+/** One card in a trade, as the server stores it in the request */
+export interface TradeCard { pullId: string; cardId: string; tier: Tier; serial: number | null; foil: boolean; variant?: Variant; listed?: boolean }
+/** An offer from the sender's side: their cards (give), the other player's (get), Stamps on one side */
+export interface OfferIn { give: string[]; get: string[]; giveStamps: number; getStamps: number }
 
 async function call<T = unknown>(name: string, data: object): Promise<T> {
   try {
@@ -135,7 +148,7 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
  * changes nothing, but it starts the server, so the real call a moment later finds it running. Sent when the game
  * loads and every 5 minutes while the tab is open.
  */
-const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing']
+const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'proposeTrade', 'answerTrade', 'playerCards']
 function warmUp() {
   const project = import.meta.env.VITE_FIREBASE_PROJECT_ID
   if (!LIVE || !project) return
@@ -154,6 +167,12 @@ function keepWarm() {
 }
 
 const MARKET: MarketCalls = {
+  propose: async (to, offer) => { await call('proposeTrade', { to, ...offer }) },
+  answerTrade: async (id, how) => { await call('answerTrade', { id, how }) },
+  counter: async (id, offer) => { await call('answerTrade', { id, how: 'counter', ...offer }) },
+  playerCards: (name) => call('playerCards', { name }),
+  addFriend: async (name) => (await call<{ result: 'sent' | 'friends' }>('friend', { name })).result,
+  answerFriend: async (uid, accept) => { await call('friend', { uid, accept }) },
   list: async (pullId, price) => { await call('listCard', { pullId, price }) },
   cancel: async (listingId) => { await call('cancelListing', { listingId }) },
   buy: async (listingId) => { await call('buyListing', { listingId }) },

@@ -9,16 +9,17 @@ import { EFFECTS, EFFECTS_LABEL, setEffects, useEffectsSetting } from './effects
 import { TIER_HEX } from './Survey'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 
-export type Section = 'map' | 'atlas' | 'packs' | 'market' | 'profile'
+export type Section = 'map' | 'atlas' | 'packs' | 'market' | 'trades' | 'profile'
 
 const ICONS: Record<Section, string> = {
   map: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18',
   atlas: 'M5 5h12v16H5zM9 2h12v16',
   packs: 'M6 3h12v18H6zM6 8h12',
   market: 'M4 10h16l-1.5-5h-13zM5 10v10h14V10M10 20v-5h4v5',
+  trades: 'M4 8h14l-4-4M20 16H6l4 4',
   profile: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c1-4.5 4.5-6 8-6s7 1.5 8 6',
 }
-const LABEL: Record<Section, string> = { map: 'Map', atlas: 'Atlas', packs: 'Packs', market: 'Market', profile: 'Profile' }
+const LABEL: Record<Section, string> = { map: 'Map', atlas: 'Atlas', packs: 'Packs', market: 'Market', trades: 'Trades', profile: 'Profile' }
 
 export function Icon({ name, className = 'h-ico' }: { name: Section; className?: string }) {
   return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden><path d={ICONS[name]} /></svg>

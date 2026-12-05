@@ -367,3 +367,8 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-main > .ms-nav { position: absolute; z-index: 2; top: 14px; right: 14px; margin: 0; gap: 6px; }
 .ms-main > .ms-nav .ms-arrow { width: 26px; height: 26px; }
 .ms-main .ms-title-row h3 { padding-right: 96px; }
+
+/* Trade and friend notices (2026-12-04): the whole line opens the Trades page */
+.nt-link { flex: 1; min-width: 0; padding: 0; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.nt-link:hover b { color: #ff7a3d; }
+.nt-ico svg { margin-top: 2px; color: #a3a6ab; }

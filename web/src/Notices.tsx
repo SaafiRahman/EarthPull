@@ -1,5 +1,5 @@
 // Notifications (developer, 2026-12-03): a bell at the foot of the side rail with an unread count, and a list of what
-// happened while you were away. The first kind is "your listing sold"; trading will add its own. The server writes them
+// happened while you were away: your listing sold, and (2026-12-04) trade and friend requests and their answers. The server writes them
 // (functions/src/notify.ts); the player can only read theirs and mark them read (firestore.rules).
 import { useEffect, useRef, useState } from 'react'
 import { collection, doc, getFirestore, limit, onSnapshot, orderBy, query, updateDoc, where, type Timestamp } from 'firebase/firestore'
@@ -8,7 +8,8 @@ import { StampIcon } from './Hud'
 import { firebase } from './remote'
 
 export interface Notice {
-  id: string; kind: 'sold'; read: boolean; at?: Timestamp
+  id: string; kind: 'sold' | 'trade' | 'friend'; read: boolean; at?: Timestamp
+  event?: 'offer' | 'countered' | 'accepted' | 'declined' | 'request'; name?: string | null; tradeId?: string // trades and friends (2026-12-04)
   cardId?: string; tier?: Tier; foil?: boolean; variant?: Variant; serial?: number | null; price?: number; got?: number; buyer?: string | null
 }
 
@@ -29,6 +30,25 @@ const ago = (t?: Timestamp) => {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
 }
 
+const TRADE_TEXT: Record<string, string> = { offer: 'sent you a trade request', countered: 'sent you a counter offer', accepted: 'accepted your trade', declined: 'declined your trade' }
+const FRIEND_TEXT: Record<string, string> = { request: 'wants to be friends', accepted: 'accepted your friend request' }
+
+/** A trade or friend notice: who and what, and a tap opens the Trades page */
+function Social({ n, onOpen }: { n: Notice; onOpen?: () => void }) {
+  const text = (n.kind === 'trade' ? TRADE_TEXT : FRIEND_TEXT)[n.event ?? ''] ?? 'updated a trade'
+  return (
+    <li className={`nt-item ${n.read ? '' : 'is-new'}`}>
+      <span className="nt-ico" aria-hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={n.kind === 'trade' ? 'M4 8h14l-4-4M20 16H6l4 4' : 'M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM2 21c1-4 3.5-6 7-6s6 2 7 6M17 8v6M14 11h6'} /></svg>
+      </span>
+      <button className="nt-link" onClick={onOpen}>
+        <p><b>{n.name ?? 'A player'}</b> {text}</p>
+        <p className="nt-sub">{ago(n.at)}{n.event === 'offer' || n.event === 'countered' || n.event === 'request' ? ' · Open Trades' : ''}</p>
+      </button>
+    </li>
+  )
+}
+
 function Line({ n, pool }: { n: Notice; pool: Pool }) {
   const name = (n.cardId && pool.byId.get(n.cardId)?.label) || 'A card'
   const what = [n.variant ? VARIANT_LABEL[n.variant] : n.foil ? 'Foil' : '', n.serial != null ? `No. ${n.serial.toLocaleString('en-US')}` : ''].filter(Boolean).join(', ')
@@ -43,7 +63,7 @@ function Line({ n, pool }: { n: Notice; pool: Pool }) {
   )
 }
 
-export function Bell({ uid, pool }: { uid: string; pool: Pool }) {
+export function Bell({ uid, pool, onTrades }: { uid: string; pool: Pool; /** open the Trades page */ onTrades?: () => void }) {
   const rows = useNotices(uid)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -75,8 +95,8 @@ export function Bell({ uid, pool }: { uid: string; pool: Pool }) {
         <div className="nt-panel rise" role="dialog" aria-label="Notifications">
           <h2>Notifications</h2>
           {!rows ? <p className="nt-empty">Loading…</p> : rows.length ? (
-            <ul>{rows.map((n) => <Line key={n.id} n={n} pool={pool} />)}</ul>
-          ) : <p className="nt-empty">Nothing yet. When a card of yours sells on the market, you'll see it here.</p>}
+            <ul>{rows.map((n) => n.kind === 'sold' ? <Line key={n.id} n={n} pool={pool} /> : <Social key={n.id} n={n} onOpen={() => { setOpen(false); onTrades?.() }} />)}</ul>
+          ) : <p className="nt-empty">Nothing yet. Sales, trade requests and friend requests show up here.</p>}
         </div>
       ) : null}
     </div>
