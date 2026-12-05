@@ -434,6 +434,7 @@ export function Album({ pool, state, onClose, stamps }: { pool: Pool; state: Gam
         onMap={() => { const at: [number, number] = [glossed.card.lon, glossed.card.lat]; close(); setTimeout(() => fitTo([at], 8), 60) }} /> : null}
       {open ? (
         <CardModal pool={pool} card={open.card} serial={open.serial} foil={open.foil} variant={open.variant} stamp={stampOf(open, state)} copies={open.copies} each={open.each} onClose={() => setOpen(null)}
+          versions={versionsOf(owned, open)} start={open.key} stampFor={(o) => stampOf(o, state)}
           onMap={() => { const at: [number, number] = [open.card.lon, open.card.lat]; close(); setTimeout(() => fitTo([at], 8), 60) }} />
       ) : null}
     </div>
@@ -583,4 +584,10 @@ function SellDupes({ pool, state }: { pool: Pool; state: GameState }) {
         } catch (e) { setMsg((e as Error).message) }
       }} />
   )
+}
+
+/** Every version you hold of a place (not sold ones), plain first, then by how special the finish is */
+export function versionsOf(list: OwnedCard[], o: OwnedCard): OwnedCard[] {
+  return list.filter((x) => x.card.id === o.card.id && !x.gone && !x.missing)
+    .sort((a, b) => variantRank(a.foil ? 'foil' : a.variant) - variantRank(b.foil ? 'foil' : b.variant) || +!!a.local - +!!b.local)
 }

@@ -61,7 +61,7 @@ export function StarButton({ on, onToggle, className = '', nested }: { on: boole
     : <button type="button" {...props}>{body}</button>
 }
 
-export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; copies: Copy[]; /** quick sell price per copy, null for limited runs */ quick: number | null; /** after a quick sell: the copies sold and the Stamps they paid */ onSold?: (pullIds: string[], got: number) => void }) {
+export function SellBox({ cardId, copies, quick, onSold, versions }: { cardId: string; copies: Copy[]; /** the card view's version picker, under the heading (2026-12-05) */ versions?: React.ReactNode; /** quick sell price per copy, null for limited runs */ quick: number | null; /** after a quick sell: the copies sold and the Stamps they paid */ onSold?: (pullIds: string[], got: number) => void }) {
   const m = useMarket()
   const prices = useCardPrices(cardId)
   const free = copies.filter((c) => !c.listing)
@@ -91,6 +91,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
         <h3 className="sell-h">Market</h3>
         <StarButton on={starred} onToggle={async () => { try { await m.calls.star(copies.map((c) => c.pullId), !starred) } catch (e) { setMsg((e as Error).message) } }} />
       </div>
+      {versions}
       {prices ? (
         <div className="text-sm text-muted">
           {prices.lowest ? <p>Cheapest for sale: <b className="text-ink"><Cost n={prices.lowest.price} /></b>{serialText(prices.lowest) ? ` (${serialText(prices.lowest)})` : ''}</p> : <p>Nobody is selling this card right now.</p>}

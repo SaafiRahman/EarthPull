@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CardFace, kindLabel, type Stamp } from './Card'
 import { VARIANT_LABEL, countryName, quickPrice, loadDetail, regionName, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
-import type { Copy } from './Collection'
+import type { Copy, OwnedCard } from './Collection'
 import { SellBox } from './Market'
 import { TIER_HEX } from './Survey'
 import './pages.css'
@@ -26,9 +26,38 @@ type Props = {
   /** The real game: the player's copies of this card, so they can sell one (market, 2026-12-03) */ each?: Copy[]
   /** After a quick sell from the card view (the opening uses it to send the card to the Stamps counter) */ onSold?: (pullIds: string[], got: number) => void
   /** "Show on map": close and fly the globe there */ onMap?: () => void
+  /** Every version you own of this place (plain, foil, each variant, local pulls), to swap between and pick which to
+   *  sell (developer, 2026-12-05); `start` is the one opened */ versions?: OwnedCard[]; start?: string; stampFor?: (o: OwnedCard) => Stamp | undefined
 }
 
-export function CardModal({ pool, card, serial, foil, variant, stamp, copies, onClose, each, onMap, onSold }: Props) {
+/** A version's name: its finish, and Local or Hometown when it is one */
+function versionLabel(o: OwnedCard): string {
+  const finish = o.variant ? VARIANT_LABEL[o.variant] : o.foil ? 'Foil' : 'Plain'
+  return o.local ? `${finish} · Local` : o.hometown ? `${finish} · Hometown` : finish
+}
+
+export function CardModal(props: Props) {
+  const { pool, card, onClose, onMap, onSold, versions, stampFor } = props
+  // The version on show: the one opened, until another is picked
+  const [vk, setVk] = useState(props.start)
+  const v = versions?.find((o) => o.key === vk)
+  const { serial, foil, variant, copies, each } = v ? { serial: v.serial, foil: v.foil, variant: v.variant, copies: v.copies, each: v.each } : props
+  const stamp = v ? stampFor?.(v) : props.stamp
+  const many = versions && versions.length > 1
+  const picker = many ? (
+    <div className="cv-vers" role="group" aria-label="Your versions">
+      <span className="cv-vers-h">Your versions</span>
+      <div>
+        {versions.map((o) => (
+          <button key={o.key} className={`cv-ver press ${o.key === (v?.key ?? props.start) ? 'on' : ''}`} aria-pressed={o.key === (v?.key ?? props.start)} onClick={() => setVk(o.key)}>
+            <i className={`od-sw od-sw-${o.variant ?? (o.foil ? 'foil' : 'plain')}`} aria-hidden />
+            {versionLabel(o)}
+            {o.copies > 1 ? <small>×{o.copies}</small> : o.serial != null ? <small>No. {o.serial.toLocaleString('en-US')}</small> : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : null
   const [detail, setDetail] = useState<CardDetail | undefined>()
   useEffect(() => {
     let live = true
@@ -72,7 +101,8 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
             <p className="cv-flavour">{detail.flavour.text}{detail.flavour.translated ? <small> · translated</small> : null}</p>
           ) : !detail ? <p className="cv-flavour cv-muted">Loading details…</p> : null}
 
-          {copies && copies > 1 ? <p className="cv-copies"><b>Your copies</b> {copies} of this place</p> : null}
+          {copies && copies > 1 ? <p className="cv-copies"><b>Your copies</b> {copies} of this {many ? 'version' : 'place'}</p> : null}
+          {picker && !each?.length ? <div className="cv-vers-solo">{picker}</div> : null}
 
           <div className="cv-links">
             {onMap ? <button className="at-btn press" onClick={onMap}>Show on map</button> : null}
@@ -87,7 +117,7 @@ export function CardModal({ pool, card, serial, foil, variant, stamp, copies, on
           ) : null}
         </div>
 
-        {each?.length ? <div className="cv-side rise"><SellBox cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} onSold={onSold} /></div> : null}
+        {each?.length ? <div className="cv-side rise"><SellBox key={v?.key ?? props.start} cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} onSold={onSold} versions={picker} /></div> : null}
       </div>
       <button className="cv-close press" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" aria-hidden><path d="m6 6 12 12M18 6 6 18" /></svg>

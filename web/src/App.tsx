@@ -6,7 +6,7 @@ import { SoundBoard } from './SoundBoard'
 import { AchievementToast, Achievements } from './Achievements'
 import { rarityScore, type Leader } from './Leaderboards'
 import { localStats, progressOf, stepId } from './awards'
-import { Album } from './Album'
+import { Album, versionsOf } from './Album'
 import { ownedCards, type OwnedCard } from './Collection'
 import { CardModal } from './CardModal'
 import { loadPool, type Pool, type Tier } from './data'
@@ -274,6 +274,7 @@ export default function App() {
       {collOpen ? <Album pool={pool} state={state} onClose={toMap} stamps={market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null} /> : null}
       {mapCard ? (
         <CardModal pool={pool} card={mapCard.card} serial={mapCard.serial} foil={mapCard.foil} variant={mapCard.variant} stamp={stampOf(mapCard, state)} copies={mapCard.copies} each={mapCard.each} onClose={() => setMapCard(null)}
+          versions={versionsOf(entries, mapCard)} start={mapCard.key} stampFor={(o) => stampOf(o, state)}
           onMap={() => { const at: [number, number] = [mapCard.card.lon, mapCard.card.lat]; setMapCard(null); setSection('map'); setTimeout(() => fitTo([at], 8), 60) }} />
       ) : null}
       {LIVE && remote.username === null ? (

@@ -139,7 +139,7 @@
 .cv-credits { margin: 22px 0 0; font-size: 12px; line-height: 1.5; color: #7d8187; }
 .cv-credits a { color: #a3a6ab; }
 .cv-side { flex: none; width: 320px; }
-.cv-close { position: fixed; z-index: 41; top: 26px; left: 30px; /* left: the Stamps counter is top right */ width: 42px; height: 42px; display: grid; place-items: center; color: #ececea; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.3); }
+.cv-close { position: fixed; z-index: 41; top: 26px; right: 30px; /* top right (developer, 2026-12-05) */ width: 42px; height: 42px; display: grid; place-items: center; color: #ececea; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.3); }
 .cv-close:hover { border-color: #ececea; }
 .cv-close svg { width: 18px; height: 18px; }
 /* The Market box inside the card view */
@@ -148,7 +148,7 @@
 @media (max-width: 1180px) { .cv-in { flex-wrap: wrap; padding: 64px 40px 40px; gap: 32px; } .cv-side { width: 100%; max-width: 420px; margin-left: calc(min(410px, (100dvh - 128px) * 5 / 7) + 32px); } }
 @media (max-width: 899px) {
   .cv { inset: 0 0 calc(76px + env(safe-area-inset-bottom)) 0; }
-  .cv-close { top: calc(12px + env(safe-area-inset-top)); left: 12px; }
+  .cv-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
   .cv-in { flex-direction: column; gap: 22px; padding: calc(64px + env(safe-area-inset-top)) 16px 32px; }
   .cv-card { width: min(100%, (100dvh - 140px) * 5 / 7); margin: 0 auto; }
   .cv-info, .cv-side { max-width: none; width: 100%; margin: 0; }
@@ -521,3 +521,16 @@ td.od-prem { background: rgba(232,194,90,.05); }
   .lb-tiers .lb-t-epic { display: none; }
   .lb-val { min-width: 0; font-size: 16px; }
 }
+
+/* The card view's version picker (2026-12-05): every version you own of the place; tapping one shows it and is what
+   the Market box sells */
+.cv-vers { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid rgba(236,236,234,.13); }
+.cv-vers-h { font: 800 11.5px "Public Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #a3a6ab; }
+.cv-vers > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-ver { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; font: 800 13px "Public Sans", system-ui, sans-serif; color: #ececea; border: 1px solid rgba(236,236,234,.25); }
+.cv-ver small { font-weight: 700; font-size: 11.5px; color: #a3a6ab; }
+.cv-ver.on { color: #1c1d20; background: #ececea; border-color: #ececea; }
+.cv-ver.on small { color: #4a4c51; }
+.cv-ver .od-sw { width: 12px; height: 12px; flex: none; }
+.cv-vers-solo { margin-top: 18px; }
+.cv-vers-solo .cv-vers { border: 0; padding: 0; }
