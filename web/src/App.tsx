@@ -228,7 +228,7 @@ export default function App() {
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={toTrades} /> : null} />
           {section === 'map' ? <div className="h-top">
             {globe ? <GlobeButton on={globe === 'full'} waiting={swap.map === 'wait'} /> : null}
-            {globe === 'full' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
+            {globe === 'full' && swap.map === 'in' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}

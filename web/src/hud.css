@@ -484,7 +484,6 @@ body:has(.atlas-root) { background: #1c1d20; }
 @media (max-width: 1099px) { :root { --hm-right: 36px; } }
 @media (min-width: 900px) {
   .atlas-root.is-home .gl { top: 126px; }
-  .h-packs.ms { transition: width .5s cubic-bezier(.2,.8,.2,1); }
   .atlas-root.is-home .h-packs.ms { top: 36px; bottom: 36px; gap: 0; width: var(--shop-w); max-height: none; overflow: visible; }
   .atlas-root.is-home .h-packs .h-title { display: block; height: 90px; }
   .atlas-root.is-home .h-title h1 { font-size: 30px; }
@@ -519,6 +518,36 @@ body:has(.atlas-root) { background: #1c1d20; }
   .atlas-root.is-home .ms-main-text p { display: none; }
   .atlas-root.is-home .ms-go, .atlas-root.is-home .ms-premium-go { padding: 11px 0; font-size: 17px; }
 }
+
+/* The swap in one step (View Transitions, globeSetting.ts): these parts move as themselves; the rest of the page
+   (the globe, the home background) cross-fades. While it runs, the layers' own CSS fades are off so nothing plays twice. */
+@media (min-width: 900px) {
+  .h-packs .h-title { view-transition-name: shop-title; }
+  .h-packs .ms-panel { view-transition-name: shop; }
+  .gl { view-transition-name: goals; }
+  .hm-panel { view-transition-name: finds; }
+  section.h-latest { view-transition-name: latest; }
+}
+.is-swapping .globe-layer, .is-swapping .hm-layer, .is-swapping .hm > * { transition: none !important; animation: none !important; }
+/* Clicks during the move go to the page underneath, not the moving pictures */
+html::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .55s; animation-timing-function: cubic-bezier(.22,1,.36,1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .5s; animation-timing-function: ease; }
+/* The Shop changes shape: keep its picture's top-left corner pinned and cross-fade old into new, instead of stretching */
+/* The Shop changes shape: the box itself grows or shrinks as a solid panel, and its contents cross-fade at their real
+   size, pinned to the top-left corner (never stretched): the old ones fade out fast, the new ones in once the box has
+   mostly arrived */
+::view-transition-group(shop) { background: rgba(40,42,46,.94); outline: 1px solid rgba(236,236,234,.13); outline-offset: -1px; overflow: hidden; }
+::view-transition-old(shop), ::view-transition-new(shop) { width: 100%; height: 100%; object-fit: none; object-position: left top; }
+::view-transition-old(shop) { animation: vt-out .18s ease both; }
+::view-transition-new(shop) { animation: vt-in .3s ease .22s both; }
+/* The title only slides (its box keeps one width, so its picture is never scaled) */
+.h-packs .h-title { width: 340px; }
+::view-transition-new(finds) { animation: vt-in-up .5s cubic-bezier(.22,1,.36,1) .08s both; }
+::view-transition-old(finds) { animation: vt-out .3s ease both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; } }
+@keyframes vt-in-up { from { opacity: 0; transform: translateY(14px); } }
 
 /* Latest finds, beside the Shop */
 .hm { position: absolute; left: calc(144px + var(--shop-w) + 32px); right: var(--hm-right); top: 126px; bottom: 36px; display: flex; pointer-events: auto; }

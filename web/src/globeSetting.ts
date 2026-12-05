@@ -7,6 +7,7 @@
 //          pack openings switch Effects to Off (the tour and the dives each start a globe of their own)
 // null until the player has chosen (the chooser shows then).
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { setEffects } from './effects'
 
 export type Globe = 'full' | 'off'
@@ -59,6 +60,17 @@ export function renderer(): 'none' | 'software' | 'gpu' {
  */
 export type Phase = 'pre' | 'wait' | 'in' | 'out'
 const OUT_MS = 560
+
+/** One smooth step for the whole page (developer, 2026-12-05: the swap "isn't smooth enough"): the browser's View
+ *  Transitions take a picture of the page, make the change, and animate between the two on the graphics card. The
+ *  Shop glides between its big and small size, the quests slide, the finds and the globe cross-fade (names and timing
+ *  in hud.css). Browsers without it, and reduced motion, use the older CSS phases. */
+const smooth = () => typeof document.startViewTransition === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+function inOneStep(change: () => void) {
+  const root = document.documentElement
+  root.classList.add('is-swapping')
+  document.startViewTransition(() => flushSync(change)).finished.finally(() => root.classList.remove('is-swapping'))
+}
 export function useGlobeSwap(g: Globe | null): { map: Phase | null; home: Phase | null; mapReady: () => void } {
   const [map, setMap] = useState<Phase | null>(g === 'full' ? 'in' : null)
   const [home, setHome] = useState<Phase | null>(g === 'full' ? null : 'in')
@@ -69,6 +81,7 @@ export function useGlobeSwap(g: Globe | null): { map: Phase | null; home: Phase 
     if (!waiting.current) return
     waiting.current = false
     clear()
+    if (smooth()) { inOneStep(() => { setMap('in'); setHome(null) }); return }
     setMap('in'); setHome((h) => (h ? 'out' : null))
     later(() => setHome(null), OUT_MS)
   }, [])
@@ -81,6 +94,7 @@ export function useGlobeSwap(g: Globe | null): { map: Phase | null; home: Phase 
       later(reveal, 5000)
     } else {
       waiting.current = false
+      if (smooth()) { inOneStep(() => { setHome('in'); setMap(null) }); return clear }
       // 'pre' plays a CSS entrance as soon as the page is drawn (no waiting on extra frames, which take long on the
       // slow computers that hide the globe)
       setHome('pre'); setMap((m) => (m ? 'out' : null))
