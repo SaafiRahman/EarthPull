@@ -430,3 +430,5 @@ body:has(.atlas-root) { background: #1c1d20; }
   .mf-panel { left: 0; right: auto; width: min(330px, calc(100vw - 32px)); }
 }
 .mf-panel .at-chips { flex-wrap: wrap; overflow: visible; }
+/* The filter panel opens over the quests panel (both are layer 4; the quests come later in the page) */
+.h-top { z-index: 5; }
