@@ -1,16 +1,15 @@
-// Trading (developer, 2026-12-04: "add trading and trade requests to the game"). A page beside the side rail with three
-// tabs: Requests (to you, from you, past ones), New trade (pick a player, the cards each side gives, Stamps on one side)
+// Trading (developer, 2026-12-04: "add trading and trade requests to the game"). The Market page's Trades tab, with three
+// sections: Requests (to you, from you, past ones), New trade (pick a player, the cards each side gives, Stamps on one side)
 // and Friends. "Trade" on a market listing opens New trade with that card asked for; Counter opens it with the request
 // turned around. The server (functions/src/trades.ts) checks everything again; this page only builds the offer.
 import { useEffect, useMemo, useState } from 'react'
 import { CardFace } from './Card'
 import { TIERS, VARIANT_LABEL, type Pool } from './data'
 import type { GameState } from './game'
-import { StampsChip } from './Hud'
 import { Cost, TwoStep } from './Market'
 import { useMarket, type MarketCtx } from './marketData'
 import type { OfferIn, TradeCard } from './remote'
-import { MAX_CARDS_A_SIDE, TRADE_DAYS, live, otherOf, useFriends, useTrades, type Friendship, type Trade } from './tradeData'
+import { MAX_CARDS_A_SIDE, TRADE_DAYS, live, otherOf, useFriends, type Friendship, type Trade } from './tradeData'
 import './pages.css'
 import './trades.css'
 
@@ -24,44 +23,40 @@ const label = (c: Pick<TradeCard, 'serial' | 'foil' | 'variant'>) =>
   [c.serial != null ? `#${c.serial.toLocaleString('en-US')}` : null, c.foil ? 'Foil' : null, c.variant ? VARIANT_LABEL[c.variant] : null].filter(Boolean).join(' · ')
 const left = (ms: number) => { const h = Math.max(1, Math.round(ms / 3_600_000)); return h >= 36 ? `${Math.round(h / 24)} days left` : `${h} h left` }
 
-export function Trades({ pool, state, onClose, onPacks, draft, preview }: { pool: Pool; state: GameState; onClose: () => void; onPacks: () => void; draft?: Draft | null; /** dev preview only: made-up requests and friends */ preview?: { trades: Trade[]; friends: Friendship[] } }) {
+/** The Trades tab of the Market page (developer, 2026-12-04: "market and trade can be under the same tab"). `trades`:
+ *  the player's requests, read once by the Market page (it shows the waiting count on its tab). */
+export function Trades({ pool, state, draft, trades, preview }: { pool: Pool; state: GameState; draft?: Draft | null; trades: Trade[] | null; /** dev preview only: made-up friends */ preview?: { friends: Friendship[] } }) {
   const m = useMarket()
-  const real = useTrades(preview ? null : m?.uid ?? null)
   const realFriends = useFriends(preview ? null : m?.uid ?? null)
-  const trades = preview?.trades ?? real
   const friends = preview?.friends ?? realFriends
   const [tab, setTab] = useState<Tab>(draft ? 'new' : 'requests')
   const [start, setStart] = useState<Draft | null>(draft ?? null)
   const [n, setN] = useState(0) // a new draft remounts the builder
   const [notice, setNotice] = useState('')
-  useEffect(() => { const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc) }, [onClose])
   if (!m) return null
   const begin = (d: Draft) => { setStart(d); setTab('new'); setN((x) => x + 1); setNotice('') }
-  const incoming = trades?.filter((t) => t.to === m.uid && live(t)) ?? []
+  const incoming = waiting(trades, m.uid)
 
   return (
-    <div className="h-page" aria-label="Trades">
-      <div className="h-page-in">
-        <header className="h-page-head mk-head">
-          <div className="flex-1"><h1>Trades</h1><p>Swap cards with other players. Add Stamps to even out a trade.</p></div>
-          <StampsChip stamps={m.stamps} onClick={onPacks} />
-        </header>
-        <nav className="mk-tabs" aria-label="Trade sections">
-          {([['requests', 'Requests'], ['new', 'New trade'], ['friends', 'Friends']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => { if (k === 'new' && tab !== 'new') { setStart(null); setN((x) => x + 1) } setTab(k) }} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>
-              {l}{k === 'requests' && incoming.length ? <span className="tr-badge">{incoming.length}</span> : null}
-            </button>
-          ))}
-        </nav>
-        {notice ? <p className="mk-note" role="status">{notice}</p> : null}
-        {tab === 'requests' ? <Requests pool={pool} m={m} trades={trades} onCounter={(t) => begin({ to: t.fromName ?? '', counter: t })} onNotice={setNotice} />
-          : tab === 'new' ? <Builder key={n} pool={pool} m={m} state={state} start={start} friends={friends}
-            onSent={(msg) => { setNotice(msg); setStart(null); setTab('requests') }} />
-            : <Friends m={m} rows={friends} onTrade={(name) => begin({ to: name })} />}
+    <div className="tr-embed">
+      <div className="at-chips tr-subtabs" role="group" aria-label="Trade sections">
+        {([['requests', 'Requests'], ['new', 'New trade'], ['friends', 'Friends']] as const).map(([k, l]) => (
+          <button key={k} onClick={() => { if (k === 'new' && tab !== 'new') { setStart(null); setN((x) => x + 1) } setTab(k); setNotice('') }} aria-pressed={tab === k} className={`press ${tab === k ? 'on' : ''}`}>
+            {l}{k === 'requests' && incoming ? <span className="tr-badge">{incoming}</span> : null}
+          </button>
+        ))}
       </div>
+      {notice ? <p className="mk-note" role="status">{notice}</p> : null}
+      {tab === 'requests' ? <Requests pool={pool} m={m} trades={trades} onCounter={(t) => begin({ to: t.fromName ?? '', counter: t })} onNotice={setNotice} />
+        : tab === 'new' ? <Builder key={n} pool={pool} m={m} state={state} start={start} friends={friends}
+          onSent={(msg) => { setNotice(msg); setStart(null); setTab('requests') }} />
+          : <Friends m={m} rows={friends} onTrade={(name) => begin({ to: name })} />}
     </div>
   )
 }
+
+/** Requests waiting for this player's answer */
+export const waiting = (trades: Trade[] | null, uid: string) => trades?.filter((t) => t.to === uid && live(t)).length ?? 0
 
 // ---- Requests ----
 
