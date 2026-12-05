@@ -23,7 +23,7 @@ try {
   console.log('HIDE\n' + await sample('.gb-btn'))
   await sleep(2500)
   console.log('2.5 s after hiding:', await p.evaluate(() => `home ${document.querySelector('.hm-layer')?.className} opacity ${getComputedStyle(document.querySelector('.hm-layer')).opacity} · first part ${getComputedStyle(document.querySelector('.hm > *')).opacity} · globe ${!!document.querySelector('.globe-layer')}`))
-  console.log('SHOW (waits for the globe, then crossfades)\n' + await sample('.hm-globe'))
+  console.log('SHOW (waits for the globe, then crossfades)\n' + await sample('.hm-go'))
   await sleep(4000)
   console.log('after: globe', await p.evaluate(() => getComputedStyle(document.querySelector('.globe-layer')).opacity), 'home', await p.evaluate(() => !!document.querySelector('.hm-layer')))
 } finally { await b.close() }

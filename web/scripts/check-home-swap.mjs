@@ -21,13 +21,14 @@ try {
   console.log('start:', await layers())
   await p.screenshot({ path: `${out}/home.png` })
   const t0 = Date.now()
-  await p.click('.hm-globe')
+  await p.click('.hm-go')
   for (const ms of [150, 700, 1500, 3000]) { await sleep(ms - (Date.now() - t0)); console.log(`+${ms} ms:`, await layers()); await p.screenshot({ path: `${out}/swap-in-${ms}.png` }) }
   await sleep(2000)
   const t1 = Date.now()
   await p.click('.gb-btn')
   for (const ms of [120, 300, 800]) { await sleep(ms - (Date.now() - t1)); console.log(`hide +${ms} ms:`, await layers()); await p.screenshot({ path: `${out}/swap-out-${ms}.png` }) }
   await p.setViewport({ width: 1366, height: 680 }); await sleep(800); await p.screenshot({ path: `${out}/home-laptop.png` })
+  await p.setViewport({ width: 1600, height: 860 }); await sleep(800); await p.screenshot({ path: `${out}/home-1600.png` })
   await p.setViewport({ width: 390, height: 844 }); await sleep(800); await p.screenshot({ path: `${out}/home-phone.png` })
   console.log(errors.length ? errors.join('\n') : 'no page errors')
 } finally { await b.close() }
