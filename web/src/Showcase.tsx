@@ -10,7 +10,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type CSSProper
 import { createPortal } from 'react-dom'
 import { CardFace } from './Card'
 import { ownedCards, type OwnedCard } from './Collection'
-import { LIMITED, TIERS, VARIANT_LABEL, variantRank, type IndexCard, type Pool, type Tier, type Variant } from './data'
+import { LIMITED, TIERS, VARIANTS, VARIANT_LABEL, variantRank, type IndexCard, type Pool, type Tier, type Variant } from './data'
 import type { GameState } from './game'
 import { SHOWCASE_MAX, usePlayer, useRarityRank, useShowcase, type PublicPlayer, type ShowcaseCard } from './marketData'
 import { TIER_HEX } from './Survey'
@@ -165,11 +165,19 @@ export function ShowcaseEditor({ pool, state, start, onSave, onClose }: {
   const [picked, setPicked] = useState<OwnedCard[]>(() => start.flatMap((s) => owned.find((o) => o.key === s.key || o.each.some((c) => c.pullId && c.pullId === s.pullId)) ?? []))
   const [q, setQ] = useState('')
   const [tier, setTier] = useState<Tier | null>(null)
+  // Finish: plain, foil, a variant, or local pulls (developer, 2026-12-05); only the ones you own are offered
+  const [finish, setFinish] = useState<string | null>(null)
+  const finishOf = (o: OwnedCard) => o.variant ?? (o.foil ? 'foil' : 'plain')
+  const finishes = useMemo(() => {
+    const have = new Set(owned.map(finishOf))
+    return [...(have.has('plain') ? [['plain', 'Plain']] : []), ...VARIANTS.filter((x) => have.has(x.v)).map((x) => [x.v, x.label]),
+      ...(owned.some((o) => o.local) ? [['local', 'Local']] : [])] as [string, string][]
+  }, [owned])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
   const needle = q.trim().toLowerCase()
-  const list = owned.filter((o) => (!tier || o.card.tier === tier) && (!needle || o.card.label.toLowerCase().includes(needle)))
+  const list = owned.filter((o) => (!tier || o.card.tier === tier) && (!finish || (finish === 'local' ? !!o.local : finishOf(o) === finish)) && (!needle || o.card.label.toLowerCase().includes(needle)))
   const toggle = (o: OwnedCard) => setPicked((p) => p.includes(o) ? p.filter((x) => x !== o) : p.length >= SHOWCASE_MAX ? p : [...p, o])
   const save = async () => {
     setBusy(true); setErr('')
@@ -197,6 +205,16 @@ export function ShowcaseEditor({ pool, state, start, onSave, onClose }: {
           <div className="at-chips">
             {([null, ...TIERS] as (Tier | null)[]).map((t) => <button key={t ?? 'all'} className={`press ${tier === t ? 'on' : ''}`} onClick={() => setTier(t)}>{t ?? 'All'}</button>)}
           </div>
+          {finishes.length > 1 ? (
+            <div className="at-chips pf-ed-fin" role="group" aria-label="Finish">
+              <button className={`press ${!finish ? 'on' : ''}`} onClick={() => setFinish(null)}>Any finish</button>
+              {finishes.map(([k, label]) => (
+                <button key={k} className={`press ${finish === k ? 'on' : ''}`} onClick={() => setFinish(finish === k ? null : k)}>
+                  {k === 'local' ? <i className="at-dot at-dot-local" aria-hidden /> : <i className={`od-sw pf-sw od-sw-${k}`} aria-hidden />}{label}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
         <div className="pf-ed-grid">
           {list.slice(0, PICK_MAX).map((o) => {

@@ -94,6 +94,9 @@ button.pf-card { cursor: pointer; }
 .pf-ed-slot.is-empty b { color: #8d8f95; background: transparent; }
 .pf-ed-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-width: 0; }
 .pf-ed-bar .at-chips { min-width: 0; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+.pf-ed-fin { flex-basis: 100%; }
+.pf-ed-fin button { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none; }
+.pf-ed-fin .od-sw { width: 12px; height: 12px; box-shadow: none; }
 .pf-ed-find { flex: 0 1 320px; }
 .pf-ed-grid { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; align-content: start; padding: 2px; }
 .pf-ed-cell { position: relative; display: block; aspect-ratio: 5 / 7; transition: opacity .15s; }
