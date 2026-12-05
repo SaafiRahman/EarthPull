@@ -10,8 +10,8 @@ export const REFILL_MS = 60 * 60 * 1000 // one pack an hour (developer, 2026-12-
 /** A free local pack every 6 hours after the last one (developer, 2026-12-03: was one a day). Same as the server. */
 export const LOCAL_EVERY_MS = 6 * 60 * 60 * 1000
 export const HOMETOWN_KM = 50
-// Local pack (Decisions 2026-11-26): one a day, cards within 50 km, widening to 150 km, then the province or state.
-export const LOCAL_RADII_KM = [50, 150]
+// Local pack (Decisions 2026-11-26): one a day, cards within 100 km (50 until 2026-12-05), widening to 150 km, then the province or state.
+export const LOCAL_RADII_KM = [100, 150] // developer, 2026-12-05: the first ring was 50 km
 
 export interface Owned {
   id: string; serial: number | null; at: number

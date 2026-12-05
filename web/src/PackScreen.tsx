@@ -732,7 +732,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <span ref={localIcon} className="ms-local-art" aria-hidden><PackFace kind="local" art={0} place={here?.label} /></span>
             <div className="ms-local-text">
               <h3>Local pack</h3>
-              <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. Free every {LOCAL_EVERY_MS / 3_600_000} hours.</p>
+              <p>{here ? `Five places within 100 km of ${here.label}` : 'Five places within 100 km of you'}, stamped with the town. Free every {LOCAL_EVERY_MS / 3_600_000} hours.</p>
               {live && live.location === 'denied' ? <p className="ms-warn">Turn on location for this site in your browser to use it.</p>
                 : localOk ? (
                   <button onClick={() => (!here && !live ? onChangeHere() : void start('local'))} disabled={!!busy} className="h-local-go press">

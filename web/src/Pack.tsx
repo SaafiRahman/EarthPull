@@ -79,7 +79,7 @@ function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string
   const local = kind === 'local'
   const px = FILM, py = ART_Y + FILM, pw = W - FILM * 2, ph = ART_H - FILM * 2
   const title = local ? 'Near you' : name ?? a.short
-  const sub = local ? `${place ? `${place}, and` : 'Places within'} 50 km around` : 'North America, series 1'
+  const sub = local ? `${place ? `${place}, and` : 'Places within'} 100 km around` : 'North America, series 1'
   return (
     <>
       <defs>

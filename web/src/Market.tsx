@@ -335,7 +335,7 @@ function Free({ free }: { free: FreePacks }) {
         <div className="flex-1">
           <span className="pk-flag pk-flag-free">Free · every {LOCAL_EVERY_MS / 3_600_000} hours</span>
           <h3>Local pack</h3>
-          <p>Five places within 50 km of where you are right now, stamped with the town. Somewhere new? Open it there.</p>
+          <p>Five places within 100 km of where you are right now, stamped with the town. Somewhere new? Open it there.</p>
           <p className="pk-free-state tabular-nums">{location === 'denied' ? 'Turn on location for this site in your browser to use it.'
             : localOk ? `Ready${here ? ` near ${here.label}` : ''}` : `Next in ${hm(nextLocalAt(state, now) - now)}`}</p>
         </div>
@@ -393,7 +393,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
             </div>
             <div className="pk-row">
               <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
-              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 50 km of you, on top of your free one. Needs your location.</p></div>
+              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 100 km of you, on top of your free one. Needs your location.</p></div>
               {buy({ type: 'local' }, PRICES.local, <Cost n={PRICES.local} />)}
             </div>
             <div className="pk-row">

@@ -81,8 +81,8 @@ export function shopPools(pool: Pool, spec: { type: 'area' | 'country'; id: stri
   for (const t of TIERS) out[t] = cards.filter((c) => c.tier === t)
   return out
 }
-// Local pack (Decisions 2026-11-26): cards within 50 km, widening to 150 km, then the province or state
-export const LOCAL_RADII_KM = [50, 150]
+// Local pack (Decisions 2026-11-26, 2026-12-05): cards within 100 km, widening to 150 km, then the province or state
+export const LOCAL_RADII_KM = [100, 150] // developer, 2026-12-05: the first ring was 50 km
 // A free local pack every LOCAL_EVERY_MS after the last one (developer, 2026-12-03: was one a day by the player's clock,
 // at least 12 h apart). A plain wait from the last one, so the time zone doesn't matter.
 export const LOCAL_EVERY_MS = 6 * 60 * 60 * 1000
