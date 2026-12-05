@@ -6,7 +6,7 @@
 //   off  - no globe at all: it is unmounted (its WebGL context and tiles freed), the map page keeps its panels, and
 //          pack openings switch Effects to Off (the tour and the dives each start a globe of their own)
 // null until the player has chosen (the chooser shows then).
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { setEffects } from './effects'
 
 export type Globe = 'full' | 'off'
@@ -45,4 +45,48 @@ export function renderer(): 'none' | 'software' | 'gpu' {
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) ? 'software' : 'gpu'
   } catch { return 'none' }
+}
+
+/**
+ * The swap between the home page and the globe (developer, 2026-12-05: toggling "should seamlessly like swap
+ * transition to the globe version", and back). Which layers are on the page, and where each is in its move:
+ *   to the globe: the globe mounts ('wait', still invisible, the home page says it's loading); once it has drawn
+ *                 (mapReady) the home page lifts away ('out') while the globe fades and turns in on its own, then the
+ *                 home page is removed. If the globe takes over 5 s, the swap goes ahead anyway.
+ *   to home:      the home page mounts below its place ('pre'), the globe fades and grows away ('out'), the home
+ *                 page's entrance plays with its parts one after another, then the globe is removed (its WebGL freed).
+ * With reduced motion the CSS makes each step instant.
+ */
+export type Phase = 'pre' | 'wait' | 'in' | 'out'
+const OUT_MS = 560
+export function useGlobeSwap(g: Globe | null): { map: Phase | null; home: Phase | null; mapReady: () => void } {
+  const [map, setMap] = useState<Phase | null>(g === 'full' ? 'in' : null)
+  const [home, setHome] = useState<Phase | null>(g === 'full' ? null : 'in')
+  const first = useRef(true), timers = useRef<number[]>([]), waiting = useRef(false)
+  const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)) }
+  const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
+  const reveal = useCallback(() => {
+    if (!waiting.current) return
+    waiting.current = false
+    clear()
+    setMap('in'); setHome((h) => (h ? 'out' : null))
+    later(() => setHome(null), OUT_MS)
+  }, [])
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    clear()
+    if (g === 'full') {
+      waiting.current = true
+      setMap((m) => (m === 'in' ? m : 'wait'))
+      later(reveal, 5000)
+    } else {
+      waiting.current = false
+      // 'pre' plays a CSS entrance as soon as the page is drawn (no waiting on extra frames, which take long on the
+      // slow computers that hide the globe)
+      setHome('pre'); setMap((m) => (m ? 'out' : null))
+      later(() => setMap(null), OUT_MS)
+    }
+    return clear
+  }, [g, reveal])
+  return { map, home, mapReady: reveal }
 }

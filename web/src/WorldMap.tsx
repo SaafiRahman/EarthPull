@@ -129,7 +129,9 @@ function fillStack(el: HTMLElement, o: OwnedCard, count: number, counts: number[
   pips.innerHTML = pips.hidden ? '' : present.map((t) => `<i class="pip pip-${t.toLowerCase()}"></i>`).join('')
 }
 
-export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hidden: boolean; onOpenCard: (o: OwnedCard) => void }) {
+export function WorldMap({ owned, hidden, onOpenCard, onReady }: { owned: OwnedCard[]; hidden: boolean; onOpenCard: (o: OwnedCard) => void; /** the globe has drawn and starts fading in (the home page's swap, 2026-12-05) */ onReady?: () => void }) {
+  const ready = useRef(onReady)
+  ready.current = onReady
   const box = useRef<HTMLDivElement>(null)
   const el = useRef<HTMLDivElement>(null)
   const globe = useRef<Globe | null>(null)
@@ -245,6 +247,7 @@ export function WorldMap({ owned, hidden, onOpenCard }: { owned: OwnedCard[]; hi
     m.on('sourcedata', (e) => { if (e.sourceId === 'owned' && !m.isMoving()) update() })
 
     g.ready.then(() => {
+      ready.current?.()
       gsap.to(box.current, { autoAlpha: 1, duration: REDUCE ? 0.2 : 0.9, ease: 'power1.out' })
       if (!REDUCE) m.easeTo({ center: [end.lng, end.lat], zoom: end.zoom, bearing: 0, duration: 2600, easing: (t) => 1 - Math.pow(1 - t, 3) })
       // close enough to read single cards, far enough to see the whole globe; zoom buttons for mice without wheels

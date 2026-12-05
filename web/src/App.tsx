@@ -25,7 +25,8 @@ import './expedition.css'
 import { PackScreen, type Kind } from './PackScreen'
 import type { PackLook } from './Pack'
 import { useEffectsSetting } from './effects'
-import { useGlobe } from './globeSetting'
+import { setGlobe, useGlobe, useGlobeSwap } from './globeSetting'
+import { Home } from './Home'
 import { GlobeButton, GlobeChoice } from './GlobeChoice'
 import { LIVE, STAMPS_PER_PACK, STARTING_STAMPS, TESTING, useRemote } from './remote'
 import { Market } from './Market'
@@ -45,6 +46,7 @@ export default function App() {
   const collOpen = section === 'atlas'
   const [packOpen, setPackOpen] = useState(false)
   const globe = useGlobe() // null until chosen: no globe drawn behind the question (2026-12-05)
+  const swap = useGlobeSwap(globe)
   const fx = useEffectsSetting() // "full": a pack plays on the home globe (TourMap), so it stays visible
   const [mapCard, setMapCard] = useState<OwnedCard | null>(null)
   const toMap = useCallback(() => setSection('map'), [])
@@ -208,22 +210,29 @@ export default function App() {
       {/* Hidden, not removed, under a full page or a pack without the tour (developer, 2026-12-03: hide the globe under the
           other pages). Measured: a still globe costs nothing per frame, but hidden it isn't drawn at all, and it comes
           back instantly with its camera and tiles (rebuilding it would take seconds). */}
-      {/* Globe off (developer, 2026-12-05: hide it "so it's a bit easier to run for low-end PCs"): not drawn at all */}
-      {globe === 'full' ? <WorldMap owned={onMap} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} />
-        : globe === 'off' && section === 'map' && !packOpen ? (
-          <div className="no-globe"><p>The globe is off to keep things light.<br /><button onClick={() => setSection('atlas')}>Your places are in the Atlas</button></p></div>
-        ) : null}
+      {/* Globe off (developer, 2026-12-05: hide it "so it's a bit easier to run for low-end PCs"): not drawn at all, and
+          the globe-free home page (Home.tsx) fills the middle. Switching cross-fades the two (useGlobeSwap). */}
+      {swap.map ? (
+        <div className={`globe-layer is-${swap.map}`}>
+          <WorldMap owned={onMap} hidden={packOpen ? fx !== 'full' : section !== 'map' || !!mapCard} onOpenCard={setMapCard} onReady={swap.mapReady} />
+        </div>
+      ) : null}
+      {swap.home && section === 'map' && !packOpen ? (
+        <div className={`hm-layer is-${swap.home}`}>
+          <Home pool={pool} owned={owned} found={total} onOpen={setMapCard} onAtlas={() => setSection('atlas')} onGlobe={() => setGlobe('full')} waiting={swap.map === 'wait'} />
+        </div>
+      ) : null}
       {!packOpen ? (
         <>
           <SideRail active={section} go={(s) => { setMapCard(null); setTradeN(0); setSection(s) }} hide={market ? [] : ['packs', 'market']}
             extra={LIVE && remote.user ? <Bell uid={remote.user.uid} pool={pool} onTrades={toTrades} /> : null} />
           {section === 'map' ? <div className="h-top">
-            {globe ? <GlobeButton on={globe === 'full'} /> : null}
+            {globe ? <GlobeButton on={globe === 'full'} waiting={swap.map === 'wait'} /> : null}
             {globe === 'full' ? <MapFilterButton filter={mapFilter} onChange={setMapFilter} shown={onMap.length} total={owned.length} live={LIVE} /> : null}
             <Progress found={total} counts={counts} />
             {market ? <StampsChip stamps={market.stamps} onClick={() => setSection('packs')} /> : null}
           </div> : null}
-          {section === 'map' ? <LatestFinds owned={owned} onOpen={setMapCard} onAtlas={() => setSection('atlas')} /> : null}
+          {section === 'map' && swap.map === 'in' && !swap.home ? <LatestFinds owned={owned} onOpen={setMapCard} onAtlas={() => setSection('atlas')} /> : null}
           {section === 'map' ? <Goals achieved={achieved} onAchievements={() => setSection('achievements')} live={LIVE} daily={LIVE ? remote.daily : undefined} onClaim={LIVE ? remote.claimQuest : undefined} /> : null}
           {!LIVE ? <p className="h-demo">Demo</p> : import.meta.env.MODE !== 'prod' ? <p className="h-demo">Staging</p> : null}
         </>

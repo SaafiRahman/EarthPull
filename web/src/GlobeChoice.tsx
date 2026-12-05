@@ -9,7 +9,7 @@ export function GlobeChoice() {
   const [pick, setPick] = useState<Globe>(slow ? 'off' : 'full')
   const opts: { g: Globe; title: string; body: string }[] = [
     { g: 'full', title: 'Full globe', body: 'A 3D globe with your cards pinned on it, and a tour to each place as you open a pack. Best with a graphics card.' },
-    { g: 'off', title: 'Light', body: 'No globe. Packs, the Atlas, the market and everything else stay the same. Runs well on older laptops.' },
+    { g: 'off', title: 'Light', body: 'A home page with your finds and stats instead of the globe. Packs, the Atlas and the market stay the same. Runs well on older laptops.' },
   ]
   return (
     <div className="h-modal-back gc-back" role="dialog" aria-modal aria-labelledby="gc-h">
@@ -37,15 +37,15 @@ export function GlobeChoice() {
 }
 
 /** The map's Globe button: hide or show the globe. */
-export function GlobeButton({ on }: { on: boolean }) {
+export function GlobeButton({ on, waiting }: { on: boolean; /** the globe is loading */ waiting?: boolean }) {
   return (
-    <button className={`gb-btn h-panel press ${on ? '' : 'is-off'}`} onClick={() => setGlobe(on ? 'off' : 'full')} aria-pressed={!on}
+    <button className={`gb-btn h-panel press ${on ? '' : 'is-off'} ${waiting ? 'is-wait' : ''}`} onClick={() => setGlobe(on ? 'off' : 'full')} aria-pressed={!on}
       title={on ? 'Hide the globe (lighter on slower computers)' : 'Show the globe'}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
         <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
         {on ? null : <path d="M4 4l16 16" strokeLinecap="round" />}
       </svg>
-      <span>{on ? 'Hide globe' : 'Show globe'}</span>
+      <span>{waiting ? 'Loading globe…' : on ? 'Hide globe' : 'Show globe'}</span>
     </button>
   )
 }
