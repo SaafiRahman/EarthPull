@@ -10,6 +10,7 @@ import { useMemo, type CSSProperties } from 'react'
 import { countryName, imageUrl, regionName, type Pool } from './data'
 import type { OwnedCard } from './Collection'
 import { TIER_HEX } from './Survey'
+import { LegalLinks } from './Legal'
 
 const n = (x: number) => x.toLocaleString('en-US')
 const POOL_SIZE = 86371
@@ -43,6 +44,7 @@ export function Home({ pool, owned, found, onOpen, onAtlas, onGlobe, waiting }: 
           <button className={`hm-go ${waiting ? 'is-wait' : ''}`} onClick={onGlobe} disabled={waiting}>{waiting ? 'Loading globe…' : 'Show globe'}</button>
         </footer>
       </section>
+      <LegalLinks className="hm-legal" />
     </div>
   )
 }

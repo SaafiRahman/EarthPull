@@ -35,6 +35,7 @@ import { Market } from './Market'
 import type { Friendship, Trade } from './tradeData'
 import type { PackSpec } from './shop'
 import { MarketContext, type CardRequest, type Listing, type MarketCtx } from './marketData'
+import { LegalLinks } from './Legal'
 
 
 export default function App() {
@@ -45,6 +46,8 @@ export default function App() {
   const remote = useRemote(pool)
   // Which section is open over the globe (side rail, redesign 2026-12-03)
   const [section, setSection] = useState<Section>('map')
+  // Which page a bug report was sent from (Legal.tsx reads it)
+  useEffect(() => { document.body.dataset.section = section }, [section])
   const collOpen = section === 'atlas'
   const [packOpen, setPackOpen] = useState(false)
   const globe = useGlobe() // null until chosen: no globe drawn behind the question (2026-12-05)
@@ -334,7 +337,7 @@ function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-5 p-6 text-center">
+    <div className="relative flex h-full flex-col items-center justify-center gap-5 p-6 text-center">
       <LogoMark className="h-16 w-16" />
       <div>
         <h1 className="font-display text-3xl font-extrabold">Pull the Planet</h1>
@@ -353,6 +356,8 @@ function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
         {busy ? 'Signing in…' : 'Sign in with Google'}
       </button>
       {err ? <p className="max-w-sm text-sm text-mythic" role="alert">{err}</p> : null}
+      <p className="max-w-sm text-xs text-muted">By signing in you agree to the <a className="underline" href="#terms">Terms</a> and the <a className="underline" href="#privacy">Privacy policy</a>.</p>
+      <LegalLinks className="absolute inset-x-0 bottom-0 pb-[max(16px,env(safe-area-inset-bottom))]" />
     </div>
   )
 }

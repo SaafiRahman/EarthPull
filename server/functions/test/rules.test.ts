@@ -42,6 +42,12 @@ describe('security rules', () => {
     await assertFails(getDoc(doc(db, 'pack_state/alice')))
     await assertFails(getDoc(doc(db, 'pulls/p1')))
   })
+  it('reports are private: no player reads or writes them, their own included (reports.ts)', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertFails(getDoc(doc(db, 'reports/r1')))
+    await assertFails(setDoc(doc(db, 'reports/r2'), { uid: 'alice', text: 'hello' }))
+    await assertFails(setDoc(doc(db, 'report_limits/alice'), { n: 0 }))
+  })
   it('nobody can give themselves packs, serials or cards', async () => {
     const db = env.authenticatedContext('alice').firestore()
     await assertFails(setDoc(doc(db, 'pack_state/alice'), { packs: 99 }))

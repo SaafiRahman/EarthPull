@@ -155,6 +155,11 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
     throw new Error('Something went wrong. Try again in a moment.')
   }
 }
+/** A bug report or a message to the developer (server reports.ts). Needs a sign-in. */
+export const sendReport = (r: { kind: 'bug' | 'contact' | 'privacy'; text: string; reply?: string; page: string; ua: string; screen: string }) =>
+  call<{ id: string }>('sendReport', r)
+/** Whether a player is signed in right now (the report form asks before sending). */
+export const signedIn = () => LIVE && !!getAuth(firebase()).currentUser
 /**
  * Wake the game's server functions before the player needs them (2026-12-04: "everything is really slow"). Each Cloud
  * Function is its own server that shuts down when nobody uses it for a while; the first call after that waits 2-3 s

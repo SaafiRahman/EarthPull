@@ -12,6 +12,7 @@ import { ownedCards } from './Collection'
 import { SettingsRows } from './Hud'
 import { useMarket, usePlayer, useRarityRank, useShowcase } from './marketData'
 import { ProfileLayout, ShowcaseEditor, demoShowcaseLoad, demoShowcaseSave, resolveShowcase, type Shown } from './Showcase'
+import { LegalRows } from './Legal'
 
 export const STATES = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -98,6 +99,7 @@ export function Profile({ pool, state, onClose, account, name, achieved, onAchie
             <header><h2>Settings</h2><button className="h-close press" onClick={() => setSettings(false)} aria-label="Close">×</button></header>
             <div className="h-panel"><b>Game</b><SettingsRows /></div>
             <div className="h-panel"><b>Account</b>{account}</div>
+            <div className="h-panel"><b>Help and legal</b><LegalRows /></div>
           </aside>
         </div>
       ) : null}

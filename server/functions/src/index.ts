@@ -15,6 +15,7 @@ import { syncAchievements as syncAch } from './achievements.js'
 import { refreshLeader } from './leaders.js'
 import { cancelRequest, expireRequests, fillRequest, postRequest } from './requests.js'
 import { dropShowcased, setShowcase as saveShowcase } from './showcase.js'
+import { sendReport as saveReport } from './reports.js'
 
 initializeApp()
 const db = getFirestore()
@@ -240,6 +241,12 @@ export const request = onCall(OPTS, async (req) => {
   if (how === 'fill') return market(() => fillRequest(db, uid, req.data?.id, req.data?.pullId, loadPool()))
   if (how === 'sweep') return { closed: await expireRequests(db, Date.now(), uid) }
   throw new HttpsError('invalid-argument', 'Unknown request action.')
+})
+
+/** A bug report or a message to the developer (reports.ts). */
+export const sendReport = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  return { id: await market(() => saveReport(db, uid, (req.data ?? {}) as Record<string, unknown>)) }
 })
 
 /** Every hour, close requests past their time and give their Stamps back. */

@@ -635,3 +635,7 @@ html::view-transition { pointer-events: none; }
   .ms-go::after, .ms-premium-go::after, .ms-buy2::after, .h-local-go::after { display: none; }
   .ms-go .h-stamp-ico, .ms-premium-go .h-stamp-ico, .ms-buy2 .h-stamp-ico { animation: none !important; }
 }
+
+/* Help and legal links under the globe-free home page (Legal.tsx, 2026-12-05) */
+.hm { flex-direction: column; gap: 10px; }
+.hm-legal { flex: none; justify-content: flex-end; }
