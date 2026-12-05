@@ -532,5 +532,3 @@ td.od-prem { background: rgba(232,194,90,.05); }
 .cv-ver.on { color: #1c1d20; background: #ececea; border-color: #ececea; }
 .cv-ver.on small { color: #4a4c51; }
 .cv-ver .od-sw { width: 12px; height: 12px; flex: none; }
-.cv-vers-solo { margin-top: 18px; }
-.cv-vers-solo .cv-vers { border: 0; padding: 0; }

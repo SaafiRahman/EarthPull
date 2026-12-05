@@ -7,6 +7,7 @@ import { CardFace, kindLabel, type Stamp } from './Card'
 import { VARIANT_LABEL, countryName, quickPrice, loadDetail, regionName, type CardDetail, type IndexCard, type Pool, type Variant } from './data'
 import type { Copy, OwnedCard } from './Collection'
 import { SellBox } from './Market'
+import { useMarket } from './marketData'
 import { TIER_HEX } from './Survey'
 import './pages.css'
 
@@ -44,6 +45,7 @@ export function CardModal(props: Props) {
   const { serial, foil, variant, copies, each } = v ? { serial: v.serial, foil: v.foil, variant: v.variant, copies: v.copies, each: v.each } : props
   const stamp = v ? stampFor?.(v) : props.stamp
   const many = versions && versions.length > 1
+  const m = useMarket()
   const picker = many ? (
     <div className="cv-vers" role="group" aria-label="Your versions">
       <span className="cv-vers-h">Your versions</span>
@@ -102,7 +104,6 @@ export function CardModal(props: Props) {
           ) : !detail ? <p className="cv-flavour cv-muted">Loading details…</p> : null}
 
           {copies && copies > 1 ? <p className="cv-copies"><b>Your copies</b> {copies} of this {many ? 'version' : 'place'}</p> : null}
-          {picker && !each?.length ? <div className="cv-vers-solo">{picker}</div> : null}
 
           <div className="cv-links">
             {onMap ? <button className="at-btn press" onClick={onMap}>Show on map</button> : null}
@@ -117,7 +118,20 @@ export function CardModal(props: Props) {
           ) : null}
         </div>
 
-        {each?.length ? <div className="cv-side rise"><SellBox key={v?.key ?? props.start} cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} onSold={onSold} versions={picker} /></div> : null}
+        {m && each?.length ? <div className="cv-side rise"><SellBox key={v?.key ?? props.start} cardId={card.id} copies={each} quick={quickPrice(card.tier, foil, variant)} onSold={onSold} versions={picker} /></div>
+          : !m && versions?.length ? (
+            // The browser demo has no other players, so nothing sells; the box still shows where selling lives (developer,
+            // 2026-12-05: "there's no way to list things directly on the market from this menu")
+            <div className="cv-side rise">
+              <section className="sell" aria-label="Sell">
+                <div className="sell-top"><h3 className="sell-h">Market</h3></div>
+                {picker}
+                <input disabled placeholder="Price" className="sell-in" aria-label="Price in Stamps" />
+                <button disabled className="sell-go">List for sale</button>
+                <p className="text-sm text-muted">This is the demo, so there are no other players to sell to. In the real game you list the version picked above here, or quick sell it for Stamps.</p>
+              </section>
+            </div>
+          ) : null}
       </div>
       <button className="cv-close press" onClick={onClose} aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" aria-hidden><path d="m6 6 12 12M18 6 6 18" /></svg>
