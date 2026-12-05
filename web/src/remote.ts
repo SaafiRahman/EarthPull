@@ -15,6 +15,7 @@ import type { Stats } from './awards'
 import { useEffect, useMemo, useState } from 'react'
 import type { Pool, Tier, Variant } from './data'
 import type { PackSpec } from './shop'
+import type { Finish } from './marketData'
 import { MAX_PACKS, refill, type GameState, type Hometown, type Owned, type Pulled } from './game'
 
 export const LIVE = import.meta.env.VITE_BACKEND === 'firebase'
@@ -35,7 +36,7 @@ export function firebase(): FirebaseApp {
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string; fav?: boolean }
 interface PackDoc {
-  packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number
+  packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number; held?: number
   stats?: Stats & { v?: number }; ach?: Record<string, number> // achievements (server achievements.ts)
 }
 
@@ -100,6 +101,7 @@ export interface Remote {
   signOut: () => Promise<void>
   open: (kind: 'normal' | 'local' | 'bought' | 'premium', spec?: PackSpec) => Promise<Pulled[]> // spec: which pack a bought one is
   stamps: number | null // null until the first read arrives
+  held: number // Stamps set aside for the player's open card requests (requests.ts, 2026-12-05)
   daily: Daily | null // today's quest progress (quests.ts); null until the first read arrives
   claimQuest: (id: string) => Promise<number> // resolves with the Stamps it paid
   opened: number // packs opened, ever (selling needs MIN_PACKS_TO_SELL)
@@ -129,12 +131,17 @@ export interface MarketCalls {
   addFriend: (name: string) => Promise<'sent' | 'friends'>
   /** Accept a friend request, or (accept false) decline it, cancel yours, or unfriend */
   answerFriend: (uid: string, accept: boolean) => Promise<void>
+  // Card requests (functions/src/requests.ts, 2026-12-05). A counter offer is `propose` with the request's id.
+  postRequest: (cardId: string, finish: Finish, price: number) => Promise<void>
+  cancelRequest: (id: string) => Promise<void>
+  fillRequest: (id: string, pullId: string) => Promise<number> // resolves with the Stamps earned, after the fee
+  sweepRequests: () => Promise<void> // close your own requests past their time
 }
 
 /** One card in a trade, as the server stores it in the request */
 export interface TradeCard { pullId: string; cardId: string; tier: Tier; serial: number | null; foil: boolean; variant?: Variant; listed?: boolean }
 /** An offer from the sender's side: their cards (give), the other player's (get), Stamps on one side */
-export interface OfferIn { give: string[]; get: string[]; giveStamps: number; getStamps: number }
+export interface OfferIn { give: string[]; get: string[]; giveStamps: number; getStamps: number; /** a counter offer to this card request */ requestId?: string }
 
 async function call<T = unknown>(name: string, data: object): Promise<T> {
   try {
@@ -154,7 +161,7 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
  * changes nothing, but it starts the server, so the real call a moment later finds it running. Sent when the game
  * loads and every 5 minutes while the tab is open.
  */
-const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'proposeTrade', 'answerTrade', 'playerCards', 'syncAchievements']
+const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'proposeTrade', 'answerTrade', 'playerCards', 'syncAchievements', 'request']
 function warmUp() {
   const project = import.meta.env.VITE_FIREBASE_PROJECT_ID
   if (!LIVE || !project) return
@@ -179,6 +186,10 @@ const MARKET: MarketCalls = {
   playerCards: (name) => call('playerCards', { name }),
   addFriend: async (name) => (await call<{ result: 'sent' | 'friends' }>('friend', { name })).result,
   answerFriend: async (uid, accept) => { await call('friend', { uid, accept }) },
+  postRequest: async (cardId, finish, price) => { await call('request', { how: 'post', cardId, finish, price }) },
+  cancelRequest: async (id) => { await call('request', { how: 'cancel', id }) },
+  fillRequest: async (id, pullId) => (await call<{ got: number }>('request', { how: 'fill', id, pullId })).got,
+  sweepRequests: async () => { await call('request', { how: 'sweep' }) },
   list: async (pullId, price) => { await call('listCard', { pullId, price }) },
   cancel: async (listingId) => { await call('cancelListing', { listingId }) },
   buy: async (listingId) => { await call('buyListing', { listingId }) },
@@ -262,6 +273,7 @@ export function useRemote(pool: Pool | null): Remote {
     setUsername: async (name: string) => { await call('setUsername', { name }) },
     user, state, location, market: MARKET,
     stamps: pack ? pack.stamps ?? STARTING_STAMPS : null,
+    held: pack?.held ?? 0,
     daily: pack ? pack.daily ?? null : null,
     achievements: pack ? { stats: pack.stats?.v === 1 ? pack.stats : null, earned: pack.ach ?? {} } : null,
     claimQuest: async (id: string) => (await call<{ stamps: number }>('claimQuest', { id })).stamps,

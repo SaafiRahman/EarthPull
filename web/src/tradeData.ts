@@ -9,6 +9,7 @@ export interface Trade {
   id: string; status: TradeStatus; from: string; to: string; fromName: string | null; toName: string | null
   give: TradeCard[]; get: TradeCard[]; giveStamps: number; getStamps: number
   at?: Timestamp; expiresAt: number; endedAt?: Timestamp; counterOf?: string; reason?: string
+  requestId?: string // a counter offer to a card request (2026-12-05)
 }
 export interface Friendship { id: string; uids: string[]; from: string; names: Record<string, string | null>; status: 'pending' | 'friends' }
 

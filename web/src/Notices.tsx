@@ -1,5 +1,6 @@
 // Notifications (developer, 2026-12-03): a bell at the foot of the side rail with an unread count, and a list of what
-// happened while you were away: your listing sold, and (2026-12-04) trade and friend requests and their answers. The server writes them
+// happened while you were away: your listing sold, (2026-12-04) trade and friend requests and their answers, and
+// (2026-12-05) a card request of yours filled. The server writes them
 // (functions/src/notify.ts); the player can only read theirs and mark them read (firestore.rules).
 import { useEffect, useRef, useState } from 'react'
 import { collection, doc, getFirestore, limit, onSnapshot, orderBy, query, updateDoc, where, type Timestamp } from 'firebase/firestore'
@@ -8,7 +9,7 @@ import { StampIcon } from './Hud'
 import { firebase } from './remote'
 
 export interface Notice {
-  id: string; kind: 'sold' | 'trade' | 'friend'; read: boolean; at?: Timestamp
+  id: string; kind: 'sold' | 'trade' | 'friend' | 'request'; read: boolean; at?: Timestamp
   event?: 'offer' | 'countered' | 'accepted' | 'declined' | 'request'; name?: string | null; tradeId?: string // trades and friends (2026-12-04)
   cardId?: string; tier?: Tier; foil?: boolean; variant?: Variant; serial?: number | null; price?: number; got?: number; buyer?: string | null
 }
@@ -56,8 +57,14 @@ function Line({ n, pool }: { n: Notice; pool: Pool }) {
     <li className={`nt-item ${n.read ? '' : 'is-new'}`}>
       <span className="nt-ico" aria-hidden><StampIcon /></span>
       <div>
-        <p><b>{name}</b>{what ? ` (${what})` : ''} sold{n.buyer ? <> to <b>{n.buyer}</b></> : null}</p>
-        <p className="nt-sub">You got <span className="nt-cost"><StampIcon />{(n.got ?? 0).toLocaleString('en-US')}</span> · {ago(n.at)}</p>
+        {n.kind === 'request' ? <>
+          {/* A request of yours was filled (2026-12-05): the card is yours, paid from the Stamps set aside */}
+          <p><b>{n.name ?? 'A player'}</b> sold you <b>{name}</b>{what ? ` (${what})` : ''}</p>
+          <p className="nt-sub">Your request, for <span className="nt-cost"><StampIcon />{(n.price ?? 0).toLocaleString('en-US')}</span> · {ago(n.at)}</p>
+        </> : <>
+          <p><b>{name}</b>{what ? ` (${what})` : ''} sold{n.buyer ? <> to <b>{n.buyer}</b></> : null}</p>
+          <p className="nt-sub">You got <span className="nt-cost"><StampIcon />{(n.got ?? 0).toLocaleString('en-US')}</span> · {ago(n.at)}</p>
+        </>}
       </div>
     </li>
   )
@@ -95,7 +102,7 @@ export function Bell({ uid, pool, onTrades }: { uid: string; pool: Pool; /** ope
         <div className="nt-panel rise" role="dialog" aria-label="Notifications">
           <h2>Notifications</h2>
           {!rows ? <p className="nt-empty">Loading…</p> : rows.length ? (
-            <ul>{rows.map((n) => n.kind === 'sold' ? <Line key={n.id} n={n} pool={pool} /> : <Social key={n.id} n={n} onOpen={() => { setOpen(false); onTrades?.() }} />)}</ul>
+            <ul>{rows.map((n) => n.kind === 'sold' || n.kind === 'request' ? <Line key={n.id} n={n} pool={pool} /> : <Social key={n.id} n={n} onOpen={() => { setOpen(false); onTrades?.() }} />)}</ul>
           ) : <p className="nt-empty">Nothing yet. Sales, trade requests and friend requests show up here.</p>}
         </div>
       ) : null}

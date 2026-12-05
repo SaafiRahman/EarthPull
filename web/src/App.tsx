@@ -32,7 +32,7 @@ import { LIVE, STAMPS_PER_PACK, STARTING_STAMPS, TESTING, useRemote } from './re
 import { Market } from './Market'
 import type { Friendship, Trade } from './tradeData'
 import type { PackSpec } from './shop'
-import { MarketContext, type Listing, type MarketCtx } from './marketData'
+import { MarketContext, type CardRequest, type Listing, type MarketCtx } from './marketData'
 
 
 export default function App() {
@@ -66,8 +66,8 @@ export default function App() {
   const openFree = useCallback((kind: 'normal' | 'local') => { setSection('map'); setRequest((r) => ({ kind, n: (r?.n ?? 0) + 1 })) }, [])
   // The market and Stamps are real-game only (the demo has no other players)
   const market = useMemo<MarketCtx | null>(() => LIVE && remote.user && remote.stamps != null
-    ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market } : null,
-  [remote.user, remote.stamps, remote.opened, remote.market])
+    ? { uid: remote.user.uid, stamps: remote.stamps, opened: remote.opened, calls: remote.market, held: remote.held } : null,
+  [remote.user, remote.stamps, remote.opened, remote.market, remote.held])
 
   useEffect(() => { loadPool().then(setPool).catch((e) => setError(String(e.message || e))) }, [])
   useEffect(() => { if (!LIVE) saveState(demo) }, [demo])
@@ -152,6 +152,26 @@ export default function App() {
       <MarketContext.Provider value={{ uid: 'preview', stamps: 120, opened: 12, calls: remote.market }}>
         <div className="dir-a atlas-root"><SideRail active={mk ? 'market' : 'packs'} go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} /><Market pool={pool} start={mk ? 'buy' : 'packs'} preview={preview} onClose={() => {}} onBuy={() => {}}
           free={{ state: demo, location: 'prompt', onOpen: () => {} }} /></div>
+      </MarketContext.Provider>
+    )
+  }
+  // Dev preview of the Market's Requests tab (2026-12-05): made-up requests, two for cards the demo player has and one of
+  // their own; nothing is sent
+  if (import.meta.env.DEV && location.hash === '#requests') {
+    const others = pool.cards.filter((c) => c.image && !c.image.includes('minimap')).filter((_, i) => i % 1499 === 0)
+    const owned = [...demo.owned, { id: others[20].id, serial: 41, at: 0 }, { id: others[21].id, serial: null, at: 0 }].map((o, i) => ({ ...o, pullId: `d${i}` }))
+    const n = owned.length
+    const names = ['Marisol_K', 'northbound', 'Jae', 'tidepool', 'hollowpine', 'saltflats', 'Okonkwo', 'quietcartographer', 'littlecompass']
+    const fins = ['gold', 'foil', 'etched', 'any', 'plain', 'reverse', 'any', 'starlight'] as const
+    const day = 86_400_000, t0 = Date.now()
+    const reqs = [
+      { cardId: owned[n - 2].id, finish: 'any' as const, price: 120 }, { cardId: owned[n - 1].id, finish: 'plain' as const, price: 30 },
+      ...others.slice(0, 9).map((c, i) => ({ cardId: c.id, finish: fins[i % fins.length], price: [2400, 900, 260, 25, 18, 640, 75, 340, 55][i] })),
+    ].map((r, i) => ({ ...r, id: `r${i}`, status: 'open', uid: i === 6 ? 'preview' : `u${i}`, name: names[i % names.length], tier: pool.byId.get(r.cardId)!.tier, expiresAt: t0 + ((i * 5) % 7 + 0.5) * day })) as unknown as CardRequest[]
+    return (
+      <MarketContext.Provider value={{ uid: 'preview', stamps: 1240, opened: 12, held: 75, calls: remote.market }}>
+        <div className="dir-a atlas-root"><SideRail active="market" go={() => {}} hide={[]} extra={<Bell uid="preview" pool={pool} />} /><Market pool={pool} start="requests" requestPreview={reqs} onClose={() => {}} onBuy={() => {}}
+          free={{ state: { ...demo, owned }, location: 'prompt', onOpen: () => {} }} tradePreview={{ trades: [], friends: [] }} /></div>
       </MarketContext.Provider>
     )
   }

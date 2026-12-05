@@ -23,6 +23,7 @@ import { MIN_PACKS_TO_SELL, MarketError } from './market.js'
 import { emptyState, stampsOf, type PackState } from './packs.js'
 import { LIMITED, type Variant } from './pool.js'
 import { notifyIn } from './notify.js'
+import { heldOf, matches } from './requests.js'
 
 export const TRADE_DAYS = 3
 export const TRADE_MS = TRADE_DAYS * 86_400_000
@@ -98,21 +99,22 @@ async function openSent(db: Firestore, uid: string, now: number): Promise<number
 }
 
 /** Write a new request inside a transaction. Every read is done by the caller. */
-function writeRequest(tx: Transaction, db: Firestore, from: string, to: string, names: [string | null, string | null], give: TradeCard[], get: TradeCard[], o: Offer, now: number, counterOf?: string) {
+function writeRequest(tx: Transaction, db: Firestore, from: string, to: string, names: [string | null, string | null], give: TradeCard[], get: TradeCard[], o: Offer, now: number, counterOf?: string, requestId?: string) {
   const ref = db.collection('trades').doc()
   const plain = (cs: TradeCard[]) => cs.map(({ listing: _, ...c }: TradeCard & { listing?: string }) => c)
   give = plain(give); get = plain(get)
   tx.create(ref, {
     status: 'open', from, to, uids: [from, to], fromName: names[0], toName: names[1], give, get, giveStamps: o.giveStamps, getStamps: o.getStamps,
-    at: FieldValue.serverTimestamp(), expiresAt: now + TRADE_MS, ...(counterOf ? { counterOf } : {}),
+    at: FieldValue.serverTimestamp(), expiresAt: now + TRADE_MS, ...(counterOf ? { counterOf } : {}), ...(requestId ? { requestId } : {}),
   })
   notifyIn(tx, db, to, 'trade', { event: counterOf ? 'countered' : 'offer', tradeId: ref.id, name: names[0] })
   return ref.id
 }
 
 /** Send a trade request to the player called `toName`. Returns the request's id. */
-export async function proposeTrade(db: Firestore, uid: string, toName: unknown, raw: Parameters<typeof cleanOffer>[0], now = Date.now()): Promise<string> {
+export async function proposeTrade(db: Firestore, uid: string, toName: unknown, raw: Parameters<typeof cleanOffer>[0] & { requestId?: unknown }, now = Date.now()): Promise<string> {
   const o = cleanOffer(raw)
+  const requestId = typeof raw.requestId === 'string' && raw.requestId ? raw.requestId : undefined
   const to = await uidOf(db, toName)
   if (to === uid) throw new MarketError('invalid-argument', "You can't trade with yourself.")
   if (await openSent(db, uid, now) >= MAX_OPEN_SENT) throw new MarketError('resource-exhausted', `You can have ${MAX_OPEN_SENT} trade requests waiting at once. Cancel one first.`)
@@ -123,11 +125,17 @@ export async function proposeTrade(db: Firestore, uid: string, toName: unknown, 
     canTrade(me.data() as PackState | undefined, true)
     canTrade(them.data() as PackState | undefined, false)
     if (stampsOf(me.data() as PackState | undefined) < o.giveStamps) throw new MarketError('failed-precondition', "You don't have that many Stamps.")
-    return writeRequest(tx, db, uid, to, [myUser.data()?.username ?? null, theirUser.data()?.username ?? null], give, get, o, now)
+    // A counter offer to a request (requests.ts, 2026-12-05): one matching card for their Stamps
+    if (requestId) {
+      const r = (await tx.get(db.doc(`requests/${requestId}`))).data()
+      if (!r || r.status !== 'open' || (r.expiresAt as number) <= now || r.uid !== to) throw new MarketError('failed-precondition', 'That request is closed.')
+      if (give.length !== 1 || get.length || o.giveStamps || give[0].cardId !== r.cardId || !matches(r.finish, give[0])) throw new MarketError('invalid-argument', 'Offer one copy of the card they asked for, for Stamps.')
+    }
+    return writeRequest(tx, db, uid, to, [myUser.data()?.username ?? null, theirUser.data()?.username ?? null], give, get, o, now, undefined, requestId)
   })
 }
 
-type TradeDoc = { status: string; from: string; to: string; fromName: string | null; toName: string | null; give: TradeCard[]; get: TradeCard[]; giveStamps: number; getStamps: number; expiresAt: number }
+type TradeDoc = { status: string; from: string; to: string; fromName: string | null; toName: string | null; give: TradeCard[]; get: TradeCard[]; giveStamps: number; getStamps: number; expiresAt: number; requestId?: string }
 
 async function openTrade(tx: Transaction, db: Firestore, id: string, now: number): Promise<{ ref: FirebaseFirestore.DocumentReference; t: TradeDoc }> {
   const ref = db.doc(`trades/${String(id ?? '')}`)
@@ -152,19 +160,27 @@ export async function acceptTrade(db: Firestore, uid: string, id: string, now = 
       const gets = await ownedCards(tx, db, t.get.map((c) => c.pullId), t.to, true)
       const listed = [...gives, ...gets].filter((c) => c.listing)
       const listings = await Promise.all(listed.map((c) => tx.get(db.doc(`listings/${c.listing}`))))
+      // A counter offer to a request: if the request is still open, it closes now and its held Stamps go back to the
+      // requester first, so they pay the agreed price from them (requests.ts)
+      const reqSnap = t.requestId ? await tx.get(db.doc(`requests/${t.requestId}`)) : null
+      const req = reqSnap?.data()
+      const live = req && req.status === 'open' && (req.uid === t.from || req.uid === t.to) ? req : null
       const fs = fromState.data() as PackState | undefined, ts = toState.data() as PackState | undefined
       canTrade(ts, true); canTrade(fs, false)
       if (tradesToday(ts, now) >= MAX_TRADES_A_DAY) throw new MarketError('resource-exhausted', `You can trade ${MAX_TRADES_A_DAY} times a day. Try again tomorrow.`)
       if (tradesToday(fs, now) >= MAX_TRADES_A_DAY) throw new MarketError('resource-exhausted', 'They have traded as much as they can today. Try again tomorrow.')
-      const fromStamps = stampsOf(fs), toStamps = stampsOf(ts)
+      const back = (who: string) => (live && live.uid === who ? (live.price as number) : 0)
+      const fromStamps = stampsOf(fs) + back(t.from), toStamps = stampsOf(ts) + back(t.to)
       if (fromStamps < t.giveStamps) throw new MarketError('failed-precondition', "They don't have the Stamps they offered any more.")
       if (toStamps < t.getStamps) throw new MarketError('failed-precondition', `You need ${(t.getStamps - toStamps).toLocaleString('en-US')} more Stamps.`)
       // Every read is done; now the writes
       const day = utcDay(now)
       const delta = t.getStamps - t.giveStamps // what `from` gains
       const delisted = (cs: { listing?: string }[]) => cs.filter((c) => c.listing).length
-      tx.set(fromState.ref, { ...(fromState.exists ? {} : emptyState()), stamps: fromStamps + delta, trades: { day, n: tradesToday(fs, now) + 1 }, listings: FieldValue.increment(-delisted(gives)) }, { merge: true })
-      tx.set(toState.ref, { ...(toState.exists ? {} : emptyState()), stamps: toStamps - delta, trades: { day, n: tradesToday(ts, now) + 1 }, listings: FieldValue.increment(-delisted(gets)) }, { merge: true })
+      const held = (who: string, s: PackState | undefined) => (back(who) ? { held: Math.max(0, heldOf(s) - back(who)) } : {})
+      tx.set(fromState.ref, { ...(fromState.exists ? {} : emptyState()), stamps: fromStamps + delta, trades: { day, n: tradesToday(fs, now) + 1 }, listings: FieldValue.increment(-delisted(gives)), ...held(t.from, fs) }, { merge: true })
+      tx.set(toState.ref, { ...(toState.exists ? {} : emptyState()), stamps: toStamps - delta, trades: { day, n: tradesToday(ts, now) + 1 }, listings: FieldValue.increment(-delisted(gets)), ...held(t.to, ts) }, { merge: true })
+      if (live && reqSnap) tx.update(reqSnap.ref, { status: 'filled', via: 'trade', tradeId: ref.id, sellerUid: live.uid === t.to ? t.from : t.to, endedAt: FieldValue.serverTimestamp() })
       // Traded cards come off the market
       for (const l of listings) if (l.exists) tx.update(l.ref, { status: 'cancelled', endedAt: FieldValue.serverTimestamp(), reason: 'traded' })
       const move = (cards: TradeCard[], owner: string) => {
@@ -210,8 +226,11 @@ export async function counterTrade(db: Firestore, uid: string, id: string, raw: 
     const give = await ownedCards(tx, db, o.give, uid, true)
     const get = await ownedCards(tx, db, o.get, t.from, false)
     canTrade(me.data() as PackState | undefined, true)
-    if (stampsOf(me.data() as PackState | undefined) < o.giveStamps) throw new MarketError('failed-precondition', "You don't have that many Stamps.")
-    const newId = writeRequest(tx, db, uid, t.from, [t.toName, t.fromName], give, get, o, now, ref.id)
+    // Countering on your own request: its set-aside Stamps count, since accepting gives them back first
+    const r = t.requestId ? (await tx.get(db.doc(`requests/${t.requestId}`))).data() : undefined
+    const held = r && r.status === 'open' && r.uid === uid ? (r.price as number) : 0
+    if (stampsOf(me.data() as PackState | undefined) + held < o.giveStamps) throw new MarketError('failed-precondition', "You don't have that many Stamps.")
+    const newId = writeRequest(tx, db, uid, t.from, [t.toName, t.fromName], give, get, o, now, ref.id, (t as TradeDoc).requestId)
     tx.update(ref, { status: 'countered', counteredBy: newId, endedAt: FieldValue.serverTimestamp() })
     return newId
   })

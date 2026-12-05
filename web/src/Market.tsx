@@ -15,6 +15,8 @@ import type { LocationAccess } from './remote'
 import { Trades, waiting, type Draft } from './Trades'
 import { useTrades, type Friendship, type Trade } from './tradeData'
 import './trades.css'
+import { Requests, type Want } from './Requests'
+import type { CardRequest } from './marketData'
 
 /** The player's free packs, for the Packs page (App.tsx): open one and it opens on the map */
 export interface FreePacks { state: GameState; location: LocationAccess; onOpen: (kind: 'normal' | 'local') => void }
@@ -143,9 +145,12 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
 }
 
 /** The Packs page (the shop) or the Market page (cards for sale, your listings). `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free, draft, tradePreview }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine' | 'trades'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[]; /** a trade to start on the Trades tab (2026-12-04) */ draft?: Draft | null; /** dev preview only: made-up trades and friends */ tradePreview?: { trades: Trade[]; friends: Friendship[] } }) {
+export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free, draft, tradePreview, requestPreview }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'requests' | 'mine' | 'trades'; /** dev preview only: made-up card requests */ requestPreview?: CardRequest[]; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[]; /** a trade to start on the Trades tab (2026-12-04) */ draft?: Draft | null; /** dev preview only: made-up trades and friends */ tradePreview?: { trades: Trade[]; friends: Friendship[] } }) {
   const m = useMarket()
-  const [tab, setTab] = useState<'packs' | 'buy' | 'mine' | 'trades'>(start)
+  const [tab, setTab] = useState<'packs' | 'buy' | 'requests' | 'mine' | 'trades'>(start)
+  // A request to start on the Requests tab ("Request one" on a card for sale)
+  const [want, setWant] = useState<{ w: Want | null; n: number }>({ w: null, n: 0 })
+  const ask = (w: Want) => { setWant((x) => ({ w, n: x.n + 1 })); setTab('requests') }
   const [tradeStart, setTradeStart] = useState<{ d: Draft | null; n: number }>({ d: draft ?? null, n: 0 })
   const realTrades = useTrades(tradePreview || start === 'packs' ? null : m?.uid ?? null)
   const trades = tradePreview?.trades ?? realTrades
@@ -186,10 +191,10 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   return (
     <div className="h-page" aria-label="Market">
       <div className="h-page-in">
-        {head('Market', 'Buy places from other players, or trade cards with them.')}
+        {head('Market', 'Buy places from other players, ask for the ones you want, or trade cards with them.')}
         <nav className="mk-tabs" aria-label="Market sections">
-          {([['buy', 'For sale'], ['mine', 'Your listings'], ['trades', 'Trades']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => { if (k === 'trades' && tab !== 'trades') setTradeStart((t) => ({ d: null, n: t.n + 1 })); setTab(k) }} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>
+          {([['buy', 'For sale'], ['requests', 'Requests'], ['mine', 'Your listings'], ['trades', 'Trades']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => { if (k === 'trades' && tab !== 'trades') setTradeStart((t) => ({ d: null, n: t.n + 1 })); if (k === 'requests' && tab !== 'requests') setWant((x) => ({ w: null, n: x.n + 1 })); setTab(k) }} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>
               {label}{k === 'trades' && m && waiting(trades, m.uid) ? <span className="tr-badge">{waiting(trades, m.uid)}</span> : null}
             </button>
           ))}
@@ -197,6 +202,9 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
         {tab === 'trades' ? null : note}
         {tab === 'trades' ? (
           free ? <Trades key={tradeStart.n} pool={pool} state={free.state} draft={tradeStart.d} trades={trades} preview={tradePreview} /> : null
+        ) : tab === 'requests' ? (
+          <Requests key={want.n} pool={pool} m={m} owned={free?.state.owned ?? []} trades={trades} want={want.w} preview={requestPreview}
+            onNotice={setNotice} onTrades={() => { setTradeStart((t) => ({ d: null, n: t.n + 1 })); setTab('trades') }} />
         ) : tab === 'buy' ? (
           <>
             <div className="mk-tools">
@@ -218,6 +226,7 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
                   </Price>
                   {m.stamps < l.price ? <p className="mk-small">You need <Cost n={l.price - m.stamps} /> more</p> : null}
                   {l.sellerName ? <button className="mk-trade press" onClick={() => offer(l.sellerName!, l.pullId)}>Offer a trade instead</button> : null}
+                  {!free?.state.owned.some((o) => o.id === l.cardId) ? <button className="mk-trade press" onClick={() => ask({ cardId: l.cardId })}>Request one at your price</button> : null}
                   <Report id={l.id} onDone={setNotice} />
                 </>
               )} />

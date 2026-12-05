@@ -52,3 +52,72 @@
   .tr-name { width: 100%; flex: 1; }
   .tr-pick-cards { max-height: 380px; }
 }
+
+/* Requests, the Market page's Requests tab (2026-12-05, the "board" mock): a grid of wanted cards; the ones you can
+   fill are outlined in orange. Requests.tsx. */
+.rq-tools .rq-post { margin-left: auto; height: 40px; }
+.rq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
+.rq { display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 16px; padding: 14px; background: #26272b; border: 1px solid rgba(236,236,234,.13); }
+.rq.can { border-color: #ff7a3d; box-shadow: inset 0 0 0 1px #ff7a3d; }
+.rq.is-yours { background: #232428; }
+.rq-card { display: block; width: 96px; aspect-ratio: 96 / 138; overflow: hidden; background: #1f2023; border: 3px solid var(--t); box-shadow: 0 6px 14px rgba(0,0,0,.4); }
+.rq-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rq-body { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.rq-flag { margin-bottom: 6px; padding: 2px 8px; font: 900 11px "Public Sans", system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #1c1d20; background: #ff7a3d; }
+.rq-flag-yours { color: #ececea; background: none; border: 1px solid rgba(236,236,234,.3); }
+.rq-name { max-width: 100%; font: 900 16px/1.2 "Public Sans", system-ui, sans-serif; color: #fff; overflow-wrap: anywhere; }
+.rq-what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: #a3a6ab; }
+.rq-what em { font: 800 12px "Public Sans", system-ui, sans-serif; font-style: normal; color: var(--t); }
+.rq-fin { padding: 1px 7px; font: 800 11.5px "Public Sans", system-ui, sans-serif; color: #ececea; border: 1px solid rgba(236,236,234,.25); }
+.rq-fin-gold { color: #f2d27a; border-color: #e8c25a; }
+.rq-fin-foil, .rq-fin-reverse { color: #bfe6ff; border-color: #8fd3ff; }
+.rq-fin-etched, .rq-fin-starlight { color: #ddd2ff; border-color: #c9b8ff; }
+.rq-fin-glitch, .rq-fin-fullart { color: #ffd0de; border-color: #ff8fb1; }
+.rq-price { margin: 8px 0 4px; font: 900 22px "Public Sans", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.rq-price .h-stamp-ico { width: 15px; height: 18px; }
+.rq-meta { font-size: 12px; color: #a3a6ab; }
+.rq-acts, .rq-counter { grid-column: 1 / -1; display: flex; gap: 8px; }
+.rq-acts > * { flex: 1; justify-content: center; height: 36px; font-size: 14px; }
+.rq-acts .mk-cta { height: 36px; padding: 0 12px; font-size: 14px; }
+.rq-acts .mk-ghost:disabled { opacity: .45; cursor: not-allowed; }
+.rq-counter .at-field { flex: 1; height: 36px; }
+.rq-counter > button { height: 36px; }
+.rq-note { grid-column: 1 / -1; margin-top: -8px; }
+
+.rq-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(12,12,14,.66); animation: rq-in .18s ease-out; }
+.rq-dialog { display: flex; flex-direction: column; gap: 18px; width: min(560px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 24px; background: #26272b; border: 1px solid rgba(236,236,234,.16); box-shadow: 0 24px 60px rgba(0,0,0,.5); animation: rq-up .24s cubic-bezier(.22,1,.36,1); }
+.rq-dh { display: flex; align-items: center; justify-content: space-between; }
+.rq-dh h2 { margin: 0; font: 900 22px "Public Sans", system-ui, sans-serif; color: #fff; }
+.rq-x { width: 36px; height: 36px; font-size: 24px; line-height: 1; color: #a3a6ab; }
+.rq-x:hover { color: #fff; }
+.rq-field { display: flex; flex-direction: column; gap: 8px; }
+.rq-lbl { font: 800 13px "Public Sans", system-ui, sans-serif; color: #ececea; }
+.rq-pick { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px; background: #2b2c30; border: 1px solid rgba(236,236,234,.13); }
+.rq-pick .rq-card, .rq-found .rq-card { width: 64px; border-width: 2px; box-shadow: none; }
+.rq-pick b, .rq-found b { display: block; font: 900 15px "Public Sans", system-ui, sans-serif; color: #fff; }
+.rq-pick .mk-small { display: block; margin-top: 4px; }
+.rq-found { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rq-found button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 8px; text-align: left; }
+.rq-found button:hover { background: rgba(236,236,234,.06); }
+.rq-found .rq-card { width: 40px; }
+.rq-amount { height: 44px; }
+.rq-amount input { font: 800 17px "Public Sans", system-ui, sans-serif; }
+.rq-amount span { font-size: 13px; color: #a3a6ab; }
+.rq-how { line-height: 1.5; }
+.rq-msg { margin: 0; }
+.rq-go { height: 48px; font-size: 17px; }
+@keyframes rq-in { from { opacity: 0 } }
+@keyframes rq-up { from { opacity: 0; transform: translateY(12px) } }
+@media (prefers-reduced-motion: reduce) { .rq-scrim, .rq-dialog { animation: none; } }
+@media (max-width: 899px) {
+  .rq-tools .rq-post { margin-left: 0; width: 100%; }
+  .rq-grid { grid-template-columns: 1fr; }
+}
+.rq-counter .at-field { min-width: 0; }
+.rq-counter .at-field input { width: 100%; }
+.rq-counter > button { flex: none; justify-content: center; }
+@media (max-width: 899px) {
+  .rq-tools .at-chips { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .mk-tabs { overflow-x: auto; scrollbar-width: none; }
+  .mk-tabs > button { white-space: nowrap; flex: none; }
+}

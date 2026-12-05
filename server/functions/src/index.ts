@@ -4,6 +4,7 @@ import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { onDocumentWritten } from 'firebase-functions/v2/firestore'
+import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, quickSell as qsell, reportListing as report } from './market.js'
 import { BadPack, LocalUsed, NoPacks, NoPremium, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, openPremiumPack, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
@@ -12,6 +13,7 @@ import { QuestError, claimQuest as claim } from './quests.js'
 import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, closeTrade, counterTrade as counterT, proposeTrade as proposeT, tradableCards } from './trades.js'
 import { syncAchievements as syncAch } from './achievements.js'
 import { refreshLeader } from './leaders.js'
+import { cancelRequest, expireRequests, fillRequest, postRequest } from './requests.js'
 
 initializeApp()
 const db = getFirestore()
@@ -223,6 +225,25 @@ export const friend = onCall(OPTS, async (req) => {
   await market(() => answerF(db, uid, String(req.data?.uid ?? ''), !!req.data?.accept))
   return { result: 'ok' }
 })
+
+// ---- Requests (developer, 2026-12-05; requests.ts) ----
+
+/** A request for a card: `how` post ({ cardId, finish, price }; returns { id }) | cancel ({ id }) | fill ({ id, pullId }:
+ *  sell your copy at its price; returns { got }) | sweep (close your own requests past their time). Counter offers are
+ *  trade requests: proposeTrade with `requestId`. */
+export const request = onCall(OPTS, async (req) => {
+  const uid = signedIn(req.auth?.uid)
+  const how = String(req.data?.how ?? '')
+  if (how === 'post') return { id: await market(() => postRequest(db, uid, req.data ?? {}, loadPool())) }
+  if (how === 'cancel') { await market(() => cancelRequest(db, uid, req.data?.id)); return { ok: true } }
+  if (how === 'fill') return market(() => fillRequest(db, uid, req.data?.id, req.data?.pullId, loadPool()))
+  if (how === 'sweep') return { closed: await expireRequests(db, Date.now(), uid) }
+  throw new HttpsError('invalid-argument', 'Unknown request action.')
+})
+
+/** Every hour, close requests past their time and give their Stamps back. */
+export const expireOldRequests = onSchedule('every 60 minutes', async () => { await expireRequests(db) })
+
 /** Achievements (achievements.ts): build the player's totals from their history if they aren't kept yet (players from
  *  before achievements), paying every step already reached. The game calls it after sign-in; a no-op after the first
  *  time. Returns { earned }: the step ids paid now. */

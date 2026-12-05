@@ -100,6 +100,7 @@ export class LocalUsed extends Error {
 
 export interface PackState {
   packs: number; nextRefill: number | null; opened: number; localDay?: string; lastLocalAt?: number; stamps?: number; listings?: number
+  held?: number // Stamps set aside for the player's open card requests (requests.ts), not in `stamps`
   premium?: number // free premium pack vouchers, one for clearing a day's quests (quests.ts claimQuest)
 }
 export const stampsOf = (s: Partial<PackState> | undefined) => s?.stamps ?? STARTING_STAMPS

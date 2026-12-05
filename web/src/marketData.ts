@@ -3,7 +3,7 @@
 // server/firestore.indexes.json.
 import { createContext, useContext, useEffect, useState } from 'react'
 import { collection, getFirestore, limit, onSnapshot, orderBy, query, where, type QueryConstraint, type Timestamp } from 'firebase/firestore'
-import type { Tier, Variant } from './data'
+import { VARIANT_LABEL, type Tier, type Variant } from './data'
 import { firebase, type MarketCalls } from './remote'
 
 export const FEE_RATE = 0.05 // the server's market.ts has the same numbers and is the one that counts
@@ -19,17 +19,17 @@ export interface Listing {
 }
 
 /** The signed-in player's side of the market, for the panels that need it (only set on the real game). */
-export interface MarketCtx { uid: string; stamps: number; opened: number; calls: MarketCalls }
+export interface MarketCtx { uid: string; stamps: number; opened: number; calls: MarketCalls; /** Stamps set aside for your open card requests */ held?: number }
 export const MarketContext = createContext<MarketCtx | null>(null)
 export const useMarket = () => useContext(MarketContext)
 
-function useQuery(build: (() => QueryConstraint[]) | null, deps: unknown[]): Listing[] | null {
-  const [rows, setRows] = useState<Listing[] | null>(null)
+function useQuery<T = Listing>(build: (() => QueryConstraint[]) | null, deps: unknown[], from = 'listings'): T[] | null {
+  const [rows, setRows] = useState<T[] | null>(null)
   useEffect(() => {
     if (!build) { setRows([]); return }
     setRows(null)
-    const q = query(collection(getFirestore(firebase()), 'listings'), ...build())
-    return onSnapshot(q, (s) => setRows(s.docs.map((d) => ({ ...(d.data() as Omit<Listing, 'id'>), id: d.id }))), () => setRows([]))
+    const q = query(collection(getFirestore(firebase()), from), ...build())
+    return onSnapshot(q, (s) => setRows(s.docs.map((d) => ({ ...(d.data() as Omit<T, 'id'>), id: d.id }) as T)), () => setRows([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
   return rows
@@ -59,3 +59,30 @@ export function useCardPrices(cardId: string): { lowest: Listing | null; sales: 
 }
 
 export const fmtStamps = (n: number) => `${n.toLocaleString('en-US')} Stamp${n === 1 ? '' : 's'}`
+
+// ---- Card requests (developer, 2026-12-05; server/functions/src/requests.ts) ----
+
+/** Which copy a request asks for: any, plain, or a finish (never an Obsidian 1 of 1). Same list as the server's. */
+export const FINISHES = ['any', 'plain', 'foil', 'reverse', 'etched', 'fullart', 'starlight', 'glitch', 'gold'] as const
+export type Finish = (typeof FINISHES)[number]
+export const finishLabel = (f: Finish) => (f === 'any' ? 'Any copy' : f === 'plain' ? 'Plain' : VARIANT_LABEL[f])
+/** Whether a copy is what a request asks for (the server's requests.ts matches() decides) */
+export function matches(finish: Finish, c: { variant?: Variant | null; foil?: boolean }): boolean {
+  const v = c.variant ?? (c.foil ? 'foil' : null)
+  if (v === 'obsidian') return false
+  return finish === 'any' || (finish === 'plain' ? !v : v === finish)
+}
+export const REQUEST_DAYS = 7
+
+export interface CardRequest {
+  id: string; status: 'open' | 'filled' | 'cancelled' | 'expired'; uid: string; name: string | null
+  cardId: string; tier: Tier; finish: Finish; price: number; at?: Timestamp; expiresAt: number
+}
+/** Everyone's open requests, newest first */
+export function useRequests(): CardRequest[] | null {
+  return useQuery<CardRequest>(() => [where('status', '==', 'open'), orderBy('at', 'desc'), limit(150)], [], 'requests')
+}
+/** The player's own requests, open or not, newest first (the board shows the open ones) */
+export function useMyRequests(uid: string | null): CardRequest[] | null {
+  return useQuery<CardRequest>(uid ? () => [where('uid', '==', uid), orderBy('at', 'desc'), limit(40)] : null, [uid], 'requests')
+}

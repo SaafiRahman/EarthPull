@@ -25,7 +25,8 @@ export interface Leader { name: string; stamps: number; places: number; rarity: 
 /** The board fields for a player's pack_state and name. Players whose totals aren't built yet count as 0 found. */
 export function leaderOf(s: (Partial<PackState> & { stats?: Stats }) | undefined, name: string): Leader {
   const st = statsOf(s) ?? emptyStats()
-  return { name, stamps: stampsOf(s), places: st.places, rarity: rarityScore(st), mythic: st.byTier.Mythic ?? 0, legendary: st.byTier.Legendary ?? 0, epic: st.byTier.Epic ?? 0 }
+  // Stamps set aside for card requests (requests.ts) still count toward the most-Stamps board
+  return { name, stamps: stampsOf(s) + (s?.held ?? 0), places: st.places, rarity: rarityScore(st), mythic: st.byTier.Mythic ?? 0, legendary: st.byTier.Legendary ?? 0, epic: st.byTier.Epic ?? 0 }
 }
 
 /** Bring a player's sheet up to date (or remove it if they have no name). Writes only when something changed. */
