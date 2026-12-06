@@ -11,7 +11,7 @@
 // name and a gem "1 of 1" seal.
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { StampSticker, factValue, fmtInt, kindLabel, type Stamp } from './Card'
-import { VARIANT_LABEL, regionName, imageUrl, type Fact, type IndexCard, type Pool, type Tier, type Variant, LIMITED } from './data'
+import { VARIANT_LABEL, countryName, regionName, imageUrl, type Fact, type IndexCard, type Pool, type Tier, type Variant, LIMITED } from './data'
 import './survey.css'
 
 /** Paint-safe rarity colours (for canvases, gradients and inline styles). */
@@ -160,7 +160,9 @@ export function SurveyFace({ pool, card, serial, stamp, foil: foilFlag = false, 
   const photo = !!card.image && !card.image.includes('minimap')
   const facts = card.facts.slice(0, 2)
   const long = card.label.length > 26 ? 'is-xlong' : card.label.length > 17 ? 'is-long' : ''
-  const where = regionName(pool, card.region)
+  // Region, then country (developer, 2026-12-05), unless the region is the whole country (Monaco, Andorra)
+  const where = regionName(pool, card.region), country = countryName(pool, card.region)
+  const inCountry = country && country !== where ? country : ''
   const ob = v === 'obsidian' ? obsidianArt(card.id) : null
   return (
     <Tilt className={`sv sv-${tl} sv-${size} ${v ? `sv-v-${v}` : ''} ${full ? 'sv-full' : ''}`}
@@ -205,7 +207,7 @@ export function SurveyFace({ pool, card, serial, stamp, foil: foilFlag = false, 
         </div>
         <div className="sv-low">
           <h3 className={`sv-nm ${long}`}>{card.label}</h3>
-          <p className="sv-sub">{where}</p>
+          <p className="sv-sub"><span>{where}</span>{inCountry ? <span>, {inCountry}</span> : null}</p>
           {facts.length ? (
             <dl className="sv-facts tabular-nums">
               {facts.map((f) => <div key={f.key}><dt>{LABEL[f.key]}</dt><dd>{factValue(f)}</dd></div>)}
