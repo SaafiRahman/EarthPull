@@ -208,3 +208,6 @@ No Reddit threads from r/WebGames or r/incremental_games turned up for this kind
 
 ## 2026-12-05: Username filter on the server only
 Offensive usernames are refused by the server (names.ts), and saved ones are cleared by a scheduled sweep rather than an admin script. Why: the browser already shows the server's message, only the server can write names, and a sweep needs no extra credentials on the developer's machine. Blocked word list lives in code; false positives are fixed by adding to ALLOWED_INSIDE.
+
+## 2026-12-05: Prod waits for Europe; one launch
+Nothing more goes to prod (pulltheplanet.com, still the 2026-12-03 build) until the Europe cards are in. Then: raise Europe's Mythics, and deploy everything together (light-mode merged to main; web build, functions, rules, indexes; card files re-uploaded to R2), with the username filter. Why: the developer wants one launch rather than a hotfix; another agent is adding Europe now. Note: the region-Mythic rule (rarity.py `region_mythics`, 100+ cards a region) is on `light-mode` only; `main`'s rarity.py (used by the world run) has the separate lake trim, so the two need merging before Europe's Mythic pass.
