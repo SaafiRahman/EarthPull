@@ -8,7 +8,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, quickSell as qsell, reportListing as report } from './market.js'
 import { BadPack, LocalUsed, NoPacks, NoPremium, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, openPremiumPack, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
-import { NameError, setUsername as claimName } from './users.js'
+import { NameError, clearName, offensiveNames, setUsername as claimName } from './users.js'
 import { QuestError, claimQuest as claim } from './quests.js'
 import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, closeTrade, counterTrade as counterT, proposeTrade as proposeT, tradableCards } from './trades.js'
 import { syncAchievements as syncAch } from './achievements.js'
@@ -251,6 +251,12 @@ export const sendReport = onCall(OPTS, async (req) => {
 
 /** Every hour, close requests past their time and give their Stamps back. */
 export const expireOldRequests = onSchedule('every 60 minutes', async () => { await expireRequests(db) })
+
+/** Offensive usernames saved before the filter (names.ts, 2026-12-05), or past a word the filter learns later: taken
+ *  away, so the player must pick a new one. Runs every 6 hours; "Run now" in the Cloud Scheduler console runs it at once. */
+export const clearOffensiveNames = onSchedule('every 6 hours', async () => {
+  for (const { uid } of await offensiveNames(db)) await clearName(db, uid)
+})
 
 // ---- Showcases (developer, 2026-12-05; showcase.ts) ----
 

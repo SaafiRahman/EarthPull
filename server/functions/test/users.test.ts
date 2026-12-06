@@ -6,7 +6,7 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { MIN_PACKS_TO_SELL, listCard } from '../src/market.js'
 import { openPack } from '../src/packs.js'
 import { loadPool } from '../src/pool.js'
-import { NameError, nameProblem, setUsername } from '../src/users.js'
+import { NameError, clearName, nameProblem, offensiveNames, setUsername } from '../src/users.js'
 
 const PROJECT = 'demo-ptp'
 if (!getApps().length) initializeApp({ projectId: PROJECT })
@@ -63,5 +63,34 @@ describe('Usernames', () => {
     const pull = (await db.collection('pulls').where('uid', '==', 'sam').get()).docs[0]
     const id = await listCard(db, 'sam', pull.id, 50)
     assert.equal((await db.doc(`listings/${id}`).get()).data()?.sellerName, 'SamSells')
+  })
+  it('an offensive name already saved is found and taken away everywhere it shows (2026-12-05)', async () => {
+    // saved before the filter existed: written straight to the database, the way an old name sits there
+    const bad = ['s', 'h', 'i', 't'].join('') + '_lord', lower = bad.toLowerCase()
+    await db.doc('users/rude').set({ username: bad, usernameLower: lower })
+    await db.doc(`usernames/${lower}`).set({ uid: 'rude' })
+    await db.doc('leaders/rude').set({ name: bad })
+    await db.doc('listings/l1').set({ sellerUid: 'rude', sellerName: bad, status: 'open' })
+    await db.doc('requests/r1').set({ uid: 'rude', name: bad })
+    await db.doc('trades/t1').set({ from: 'pat', to: 'rude', uids: ['pat', 'rude'], fromName: 'PatTrades', toName: bad })
+    await db.doc('friendships/pat_rude').set({ uids: ['pat', 'rude'], names: { pat: 'PatTrades', rude: bad } })
+    await db.doc('notifications/n1').set({ uid: 'pat', kind: 'trade', name: bad })
+    await db.doc('notifications/n2').set({ uid: 'pat', kind: 'sold', buyer: bad })
+    await setUsername(db, 'pat', 'PatTrades')
+
+    assert.deepEqual(await offensiveNames(db), [{ uid: 'rude', name: bad }])
+    assert.ok(await clearName(db, 'rude') >= 9)
+    const user = (await db.doc('users/rude').get()).data()
+    assert.equal(user?.username, undefined, 'the player picks a new name next time')
+    assert.equal((await db.doc(`usernames/${lower}`).get()).exists, false, 'the name is free again (and refused to anyone)')
+    assert.equal((await db.doc('leaders/rude').get()).exists, false)
+    assert.equal((await db.doc('listings/l1').get()).data()?.sellerName, null)
+    assert.equal((await db.doc('requests/r1').get()).data()?.name, null)
+    assert.deepEqual([(await db.doc('trades/t1').get()).data()?.fromName, (await db.doc('trades/t1').get()).data()?.toName], ['PatTrades', null])
+    assert.deepEqual((await db.doc('friendships/pat_rude').get()).data()?.names, { pat: 'PatTrades', rude: null })
+    assert.equal((await db.doc('notifications/n1').get()).data()?.name, null)
+    assert.equal((await db.doc('notifications/n2').get()).data()?.buyer, null)
+    assert.equal((await db.doc('users/pat').get()).data()?.username, 'PatTrades', 'other players untouched')
+    assert.deepEqual(await offensiveNames(db), [])
   })
 })
