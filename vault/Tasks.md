@@ -52,10 +52,13 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
 - [x] Drop never-built structures (CalgaryNEXT): done 2026-11-23 by hand fix in `pipeline/overrides.csv`
 - [ ] (in progress 2026-12-03) Card data for the rest of the world, run by another agent; brief: [[World Data Run]]. Progress in [[Dev Log/2026-12-03]] and later Dev Log notes
 - [ ] (in progress 2026-12-05, developer: "after europe finishes, add those cards to the game before moving on") Europe into the game, staging first. The world run holds before Oceania (`pipeline/data/HOLD`). Branch `europe` (from `light-mode`, worktree `EarthPull-europe`, `35d2fd2`): in-game country list for the card list, Europe packs, region fixes, 512 MB functions, no "series 1"
-  - [ ] After Russia: final card list, server tests, deploy functions to staging (developer OK'd staging), developer tries it
+  - [x] After Russia: final card list (341,483 cards: North America 86,371, Europe 255,112), server tests 115/115, functions deployed to staging 2026-12-05 (`7aa88ff`)
+  - [ ] Developer tries Europe on staging: `npx vite --mode staging --port 5183` in `EarthPull-europe/web`
+  - [ ] Crimea: 358 towns are under Ukraine but 811 landmarks under Russia (Natural Earth draws Crimea as Russian); developer to decide
   - [ ] Before production: the card list is 4x bigger (46 MB, 12.6 MB compressed, 168 MB in memory); decide whether to split it before more continents come in. Upload Europe's files to R2, then ask before prod
   - [ ] Merge `europe` into `light-mode` with the other agent's work
-  - [ ] (in progress 2026-12-05) Stub trim for Europe (developer: apply the cut), then rebuild the card list; see [[Decisions]]
+  - [x] Stub trim for Europe (developer: apply the cut): 330,509 -> 255,112 cards, photos 88%; see [[Decisions]]
+  - [x] Town regions by position (7,775 French towns were in the wrong department, Paris under Aude) and 47 border strays moved home (2026-12-05)
   - [x] (done 2026-12-03) Back up the North America pool: `backups/card-pool-2026-12-03.zip` (87,904 files, 3.18 GB, checked)
   - [x] (done 2026-12-04) Download the 12 monthly page-view dumps (52 GB in `pipeline/data/raw/pageview_dumps/`, sizes checked)
   - [x] (done 2026-12-03, not committed) Make the pipeline world-ready: world countries in `countries.py`, landmarks per region group (never rewriting North America's files), distances in a local projection instead of North America's, per-country caches for world countries, local terrain heights, world fact limits
