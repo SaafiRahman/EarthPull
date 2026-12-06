@@ -57,6 +57,8 @@ Started 2026-11-23, in parallel with the open Phase 0 name and domain tasks. Can
   - [ ] Crimea: 358 towns are under Ukraine but 811 landmarks under Russia (Natural Earth draws Crimea as Russian); developer to decide
   - [ ] Before production: the card list is 4x bigger (46 MB, 12.6 MB compressed, 168 MB in memory); decide whether to split it before more continents come in. Upload Europe's files to R2, then ask before prod
   - [ ] Merge `europe` into `light-mode` with the other agent's work
+  - [ ] Later, polish (developer, 2026-12-05: not urgent): some region names are out of date because Natural Earth predates recent reforms (Vik shows "Sogn og Fjordane", merged into Vestland in 2020; also Latvia)
+  - [ ] Later, polish: collector codes read oddly where region codes are letters or numbers ("E 047" in Greece, "O 361" in Asturias, "KOS 002"); could use the country instead ("GR 047")
   - [x] Stub trim for Europe (developer: apply the cut): 330,509 -> 255,112 cards, photos 88%; see [[Decisions]]
   - [x] Town regions by position (7,775 French towns were in the wrong department, Paris under Aude) and 47 border strays moved home (2026-12-05)
   - [x] (done 2026-12-03) Back up the North America pool: `backups/card-pool-2026-12-03.zip` (87,904 files, 3.18 GB, checked)
