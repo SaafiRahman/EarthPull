@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { after, beforeEach, describe, it } from 'node:test'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { paidFor } from '../src/achievements.js'
 import { LOCAL_EVERY_MS, LOCAL_RADII_KM, LocalUsed, MAX_PACKS, NEW_CARD_STAMPS, STAMPS_PER_PACK, STARTING_STAMPS, NoPacks, NoTownNearby, REFILL_MS, claimOneOfOne, distanceKm, mint, openLocalPack, openPack, openPremiumPack, resetForTesting, rollTier, NoPremium, NotEnoughStamps, PRICES } from '../src/packs.js'
 import { LIMITED, PREMIUM_ODDS, VARIANTS, loadPool, makePool, rollVariant, type PoolCard } from '../src/pool.js'
 
@@ -148,7 +149,9 @@ describe('local packs', () => {
     const { town } = await openLocalPack(db, pool, 'n', here)
     assert.equal(town, halifax)
     await assert.rejects(openLocalPack(db, pool, 'n2', { lat: 40, lon: -40 }), NoTownNearby) // mid-Atlantic
-    await assert.rejects(openLocalPack(db, pool, 'n3', { lat: 48.85, lon: 2.35 }), NoTownNearby) // Paris: not in the pool yet
+    await assert.rejects(openLocalPack(db, pool, 'n3', { lat: 35.68, lon: 139.69 }), NoTownNearby) // Tokyo: not in the game yet
+    const paris = await openLocalPack(db, pool, 'n4', { lat: 48.85, lon: 2.35 }) // Europe is in since 2026-12-05
+    assert.equal(pool.byId.get(paris.town)?.region, 'FR-75')
   })
 
   it('a big city wins over a small town that happens to be nearer (east Kelowna is Kelowna, not Ellison)', async () => {
@@ -200,6 +203,13 @@ describe('local packs', () => {
     assert.equal((await db.doc('pack_state/t').get()).data()?.opened, 2 * MAX_PACKS)
   })
 
+  it('every province or state with 100+ cards has a Mythic of its own (2026-12-05), so a local Mythic stays in it', async () => {
+    const count = new Map<string, number>(), myth = new Set<string>()
+    for (const c of pool.cards) { count.set(c.region, (count.get(c.region) ?? 0) + 1); if (c.tier === 'Mythic') myth.add(c.region) }
+    const without = [...count].filter(([r, n]) => n >= 100 && !myth.has(r)).map(([r]) => r)
+    assert.deepEqual(without, [])
+  })
+
   it('a tiny island still fills a local pack', async () => {
     const saba = pool.cards.find((c) => c.region === 'NL-BQ2' && c.id.startsWith('gn:')) // Saba (Caribbean Netherlands)
     assert.ok(saba, 'a Caribbean Netherlands town in the pool')
@@ -213,7 +223,8 @@ after(async () => { await clearDb() })
 describe('Stamps for new cards (developer, 2026-12-03)', () => {
   beforeEach(clearDb)
   const pool = loadPool()
-  const stamps = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()?.stamps as number
+  /** The Stamps balance, less what achievements paid (achievements.ts), so the sums below test packs and the market only */
+const stamps = async (uid: string) => { const d = (await db.doc(`pack_state/${uid}`).get()).data(); return (d?.stamps == null ? d?.stamps : d.stamps - paidFor(d.ach)) as number }
 
   it('a place you never had pays NEW_CARD_STAMPS once, ever', async () => {
     const pulls = await openPack(db, pool, 'nina')

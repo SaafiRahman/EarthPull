@@ -9,9 +9,9 @@ export type Tier = (typeof TIERS)[number]
 export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: null }
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
 // Pull odds per card slot (Game Design, starting values)
-export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
+export const ODDS: Record<Tier, number> = { Common: 0.699, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.002 }
 /** The premium pack's odds (2026-12-03; the server's pool.ts PREMIUM_ODDS counts) */
-export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.4, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.005 }
+export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.395, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.01 }
 // Variants (full redesign, 2026-12-03; odds as proposed on the mock and OK'd by the developer). One roll per card: at most
 // one variant. Foils are numbered as their own run; the other variants share the plain run. Obsidian is 1 of 1: only one
 // Obsidian copy of each place can ever exist, so after the first it comes out plain. Breakout was retired 2026-12-03
@@ -32,12 +32,18 @@ export const VARIANTS: { v: Variant; label: string; odds: number; tiers: Tier[] 
 /** Limited runs (developer, 2026-12-03): copies of each place a variant can ever have; numbered in their own run. Same
  *  table as server/functions/src/pool.ts. */
 export const LIMITED: Partial<Record<Variant, number>> = { obsidian: 1, gold: 50, glitch: 100, starlight: 100 }
-/** Quick sell (developer, 2026-12-03): a copy sells back to the game for this, x2 for a variant, x1.5 for Foil and
- *  Reverse foil. Limited runs can't be quick sold. The server has the same table and decides. */
-export const QUICK_PRICE: Record<Tier, number> = { Common: 4, Rare: 10, Epic: 30, Legendary: 80, Mythic: 200 }
+/** Quick sell (developer, 2026-12-03): a copy sells back to the game for its rarity's price times its variant's
+ *  QUICK_X. Everything but Obsidian since 2026-12-05. The server has the same tables and decides. */
+// Common and Rare raised 2026-12-05 (developer: a standard pack should pay for the next one about 60-70% of the time when
+// every card is quick sold, new-card Stamps included). Simulated over 1,000,000 packs, all places new: 65.5% pay back,
+// 132 Stamps on average, median 117 (was 36%, 101, 79). Same table in web/src/data.ts.
+export const QUICK_PRICE: Record<Tier, number> = { Common: 9, Rare: 20, Epic: 30, Legendary: 80, Mythic: 200 }
+/** Quick sell multiplier by variant. Limited runs can be quick sold since 2026-12-05 (developer: "quick sell everything
+ *  besides 1 of 1s"), priced by how rare they are; their number goes back to the place's run. Obsidian (1 of 1) can't. */
+export const QUICK_X: Partial<Record<Variant, number>> = { reverse: 1.5, foil: 1.5, fullart: 2, etched: 2, starlight: 3, glitch: 5, gold: 10 }
 export function quickPrice(tier: Tier, foil?: boolean, variant?: Variant | null): number | null {
-  if (variant && LIMITED[variant]) return null
-  const x = foil || variant === 'foil' || variant === 'reverse' ? 1.5 : variant ? 2 : 1
+  if (variant === 'obsidian') return null
+  const x = variant ? QUICK_X[variant] ?? 2 : foil ? 1.5 : 1
   return Math.round(QUICK_PRICE[tier] * x)
 }
 export const VARIANT_LABEL = Object.fromEntries(VARIANTS.map((x) => [x.v, x.label])) as Record<Variant, string>

@@ -9,9 +9,11 @@ import { setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 setWorkerUrl(workerUrl)
 import App from './App.tsx'
+import { LegalRoot } from './Legal.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <LegalRoot />
   </StrictMode>,
 )

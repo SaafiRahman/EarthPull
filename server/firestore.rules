@@ -47,6 +47,31 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read == true;
       allow create, delete: if false;
     }
+    // Trading (2026-12-04): a trade request and a friendship are readable by the two players in it; only the server writes
+    // Card requests (2026-12-05, requests.ts): everyone signed in can see them; only the server writes
+    match /requests/{id} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /trades/{id} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.uids;
+      allow write: if false;
+    }
+    match /friendships/{id} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.uids;
+      allow write: if false;
+    }
+    // Leaderboards (2026-12-04): every player's public score sheet (name, Stamps, places found, rarity score);
+    // any signed-in player can read them; only the server writes
+    // Showcases (2026-12-05, showcase.ts): any signed-in player may see anyone's; only the server writes them
+    match /showcases/{uid} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+    match /leaders/{uid} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

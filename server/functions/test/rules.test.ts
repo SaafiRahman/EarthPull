@@ -24,6 +24,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'reports/l1_bob'), { reporterUid: 'bob' })
     await setDoc(doc(db, 'found/alice~wd:Q9202'), { uid: 'alice', cardId: 'wd:Q9202' })
     await setDoc(doc(db, 'notifications/n1'), { uid: 'alice', kind: 'sold', price: 50, read: false })
+    await setDoc(doc(db, 'trades/t1'), { uids: ['alice', 'bob'], from: 'alice', to: 'bob', status: 'open' })
+    await setDoc(doc(db, 'friendships/alice_bob'), { uids: ['alice', 'bob'], status: 'friends' })
+    await setDoc(doc(db, 'leaders/alice'), { name: 'alice', stamps: 100, places: 5, rarity: 9 })
   })
 })
 after(async () => { await env.cleanup() })
@@ -38,6 +41,12 @@ describe('security rules', () => {
     const db = env.authenticatedContext('bob').firestore()
     await assertFails(getDoc(doc(db, 'pack_state/alice')))
     await assertFails(getDoc(doc(db, 'pulls/p1')))
+  })
+  it('reports are private: no player reads or writes them, their own included (reports.ts)', async () => {
+    const db = env.authenticatedContext('alice').firestore()
+    await assertFails(getDoc(doc(db, 'reports/r1')))
+    await assertFails(setDoc(doc(db, 'reports/r2'), { uid: 'alice', text: 'hello' }))
+    await assertFails(setDoc(doc(db, 'report_limits/alice'), { n: 0 }))
   })
   it('nobody can give themselves packs, serials or cards', async () => {
     const db = env.authenticatedContext('alice').firestore()
@@ -80,5 +89,25 @@ describe('security rules', () => {
     await assertSucceeds(getDoc(doc(env.authenticatedContext('alice').firestore(), 'found/alice~wd:Q9202')))
     await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'found/alice~wd:Q9202')))
     await assertFails(setDoc(doc(env.authenticatedContext('alice').firestore(), 'found/alice~x'), { uid: 'alice', cardId: 'x' }))
+  })
+  it('trade requests and friendships: only the two players read them, nobody writes', async () => {
+    for (const who of ['alice', 'bob']) {
+      const db = env.authenticatedContext(who).firestore()
+      await assertSucceeds(getDoc(doc(db, 'trades/t1')))
+      await assertSucceeds(getDoc(doc(db, 'friendships/alice_bob')))
+      await assertFails(updateDoc(doc(db, 'trades/t1'), { status: 'accepted' }))
+      await assertFails(setDoc(doc(db, 'friendships/alice_bob'), { uids: ['alice', 'bob'], status: 'friends' }))
+    }
+    const cat = env.authenticatedContext('cat').firestore()
+    await assertFails(getDoc(doc(cat, 'trades/t1')))
+    await assertFails(getDoc(doc(cat, 'friendships/alice_bob')))
+    await assertFails(setDoc(doc(cat, 'trades/t2'), { uids: ['cat', 'bob'], status: 'open' }))
+  })
+  it('leaderboards: every signed-in player reads every sheet, nobody writes one', async () => {
+    const bob = env.authenticatedContext('bob').firestore()
+    await assertSucceeds(getDoc(doc(bob, 'leaders/alice')))
+    await assertFails(setDoc(doc(bob, 'leaders/bob'), { name: 'bob', stamps: 999999, places: 0, rarity: 0 }))
+    await assertFails(updateDoc(doc(env.authenticatedContext('alice').firestore(), 'leaders/alice'), { stamps: 999999 }))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'leaders/alice')))
   })
 })

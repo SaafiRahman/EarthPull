@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { paidFor } from '../src/achievements.js'
 import { MIN_PACKS_TO_SELL, MarketError, buyListing, cancelListing, fee, listCard, quickSell, reportListing } from '../src/market.js'
-import { AREAS, BadPack, claimLimited, ROTATION, rotation, NotEnoughStamps, PACK_PRICE, PRICES, STAMPS_PER_PACK, STARTING_STAMPS, openLocalPack, openPack } from '../src/packs.js'
-import { LIMITED, VARIANTS, loadPool, quickPrice } from '../src/pool.js'
+import { AREAS, BadPack, claimLimited, mint, ROTATION, rotation, NotEnoughStamps, PACK_PRICE, PRICES, STAMPS_PER_PACK, STARTING_STAMPS, openLocalPack, openPack } from '../src/packs.js'
+import { LIMITED, VARIANTS, loadPool, quickPrice, type PoolCard } from '../src/pool.js'
 
 const PROJECT = 'demo-ptp'
 if (!getApps().length) initializeApp({ projectId: PROJECT })
@@ -18,7 +19,8 @@ async function clearDb() {
   assert.ok(host, 'run with the Firestore emulator (npm test)')
   await fetch(`http://${host}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' })
 }
-const stamps = async (uid: string) => (await db.doc(`pack_state/${uid}`).get()).data()?.stamps as number
+/** The Stamps balance, less what achievements paid (achievements.ts), so the sums below test packs and the market only */
+const stamps = async (uid: string) => { const d = (await db.doc(`pack_state/${uid}`).get()).data(); return (d?.stamps == null ? d?.stamps : d.stamps - paidFor(d.ach)) as number }
 /** Stamps the pulls paid for being new (NEW_CARD_STAMPS, 2026-12-03) */
 const fresh = (ps: { fresh?: number }[]) => ps.reduce((a, p) => a + (p.fresh ?? 0), 0)
 const refused = (code: MarketError['code']) => (e: unknown) => e instanceof MarketError && e.code === code
@@ -35,14 +37,14 @@ async function seller(uid = 'sam') {
 describe('Stamps', () => {
   beforeEach(clearDb)
 
-  it('a new player starts with 100 and every opened pack pays 20, plus its new cards', async () => {
+  it('a new player starts with 100, and an opened pack pays only its new cards', async () => {
     const a = await openPack(db, pool, 'ann')
     assert.equal(await stamps('ann'), STARTING_STAMPS + STAMPS_PER_PACK + fresh(a))
     const b = await openPack(db, pool, 'ann')
     assert.equal(await stamps('ann'), STARTING_STAMPS + 2 * STAMPS_PER_PACK + fresh(a) + fresh(b))
   })
 
-  it('a bought pack costs 100, opens at once, pays its 20 back and is marked bought', async () => {
+  it('a bought pack costs 100, opens at once and is marked bought', async () => {
     const pulls = await openPack(db, pool, 'ann', { bought: true })
     assert.equal(pulls.length, 5)
     assert.equal(await stamps('ann'), STARTING_STAMPS - PACK_PRICE + STAMPS_PER_PACK + fresh(pulls))
@@ -51,7 +53,7 @@ describe('Stamps', () => {
     assert.ok(docs.docs.every((d) => d.data().kind === 'bought'))
     // 20 left: not enough for another, and nothing is spent or opened
     await assert.rejects(openPack(db, pool, 'ann', { bought: true }), NotEnoughStamps)
-    assert.equal(await stamps('ann'), 20)
+    assert.equal((await db.doc('pack_state/ann').get()).data()?.stamps, 20) // the balance just set (no achievement since)
     assert.equal((await db.doc('pack_state/ann').get()).data()?.opened, 1)
   })
 
@@ -226,28 +228,40 @@ describe('Quick sell', () => {
     return ref.id
   }
 
-  it('prices: by rarity, x1.5 foil or reverse, x2 other variants, none for limited runs', () => {
-    assert.equal(quickPrice('Common'), 4)
+  it('prices: by rarity, x1.5 foil or reverse, x2 etched and full art, x3 / x5 / x10 limited runs, none for Obsidian', () => {
+    assert.equal(quickPrice('Common'), 9)
     assert.equal(quickPrice('Mythic'), 200)
-    assert.equal(quickPrice('Rare', true), 15)
+    assert.equal(quickPrice('Rare', true), 30)
     assert.equal(quickPrice('Epic', false, 'reverse'), 45)
     assert.equal(quickPrice('Legendary', false, 'etched'), 160)
-    for (const v of ['obsidian', 'gold', 'glitch', 'starlight'] as const) assert.equal(quickPrice('Common', false, v), null)
+    assert.equal(quickPrice('Common', false, 'starlight'), 27)
+    assert.equal(quickPrice('Rare', false, 'glitch'), 100)
+    assert.equal(quickPrice('Legendary', false, 'gold'), 800)
+    assert.equal(quickPrice('Common', false, 'obsidian'), null)
   })
 
   it('pays the quick price and the copies are gone', async () => {
     const a = await pullOf('ann', { tier: 'Common' }), b = await pullOf('ann', { tier: 'Rare', serial: 3, foil: true })
     const r = await quickSell(db, 'ann', [a, b])
-    assert.deepEqual(r, { stamps: 4 + 15, sold: 2 })
-    assert.equal(await stamps('ann'), STARTING_STAMPS + 19)
+    const paid = quickPrice('Common')! + quickPrice('Rare', true)!
+    assert.deepEqual(r, { stamps: paid, sold: 2 })
+    assert.equal(await stamps('ann'), STARTING_STAMPS + paid)
     assert.equal((await db.doc(`pulls/${a}`).get()).exists, false)
-    assert.equal((await db.doc('serials/x~foil_3').get()).data()?.quickSold, true)
+    // The number goes back to its run: the serial is free and listed on the run's counter
+    assert.equal((await db.doc('serials/x~foil_3').get()).exists, false)
+    assert.deepEqual((await db.doc('mintCounts/x~foil').get()).data()?.free, [3])
   })
 
-  it("won't sell limited cards, listed cards or someone else's, and sells nothing if one is refused", async () => {
-    const ok = await pullOf('ann', {}), gold = await pullOf('ann', { variant: 'gold', serial: 1 })
+  it('a copy pulled before its card was promoted sells at the price of its rarity now (2026-12-05)', async () => {
+    const vancouver = pool.cards.find((c) => c.region === 'CA-BC' && c.tier === 'Mythic')!
+    const old = await pullOf('ann', { cardId: vancouver.id, tier: 'Legendary', serial: 7 })
+    assert.equal((await quickSell(db, 'ann', [old])).stamps, quickPrice('Mythic'))
+  })
+
+  it("won't sell an Obsidian, listed cards or someone else's, and sells nothing if one is refused", async () => {
+    const ok = await pullOf('ann', {}), obsidian = await pullOf('ann', { variant: 'obsidian' })
     const listed = await pullOf('ann', { listing: 'L1' }), bobs = await pullOf('bob', {})
-    await assert.rejects(quickSell(db, 'ann', [ok, gold]), refused('failed-precondition'))
+    await assert.rejects(quickSell(db, 'ann', [ok, obsidian]), refused('failed-precondition'))
     await assert.rejects(quickSell(db, 'ann', [listed]), refused('failed-precondition'))
     await assert.rejects(quickSell(db, 'ann', [bobs]), refused('not-found'))
     const starred = await pullOf('ann', { fav: true })
@@ -255,6 +269,28 @@ describe('Quick sell', () => {
     await assert.rejects(quickSell(db, 'ann', []), refused('invalid-argument'))
     assert.equal((await db.doc(`pulls/${ok}`).get()).exists, true)
     assert.equal(await stamps('ann'), undefined)
+  })
+  it('a quick sold number goes to the next player who pulls that place, lowest first; then numbering carries on', async () => {
+    const x = { id: 'x', tier: 'Rare' } as PoolCard
+    for (let i = 0; i < 5; i++) await mint(db, x, { uid: 'ann' })
+    const two = await pullOf('ann', { tier: 'Rare', serial: 2 }), four = await pullOf('ann', { tier: 'Rare', serial: 4 })
+    await quickSell(db, 'ann', [four, two])
+    assert.equal(await mint(db, x, { uid: 'bob' }), 2)
+    assert.equal((await db.doc('serials/x_2').get()).data()?.uid, 'bob')
+    assert.equal(await mint(db, x, { uid: 'bob' }), 4)
+    assert.equal(await mint(db, x, { uid: 'bob' }), 6)
+    // The foil run is its own: freeing plain No. 2 again doesn't touch it
+    assert.equal(await mint(db, x, { uid: 'bob', foil: true }), 1)
+  })
+
+  it('a quick sold limited copy goes back to its run, even a full one', async () => {
+    await db.doc('limited/x~gold').set({ minted: LIMITED.gold!, cap: LIMITED.gold })
+    assert.equal(await claimLimited(db, 'x', 'gold'), null)
+    const g = await pullOf('ann', { tier: 'Epic', variant: 'gold', serial: 7 })
+    const r = await quickSell(db, 'ann', [g])
+    assert.equal(r.stamps, quickPrice('Epic', false, 'gold'))
+    assert.equal(await claimLimited(db, 'x', 'gold'), 7)
+    assert.equal(await claimLimited(db, 'x', 'gold'), null)
   })
 })
 

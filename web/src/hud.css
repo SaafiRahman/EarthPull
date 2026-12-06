@@ -367,3 +367,316 @@ body:has(.atlas-root) { background: #1c1d20; }
 .ms-main > .ms-nav { position: absolute; z-index: 2; top: 14px; right: 14px; margin: 0; gap: 6px; }
 .ms-main > .ms-nav .ms-arrow { width: 26px; height: 26px; }
 .ms-main .ms-title-row h3 { padding-right: 96px; }
+
+/* Trade and friend notices (2026-12-04): the whole line opens the Trades page */
+.nt-link { flex: 1; min-width: 0; padding: 0; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.nt-link:hover b { color: #ff7a3d; }
+.nt-ico svg { margin-top: 2px; color: #a3a6ab; }
+/* Achievements link in "Almost there" (2026-12-04) */
+.gl-all { font: 700 12px var(--ch-font); color: var(--ch-muted); text-decoration: underline; text-underline-offset: 3px; }
+.gl-all:hover { color: #fff; }
+.gl li .gl-row b { color: #fff; font-weight: 800; }
+
+/* The map's shop on shorter windows (developer, 2026-12-04: "why is there a scrolling bar here", a 1080p monitor).
+   A 1080p browser window is ~880-950 px tall after the taskbar, tabs and bookmarks bar; a 1080p laptop at 125% about
+   730. The panel tightens in two steps so it fits without scrolling (scripts/measure-minishop.mjs). */
+@media (min-width: 900px) and (max-height: 1000px) {
+  .h-packs.ms { top: 28px; gap: 12px; max-height: calc(100dvh - 40px); }
+  .h-title h1 { font-size: 28px; }
+  .h-title p { margin-top: 4px; font-size: 14px; }
+  .ms-panel { padding: 14px 16px 12px; gap: 10px; }
+  .ms-main, .ms-local { padding: 10px; gap: 14px; }
+  .ms-main-art, .ms-local-art { width: 72px; }
+  .ms-region { padding: 8px 6px 6px; gap: 4px; }
+  .ms-region-art { width: 46px; }
+  .ms-row-head { margin-bottom: 6px; }
+  .vc { height: 48px; }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .h-packs.ms { top: 16px; max-height: calc(100dvh - 24px); }
+  .h-title { display: none; }
+  .ms-main-text p, .ms-local-text p:not(.ms-warn) { display: none; }
+  .ms-region-art { display: none; }
+  .ms-region b { min-height: 0; }
+}
+
+/* Hide and show the quests (2026-12-04) */
+.gl { padding-top: 14px; }
+.gl > section:first-of-type > header { padding-right: 30px; }
+.gl-hide { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; color: var(--ch-muted); background: none; border: 1px solid transparent; }
+.gl-hide:hover { color: #fff; border-color: rgba(236,236,234,.3); }
+.gl-show { position: fixed; z-index: 4; right: 36px; top: 140px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; font: 800 14px var(--ch-font); color: #fff; cursor: pointer; }
+.gl-show:hover { border-color: rgba(236,236,234,.4); }
+.gl-ready { min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; font: 900 12px var(--ch-font); color: #1c1d20; background: #ff7a3d; }
+@media (max-width: 1099px) { .gl-show { display: none; } }
+
+/* Filter the globe (2026-12-04): a button in the map's top bar and its panel */
+.mf { position: relative; display: flex; }
+.mf-btn { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; font: 800 14px var(--ch-font); color: #fff; cursor: pointer; }
+.mf-btn:hover, .mf-btn.is-on { border-color: var(--ch-act); }
+.mf-n { min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; font: 900 12px var(--ch-font); color: #1c1d20; background: var(--ch-act); }
+.mf-panel { position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; width: 330px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.mf-panel header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 2px; }
+.mf-panel h2 { margin: 0; font: 900 16px var(--ch-font); color: #fff; }
+.mf-panel h3 { margin: 6px 0 0; font: 800 11px var(--ch-font); text-transform: uppercase; letter-spacing: .05em; color: var(--ch-muted); }
+.mf-panel .at-chips { gap: 6px; }
+.mf-panel .at-chips button { height: 30px; padding: 0 10px; font-size: 13px; }
+.mf-clear { font: 700 13px var(--ch-font); color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.mf-clear:hover { color: var(--ch-act); }
+.mf-count { margin: 6px 0 0; font-size: 12.5px; color: var(--ch-muted); }
+@media (max-width: 899px) {
+  .mf-btn span { display: none; }
+  .mf-btn { padding: 0 12px; }
+  .mf-panel { left: 0; right: auto; width: min(330px, calc(100vw - 32px)); }
+}
+.mf-panel .at-chips { flex-wrap: wrap; overflow: visible; }
+/* The filter panel opens over the quests panel (both are layer 4; the quests come later in the page) */
+.h-top { z-index: 5; }
+
+/* Globe on/off (2026-12-05). No blur behind the question: blurring a live page is costly on the slow computers it's for */
+.gb-btn { display: inline-flex; align-items: center; gap: 8px; height: 100%; min-height: 44px; padding: 0 14px; font: 800 14px var(--ch-font); color: #ececea; }
+.gb-btn.is-off { color: #ff7a3d; }
+.gc-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20,21,24,.9); }
+.gc { width: 100%; max-width: 620px; padding: 28px; background: #26272b; }
+.gc h2 { margin: 0; font: 900 26px var(--ch-font); color: #fff; }
+.gc-sub { margin: 6px 0 20px; font-size: 14px; color: var(--ch-muted); }
+.gc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.gc-opt { display: flex; flex-direction: column; gap: 8px; padding: 16px; text-align: left; background: #1c1d20; border: 2px solid rgba(236,236,234,.14); }
+.gc-opt:hover { border-color: rgba(236,236,234,.35); }
+.gc-opt.is-on { border-color: #ff7a3d; }
+.gc-opt b { display: flex; align-items: center; gap: 8px; font: 900 18px var(--ch-font); color: #fff; }
+.gc-opt b small { padding: 2px 7px; font: 800 10.5px var(--ch-font); letter-spacing: .05em; text-transform: uppercase; color: #1c1d20; background: #ff7a3d; }
+.gc-opt > span { font-size: 13.5px; line-height: 1.5; color: var(--ch-muted); }
+.gc-art { display: block; height: 92px; margin-bottom: 4px; background: #17181b; }
+.gc-full .gc-art { background: radial-gradient(circle 36px at 50% 50%, #b9d3c6 0, #6f9fb4 14px, #2d5670 34px, transparent 36px), #17181b; }
+.gc-off .gc-art { background:
+  linear-gradient(#2c2e33, #2c2e33) 14px 16px / 34% 60px no-repeat,
+  linear-gradient(#2c2e33, #2c2e33) right 14px top 16px / 22% 26px no-repeat,
+  linear-gradient(#2c2e33, #2c2e33) right 14px bottom 16px / 40% 18px no-repeat, #17181b; }
+.gc-warn { margin: 16px 0 0; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; color: #ffd3bd; background: rgba(255,122,61,.1); border: 1px solid rgba(255,122,61,.35); }
+.gc-go { width: 100%; height: 48px; margin-top: 20px; font: 900 16px var(--ch-font); color: #1c1d20; background: #ff7a3d; }
+@media (max-width: 560px) {
+  .gc { padding: 20px; }
+  .gc-opts { grid-template-columns: 1fr; }
+  .gc-art { height: 56px; }
+}
+
+/* The globe-free home page and its swap with the globe (2026-12-05). Only opacity and transform move (no blur, no
+   layout), so the swap is cheap on the slower computers the home page is for. */
+.globe-layer { position: fixed; inset: 0; z-index: 0; transition: opacity .5s ease, transform .56s cubic-bezier(.4,0,.2,1); }
+.globe-layer.is-out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+/* Without View Transitions the globe slides off to the right as the home page comes in */
+.globe-layer.is-out { opacity: 1; transform: translateX(105vw); transition: transform .52s cubic-bezier(.55,0,.8,.25); }
+/* With them (globeSetting.ts inOneStep, 2026-12-05: "in tandem"): the globe is its own part of the swap and slides out
+   or in while the panels move. Only the drawn globe is named (not while it loads under the home page), and the rail
+   and top bar are named too so the sliding globe passes under them, as it does on the page */
+.is-swapping .globe-layer.is-in { view-transition-name: globe; }
+.is-swapping .h-rail { view-transition-name: rail; }
+.is-swapping .h-top { view-transition-name: topbar; }
+::view-transition-old(globe) { animation: vt-globe-out .55s cubic-bezier(.4,0,.2,1) both; }
+::view-transition-new(globe) { animation: vt-globe-in .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes vt-globe-out { to { transform: translateX(105vw); } }
+@keyframes vt-globe-in { from { transform: translateX(105vw); } }
+/* Layers during the swap as on the page: the page's background, then the globe, then every panel and bar above it */
+::view-transition-group(*) { z-index: 2; }
+::view-transition-group(root) { z-index: 0; }
+::view-transition-group(globe) { z-index: 1; }
+/* The top bar's buttons change (Show globe, then Hide globe and Filter): keep both pictures at their real size against
+   the right edge and swap them quickly, rather than stretching one over the other */
+::view-transition-old(topbar), ::view-transition-new(topbar) { width: 100%; height: 100%; object-fit: none; object-position: right top; }
+::view-transition-old(topbar) { animation: vt-out .15s ease both; }
+::view-transition-new(topbar) { animation: vt-in .25s ease .15s both; }
+.hm-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(60% 70% at 58% 40%, #25272b 0%, #1c1d20 75%); transition: opacity .45s ease; }
+.hm-layer.is-out { opacity: 0; transition-duration: .5s; }
+.hm-layer.is-pre { animation: hm-in .45s ease both; }
+.hm > * { transition: opacity .4s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
+.hm-layer.is-pre .hm > * { animation: hm-part-in .6s cubic-bezier(.16,1,.3,1) both; }
+.hm-layer.is-pre .hm > :nth-child(2) { animation-delay: .06s; }
+.hm-layer.is-out .hm > * { opacity: 0; transform: translateY(-12px) scale(.99); }
+@keyframes hm-in { from { opacity: 0; } }
+@keyframes hm-part-in { from { opacity: 0; transform: translateY(16px); } }
+
+/* The home page, third version (2026-12-05, from the mock the developer picked: "Shop and your finds"). With the globe
+   off, the Shop widens to about two thirds of the space between the side menu and the quests, with one big pack up
+   front, and Latest finds fills the rest. The Shop, the finds and the quests all start 126 px down, under the title and
+   the top bar, and end 36 px from the bottom. Spacing scale: 4 / 8 / 12 / 16 / 24 / 32. */
+:root { --hm-right: 372px; --shop-w: calc((100vw - 144px - var(--hm-right) - 32px) * .64); }
+@media (max-width: 1099px) { :root { --hm-right: 36px; } }
+@media (min-width: 900px) {
+  .atlas-root.is-home .gl { top: 126px; }
+  .atlas-root.is-home .h-packs.ms { top: 36px; bottom: 36px; gap: 0; width: var(--shop-w); max-height: none; overflow: visible; }
+  .atlas-root.is-home .h-packs .h-title { display: block; height: 90px; }
+  .atlas-root.is-home .h-title h1 { font-size: 30px; }
+  .atlas-root.is-home .ms-panel { flex: 1; min-height: 0; overflow: auto; padding: 24px 28px; gap: 16px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto minmax(0, 1fr); align-content: stretch; }
+  .atlas-root.is-home .ms-panel > * { grid-column: 1 / -1; }
+  .atlas-root.is-home .ms-panel > .ms-local, .atlas-root.is-home .ms-panel > .ms-regions { grid-column: auto; }
+  .atlas-root.is-home .ms-panel:not(:has(> .ms-regions)) > .ms-local { grid-column: 1 / -1; }
+  .atlas-root.is-home .ms-head h2 { font-size: 24px; }
+  .atlas-root.is-home .ms-vouchers .vc { height: 56px; }
+  /* The big pack: the whole middle of the Shop */
+  .atlas-root.is-home .ms-main { display: flex; align-items: center; min-height: 0; padding: 12px 24px; border: 0;
+    background: radial-gradient(60% 75% at 24% 50%, rgba(255,186,140,.08), transparent 70%); }
+  .atlas-root.is-home .ms-main.ms-slide-premium { background: radial-gradient(60% 75% at 24% 50%, rgba(232,194,90,.12), transparent 70%); }
+  .atlas-root.is-home .ms-main-in { flex: 1; gap: clamp(20px, 3vw, 40px); }
+  .atlas-root.is-home .ms-main-art { width: clamp(56px, calc((100dvh - 560px) / 1.6), 250px); transform: rotate(-3deg); }
+  .atlas-root.is-home .ms-main-text { gap: 10px; max-width: 400px; }
+  .atlas-root.is-home .ms-main .ms-title-row h3 { padding-right: 0; font-size: clamp(24px, 2.2vw, 36px); line-height: 1.05; }
+  .atlas-root.is-home .ms-main-text p { display: block; font-size: 15px; }
+  .atlas-root.is-home .ms-go, .atlas-root.is-home .ms-premium-go { padding: 14px 0; font-size: 19px; }
+  .atlas-root.is-home .ms-main > .ms-nav { top: auto; bottom: 14px; right: 24px; }
+  .atlas-root.is-home .ms-local, .atlas-root.is-home .ms-regions { align-self: end; }
+  .atlas-root.is-home .ms-local-text p:not(.ms-warn) { display: block; }
+  .atlas-root.is-home .ms-region-art { display: block; }
+}
+/* Shorter windows (a laptop): the Local pack and the region packs drop their descriptions so the big pack keeps room */
+@media (min-width: 900px) and (max-height: 820px) {
+  .atlas-root.is-home .ms-panel { padding: 18px 22px; gap: 12px; }
+  .atlas-root.is-home .ms-local-text p:not(.ms-warn), .atlas-root.is-home .ms-region-art { display: none; }
+  .atlas-root.is-home .ms-local-art { width: 52px; }
+  .atlas-root.is-home .ms-main { padding: 4px 16px; }
+  .atlas-root.is-home .ms-main-text p { display: none; }
+  .atlas-root.is-home .ms-go, .atlas-root.is-home .ms-premium-go { padding: 11px 0; font-size: 17px; }
+}
+
+/* The swap in one step (View Transitions, globeSetting.ts): these parts move as themselves; the rest of the page
+   (the globe, the home background) cross-fades. While it runs, the layers' own CSS fades are off so nothing plays twice. */
+@media (min-width: 900px) {
+  .h-packs .h-title { view-transition-name: shop-title; }
+  .h-packs .ms-panel { view-transition-name: shop; }
+  .gl { view-transition-name: goals; }
+  .hm-panel { view-transition-name: finds; }
+  section.h-latest { view-transition-name: latest; }
+}
+.is-swapping .globe-layer, .is-swapping .hm-layer, .is-swapping .hm > * { transition: none !important; animation: none !important; }
+/* Clicks during the move go to the page underneath, not the moving pictures */
+html::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .55s; animation-timing-function: cubic-bezier(.22,1,.36,1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .5s; animation-timing-function: ease; }
+/* The Shop changes shape: keep its picture's top-left corner pinned and cross-fade old into new, instead of stretching */
+/* The Shop changes shape: the box itself grows or shrinks as a solid panel, and its contents cross-fade at their real
+   size, pinned to the top-left corner (never stretched): the old ones fade out fast, the new ones in once the box has
+   mostly arrived */
+::view-transition-group(shop) { background: rgba(40,42,46,.94); outline: 1px solid rgba(236,236,234,.13); outline-offset: -1px; overflow: hidden; }
+::view-transition-old(shop), ::view-transition-new(shop) { width: 100%; height: 100%; object-fit: none; object-position: left top; }
+::view-transition-old(shop) { animation: vt-out .18s ease both; }
+::view-transition-new(shop) { animation: vt-in .3s ease .22s both; }
+/* The title only slides (its box keeps one width, so its picture is never scaled) */
+.h-packs .h-title { width: 340px; }
+::view-transition-new(finds) { animation: vt-in-up .5s cubic-bezier(.22,1,.36,1) .08s both; }
+::view-transition-old(finds) { animation: vt-out .3s ease both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; } }
+@keyframes vt-in-up { from { opacity: 0; transform: translateY(14px); } }
+
+/* Latest finds, beside the Shop */
+.hm { position: absolute; left: calc(144px + var(--shop-w) + 32px); right: var(--hm-right); top: 126px; bottom: 36px; display: flex; pointer-events: auto; }
+.hm ::selection { background: rgba(255,122,61,.35); color: #fff; }
+.hm-panel { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 24px 24px 20px; background: var(--ch-panel); border: 1px solid var(--ch-line); }
+.hm-ph { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.hm-ph h2 { margin: 0; font: 900 24px/30px var(--ch-font); color: #fff; white-space: nowrap; }
+.hm-link { font: 700 13px var(--ch-font); color: #ececea; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.hm-link:hover { color: #ff7a3d; }
+/* As many whole rows as fit: rows past the last that fits are zero high and hidden */
+.hm-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-template-rows: repeat(auto-fill, 80px); grid-auto-rows: 0; overflow: hidden; }
+.hm-list > li { min-height: 0; overflow: hidden; }
+/* The divider lives inside the row, so a hidden (zero-high) row hides its divider too */
+.hm-list > li + li .hm-find { box-shadow: inset 0 1px 0 rgba(236,236,234,.08); }
+.hm-find { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; height: 80px; text-align: left; color: inherit; }
+.hm-find:hover .hm-txt b { text-decoration: underline; text-underline-offset: 3px; }
+.hm-thumb { display: block; width: 56px; height: 56px; overflow: hidden; background: #1c1d20; box-shadow: inset 0 -3px 0 var(--c); }
+.hm-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .45s cubic-bezier(.16,1,.3,1); }
+.hm-find:hover .hm-thumb img { transform: scale(1.06); }
+.hm-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hm-txt b { font: 800 15px/20px var(--ch-font); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-txt small { font-size: 13px; line-height: 17px; color: var(--ch-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-tier { font: 800 13px var(--ch-font); color: var(--c); }
+.hm-txt small em { display: none; font-style: normal; font-weight: 800; color: var(--c); }
+.hm-empty { flex: 1; font-size: 14px; color: var(--ch-muted); }
+.hm-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid rgba(236,236,234,.08); }
+.hm-foot p { margin: 0; font-size: 13px; color: var(--ch-muted); min-width: 0; }
+.hm-foot b { font-weight: 800; color: #fff; }
+.hm-go { flex: none; height: 40px; padding: 0 16px; font: 800 14px var(--ch-font); color: #ececea; background: none; border: 1px solid rgba(236,236,234,.3); transition: border-color .15s, color .15s; }
+.hm-go:hover:not(:disabled) { border-color: #ff7a3d; color: #ff7a3d; }
+.hm-go.is-wait { cursor: progress; color: var(--ch-muted); }
+.hm button:focus-visible { outline: 2px solid #ff7a3d; outline-offset: 2px; }
+/* Narrower: the rarity moves under the name, and the footer stacks */
+@media (max-width: 1440px) {
+  .hm-ph h2 { font-size: 20px; }
+  .hm-find { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
+  .hm-thumb { width: 48px; height: 48px; }
+  .hm-find > .hm-tier { display: none; }
+  .hm-txt small em { display: inline; }
+}
+@media (max-width: 1680px) { .hm-foot { flex-direction: column; align-items: stretch; } }
+/* Phones: the Shop stays at the bottom; the finds fill the space above it */
+@media (max-width: 899px) {
+  .hm { left: 12px; right: 12px; top: 96px; bottom: calc(92px + env(safe-area-inset-bottom) + 340px); }
+  .hm-panel { padding: 16px; }
+  .hm-ph h2 { font-size: 18px; }
+  .hm-foot { flex-direction: row; }
+  .gb-btn span { display: none; }
+}
+.gb-btn.is-wait { cursor: progress; color: var(--ch-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .globe-layer, .hm-layer, .hm > *, .hm-thumb img, .h-packs.ms { transition: none !important; animation: none !important; }
+  .globe-layer.is-out { transform: none; }
+}
+
+/* Shop hover effects (developer, 2026-12-05: "when you hover over the buy, it kind of changes, and when you hover over
+   the pack itself, the pack like slightly moves"). The big pack lifts with a sheen (a set
+   animation, not following the pointer: developer, "just like a little animation of it moving"); the Buy buttons lift, glow and catch a light sweep; the small packs lift when their row or tile is hovered. */
+.ms-tilt { position: relative; transition: transform .4s cubic-bezier(.22,1,.36,1), filter .4s cubic-bezier(.22,1,.36,1); }
+.ms-sheen { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 52%, transparent 70%); }
+/* Hovering the pack, or a Buy or Open button beside it, lifts the pack in one smooth move (developer, 2026-12-05: the wiggle read as "a little 2-step") */
+.ms-main-art:hover .ms-tilt, .ms-main-in:has(.ms-go:hover:not(:disabled), .ms-premium-go:hover:not(:disabled), .ms-buy2:hover:not(:disabled)) .ms-tilt {
+  transform: translateY(-8px) scale(1.05) rotate(4deg); filter: drop-shadow(0 18px 24px rgba(0,0,0,.55)); }
+.ms-main-art:hover .ms-sheen, .ms-main-in:has(.ms-go:hover:not(:disabled), .ms-premium-go:hover:not(:disabled), .ms-buy2:hover:not(:disabled)) .ms-sheen { opacity: 1; }
+
+.ms-go, .ms-premium-go, .ms-buy2, .h-local-go { position: relative; overflow: hidden; }
+.ms-go::after, .ms-premium-go::after, .ms-buy2::after, .h-local-go::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.38), transparent); transform: skewX(-18deg); opacity: 0; }
+.ms-go:hover:not(:disabled)::after, .ms-premium-go:hover:not(:disabled)::after, .ms-buy2:hover:not(:disabled)::after, .h-local-go:hover:not(:disabled)::after { animation: ms-sweep .7s cubic-bezier(.3,0,.2,1); }
+@keyframes ms-sweep { 0% { left: -60%; opacity: 1; } 100% { left: 120%; opacity: 1; } }
+.ms-go:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 10px 24px -8px rgba(255,122,61,.65); }
+.ms-premium-go:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 12px 26px -10px rgba(232,194,90,.75); filter: brightness(1.08); }
+.h-local-go:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(208,87,78,.7); }
+.ms-go:hover:not(:disabled) .h-stamp-ico, .ms-premium-go:hover:not(:disabled) .h-stamp-ico, .ms-buy2:hover:not(:disabled) .h-stamp-ico { animation: ms-hop .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ms-hop { 40% { transform: translateY(-3px) rotate(-10deg); } 100% { transform: none; } }
+
+.ms-local-art, .ms-region-art { transition: transform .35s cubic-bezier(.34,1.56,.64,1), filter .3s; }
+.ms-local:hover .ms-local-art { transform: translateY(-4px) rotate(-1deg) scale(1.05); filter: drop-shadow(0 12px 14px rgba(0,0,0,.5)); }
+.ms-region:hover:not(:disabled) .ms-region-art { transform: translateY(-4px) rotate(-3deg) scale(1.06); filter: drop-shadow(0 10px 12px rgba(0,0,0,.5)); }
+.ms-region:hover:not(:disabled) .ms-price { filter: brightness(1.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-tilt, .ms-main-art:hover .ms-tilt, .ms-local:hover .ms-local-art, .ms-region:hover .ms-region-art { transform: none !important; transition: none; }
+  .ms-go::after, .ms-premium-go::after, .ms-buy2::after, .h-local-go::after { display: none; }
+  .ms-go .h-stamp-ico, .ms-premium-go .h-stamp-ico, .ms-buy2 .h-stamp-ico { animation: none !important; }
+}
+
+/* Help and legal links under the globe-free home page (Legal.tsx, 2026-12-05) */
+.hm { flex-direction: column; gap: 10px; }
+.hm-legal { flex: none; justify-content: flex-end; }
+
+/* Top right, 2026-12-05 (developer: "too many things in the top right"): the globe switch and the map filter are one
+   joined group, Settings moved to the foot of the rail (phones: the gear joins the group, the tab bar has no room) */
+.h-tools { display: flex; align-items: stretch; gap: 10px; } /* the same gap as the rest of the row (developer: the joined pair looked off) */
+.h-tools-set { padding: 0 13px; }
+.h-rail-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+@media (min-width: 900px) { .h-tools-set { display: none; } }
+@media (max-width: 899px) { .h-rail-set { display: none !important; } }
+@media (max-width: 899px) { .h-rail-foot:not(:has(.nt)) { display: none; } }
+
+/* The Settings drawer slides in from the right and back out (Hud.tsx SettingsDrawer, 2026-12-05) */
+.set-scrim { animation: set-fade .3s ease both; }
+.set-drawer { animation: set-in .42s cubic-bezier(.22,1,.36,1) both; box-shadow: -18px 0 40px rgba(0,0,0,.35); }
+.set-scrim.is-leaving { animation: set-fade-out .26s ease .04s both; }
+.set-scrim.is-leaving .set-drawer { animation: set-out .28s cubic-bezier(.55,0,.8,.3) both; }
+@keyframes set-fade { from { background: rgba(12,12,14,0); } }
+@keyframes set-fade-out { to { background: rgba(12,12,14,0); } }
+@keyframes set-in { from { transform: translateX(100%); } }
+@keyframes set-out { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .set-scrim, .set-drawer, .set-scrim.is-leaving, .set-scrim.is-leaving .set-drawer { animation: none; } }

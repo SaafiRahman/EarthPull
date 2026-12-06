@@ -11,7 +11,7 @@ import { expedition, HOP_SECONDS, type Expedition } from './Expedition'
 import { fitTo, homeGlobe } from './WorldMap'
 
 export { HOP_SECONDS }
-export type Tour = Pick<Expedition, 'hop' | 'jump' | 'overview'> & {
+export type Tour = Pick<Expedition, 'hop' | 'jump' | 'overview' | 'look'> & {
   /** Let the player drag and zoom the globe (the route view), or take it back for the tour. */
   explore: (on: boolean) => void
 }
@@ -52,7 +52,7 @@ export function TourMap({ first, tour, focusY, region, bright, settled }: {
     map.easeTo({ center: [first.lon, first.lat * 0.6], zoom: wholeGlobeZoom(w, h, 0.95), pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 1400 })
     const xp = expedition(map, overlay.current, { padding, region: (c) => regionOf.current(c) })
     tour.current = {
-      hop: xp.hop, jump: xp.jump, overview: xp.overview,
+      hop: xp.hop, jump: xp.jump, overview: xp.overview, look: xp.look,
       explore: (on) => { if (g) return; handlers.forEach((hd) => (on ? hd.enable() : hd.disable())); home?.classList.toggle('is-exploring', on) },
     }
     return () => {

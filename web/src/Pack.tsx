@@ -31,6 +31,13 @@ export const PACK_ARTS = [
   { file: 'statue-of-liberty', name: 'Statue of Liberty', short: 'Liberty', credit: 'Christian David · CC BY-SA 4.0' },
   { file: 'rocky-mountains', name: 'Rocky Mountains', short: 'The Rockies', credit: 'Gorgo · Public domain' },
   { file: 'cn-tower', name: 'CN Tower', short: 'CN Tower', credit: 'Chris Woodrich · CC BY-SA 4.0' },
+  // Europe (2026-12-05), credits as Commons gives them
+  { file: 'eiffel-tower', name: 'Eiffel Tower', short: 'Eiffel Tower', credit: 'Benh Lieu Song · Public domain' },
+  { file: 'neuschwanstein', name: 'Neuschwanstein Castle', short: 'Neuschwanstein', credit: 'Wilfredo Rodríguez · CC0' },
+  { file: 'colosseum', name: 'Colosseum', short: 'Colosseum', credit: 'FeaturedPics · CC BY-SA 4.0' },
+  { file: 'tower-bridge', name: 'Tower Bridge', short: 'Tower Bridge', credit: 'Barcex · CC BY-SA 3.0' },
+  { file: 'geirangerfjord', name: 'Geirangerfjord', short: 'Geiranger', credit: 'Diego Delso · CC BY-SA 4.0' },
+  { file: 'matterhorn', name: 'Matterhorn', short: 'Matterhorn', credit: 'Gianluca Miscione · CC BY-SA 4.0' },
 ]
 /** Load the hero photos ahead of time, so the pack never appears blank. */
 export function preloadPackArt() { PACK_ARTS.forEach((a) => { new Image().src = `/pack-art/${a.file}.webp` }) }
@@ -79,7 +86,7 @@ function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string
   const local = kind === 'local'
   const px = FILM, py = ART_Y + FILM, pw = W - FILM * 2, ph = ART_H - FILM * 2
   const title = local ? 'Near you' : name ?? a.short
-  const sub = local ? `${place ? `${place}, and` : 'Places within'} 50 km around` : 'North America, series 1'
+  const sub = local ? `${place ? `${place}, and` : 'Places within'} 100 km around` : (name ? 'Only places from here' : 'Places from anywhere')
   return (
     <>
       <defs>
@@ -150,7 +157,6 @@ function PackArt({ kind, id, art, place, name, today }: { kind: Kind; id: string
       </Shadowed>
       <rect x="20" y={H - 62} width={local ? 62 : kind === 'premium' ? 50 : 54} height="15" fill={t.band} />
       <text x={local ? 51 : kind === 'premium' ? 45 : 47} y={H - 51.5} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill={t.bandInk}>{local ? 'Local pack' : kind === 'premium' ? 'Premium' : '5 places'}</text>
-      <Shadowed><text x={W - 20} y={H - 51.5} textAnchor="end" fontFamily="Public Sans, sans-serif" fontWeight="800" fontSize="8.5" fill="#fff">NA · Series 1</text></Shadowed>
       {!local ? <text x={W / 2} y={H - 33} textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="600" fontSize="4.4" fill="#1c1d20" opacity=".6">Photo: {a.credit} · Wikimedia Commons</text> : null}
 
       {/* Pillow shading over the whole foil */}

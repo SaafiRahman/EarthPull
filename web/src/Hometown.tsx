@@ -23,7 +23,7 @@ export function HometownPicker({ pool, onPick, onSkip, title = "Where's home?", 
       <div className="rise w-full max-w-md rounded-2xl border border-line bg-panel p-6" role="dialog" aria-modal="true" aria-labelledby="ht-title">
         <h2 id="ht-title" className="font-display text-2xl font-extrabold text-balance">{title}</h2>
         <p className="mt-1 text-sm text-muted">
-          {blurb ?? 'Your first pack always holds a place within 50 km of your hometown. Pick any town in North America. It stays in this browser.'}
+          {blurb ?? 'Your first pack always holds a place within 50 km of your hometown. Pick any town on the map. It stays in this browser.'}
         </p>
         <input
           id="hometown-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)}

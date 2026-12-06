@@ -18,23 +18,26 @@
 //                          Atlas shows sold ones as discovered, so the player may read their own)
 //
 // Minting: see mint(). A capped card that is fully claimed re-rolls its slot (no tier is capped now). Commons have no serial.
-import { FieldValue, type Firestore } from 'firebase-admin/firestore'
+import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore'
 import { bump, dailyOf, packProgress } from './quests.js'
+import { addPlace, addPull, award, emptyStats, statsOf } from './achievements.js'
 import { CAPS, LIMITED, NUMBERED, ODDS, PREMIUM_ODDS, TIERS, canBeFoil, rollVariant, variantRank, type Pool, type PoolCard, type Tier, type Variant } from './pool.js'
 
 export const PACK_SIZE = 5
 export const MAX_PACKS = 3
 export const REFILL_MS = 60 * 60 * 1000 // one free pack an hour, up to MAX_PACKS (developer, 2026-12-03: was 2 h)
 export const HOMETOWN_KM = 50
-// Stamps (Decisions 2026-12-03): earned only, never bought with money. Every opened pack pays STAMPS_PER_PACK (bought
-// ones too), new players start with STARTING_STAMPS, and a bought pack costs PACK_PRICE. A pack pays less than it costs,
-// so buying packs never makes Stamps.
+// Stamps (Decisions 2026-12-03): earned only, never bought with money. New players start with STARTING_STAMPS, and a
+// bought pack costs PACK_PRICE. Opening a pack used to pay 20 Stamps too; dropped 2026-12-05 (developer: "that
+// technically just reduces the price of the pack"), so STAMPS_PER_PACK is 0. Since then a pack earns back through its
+// cards: quick selling all five plus the new-card Stamps pays for the next pack about 65% of the time (pool.ts,
+// QUICK_PRICE), and pays more than it costs on average while the places are new to the player.
 export const STARTING_STAMPS = 100
-export const STAMPS_PER_PACK = 20
+export const STAMPS_PER_PACK = 0
 export const PACK_PRICE = 100
 // New cards (developer, 2026-12-03): a place entering your collection for the first time ever pays extra, more for rarer
 // ones. "Ever": found/{uid}~{cardId} remembers it, so selling a card and pulling it again doesn't pay twice. An all-new
-// pack pays about 55 on average on top of STAMPS_PER_PACK, still under PACK_PRICE.
+// pack pays about 55 on average.
 export const NEW_CARD_STAMPS: Record<Tier, number> = { Common: 5, Rare: 15, Epic: 40, Legendary: 100, Mythic: 250 }
 
 // The pack shop (developer, 2026-12-03): a normal pack, an area or country pack (every card from there, normal odds), or
@@ -42,17 +45,24 @@ export const NEW_CARD_STAMPS: Record<Tier, number> = { Common: 5, Rare: 15, Epic
 // same packs (web/src/shop.ts).
 export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' } | { type: 'premium' }
 export const PRICES = { normal: 100, area: 100, country: 100, local: 150, premium: 300 } as const
-/** Areas by country code or region code. US, Canada and Mexico have country packs, so areas are the groupings across them. */
+/** Areas by country code or region code. Big countries have country packs, so areas are the groupings across them.
+ *  Caribbean: the French and Dutch islands by their own codes (GP, MQ, BQ, SX), not FR and NL, which since Europe
+ *  (2026-12-05) also mean France and the Netherlands. */
 export const AREAS: Record<string, { name: string; codes: string[] }> = {
   'central-america': { name: 'Central America', codes: ['BZ', 'GT', 'SV', 'HN', 'NI', 'CR', 'PA'] },
-  caribbean: { name: 'The Caribbean', codes: ['CU', 'DO', 'HT', 'JM', 'BS', 'US-PR', 'VI', 'VG', 'TT', 'BB', 'LC', 'VC', 'GD', 'DM', 'AG', 'KN', 'AI', 'MS', 'KY', 'TC', 'AW', 'CW', 'NL', 'FR', 'BL', 'MF'] },
+  caribbean: { name: 'The Caribbean', codes: ['CU', 'DO', 'HT', 'JM', 'BS', 'US-PR', 'VI', 'VG', 'TT', 'BB', 'LC', 'VC', 'GD', 'DM', 'AG', 'KN', 'AI', 'MS', 'KY', 'TC', 'AW', 'CW', 'BQ', 'SX', 'GP', 'MQ', 'BL', 'MF'] },
   arctic: { name: 'The Arctic', codes: ['GL', 'US-AK', 'CA-YT', 'CA-NT', 'CA-NU'] },
+  europe: { name: 'Europe', codes: ['AD', 'AL', 'AT', 'AX', 'BA', 'BE', 'BG', 'BY', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'GB', 'GG', 'GI', 'GR', 'HR', 'HU', 'IE', 'IM', 'IS', 'IT', 'JE', 'LI', 'LT', 'LU', 'LV', 'MC', 'MD', 'ME', 'MK', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'RS', 'RU', 'SE', 'SI', 'SJ', 'SK', 'SM', 'UA', 'VA', 'XK'] },
+  'british-isles': { name: 'The British Isles', codes: ['GB', 'IE', 'IM', 'JE', 'GG'] },
+  nordics: { name: 'The Nordics', codes: ['NO', 'SE', 'FI', 'DK', 'IS', 'FO', 'AX', 'SJ'] },
 }
 // The shop's featured packs rotate (developer, 2026-12-03: "not all of them available at once"): SHOWN of these each
 // day, the window moving one step at midnight UTC, so each is for sale 3 days in 6. The web's shop.ts has the same list.
 export const ROTATION: { type: 'area' | 'country'; id: string }[] = [
-  { type: 'country', id: 'US' }, { type: 'area', id: 'caribbean' }, { type: 'country', id: 'CA' },
-  { type: 'area', id: 'central-america' }, { type: 'country', id: 'MX' }, { type: 'area', id: 'arctic' },
+  { type: 'country', id: 'US' }, { type: 'area', id: 'europe' }, { type: 'area', id: 'caribbean' },
+  { type: 'country', id: 'FR' }, { type: 'country', id: 'CA' }, { type: 'area', id: 'british-isles' },
+  { type: 'area', id: 'central-america' }, { type: 'country', id: 'DE' }, { type: 'country', id: 'MX' },
+  { type: 'country', id: 'IT' }, { type: 'area', id: 'arctic' }, { type: 'area', id: 'nordics' },
 ]
 export const SHOWN = 3
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -63,7 +73,9 @@ export function rotation(now: number): { type: 'area' | 'country'; id: string }[
 /** For sale now, or ten minutes ago (a tap just before midnight still goes through). */
 export const inRotation = (spec: { type: string; id: string }, now: number) =>
   [now, now - 10 * 60 * 1000].some((t) => rotation(t).some((r) => r.type === spec.type && r.id === spec.id))
-const inCodes = (codes: string[]) => (c: PoolCard) => codes.includes(c.region) || codes.includes(c.region.split('-')[0])
+// By the card's own country (Guadeloupe's cards are GP although their region is FR-GP), or its region code
+const countryOf = (c: PoolCard) => c.country ?? c.region.split('-')[0]
+const inCodes = (codes: string[]) => (c: PoolCard) => codes.includes(c.region) || codes.includes(countryOf(c))
 
 export class BadPack extends Error {
   constructor() { super('That pack is not for sale') }
@@ -78,8 +90,8 @@ export function shopPools(pool: Pool, spec: { type: 'area' | 'country'; id: stri
   for (const t of TIERS) out[t] = cards.filter((c) => c.tier === t)
   return out
 }
-// Local pack (Decisions 2026-11-26): cards within 50 km, widening to 150 km, then the province or state
-export const LOCAL_RADII_KM = [50, 150]
+// Local pack (Decisions 2026-11-26, 2026-12-05): cards within 100 km, widening to 150 km, then the province or state
+export const LOCAL_RADII_KM = [100, 150] // developer, 2026-12-05: the first ring was 50 km
 // A free local pack every LOCAL_EVERY_MS after the last one (developer, 2026-12-03: was one a day by the player's clock,
 // at least 12 h apart). A plain wait from the last one, so the time zone doesn't matter.
 export const LOCAL_EVERY_MS = 6 * 60 * 60 * 1000
@@ -97,6 +109,7 @@ export class LocalUsed extends Error {
 
 export interface PackState {
   packs: number; nextRefill: number | null; opened: number; localDay?: string; lastLocalAt?: number; stamps?: number; listings?: number
+  held?: number // Stamps set aside for the player's open card requests (requests.ts), not in `stamps`
   premium?: number // free premium pack vouchers, one for clearing a day's quests (quests.ts claimQuest)
 }
 export const stampsOf = (s: Partial<PackState> | undefined) => s?.stamps ?? STARTING_STAMPS
@@ -120,15 +133,20 @@ export async function claimOneOfOne(db: Firestore, cardId: string, uid: string):
   }
 }
 
-/** Claim the next copy of a limited run (Gold, Glitched, Starlight) of a place. Its number, or null if the run is full. */
+/** Claim a copy of a limited run (Gold, Glitched, Starlight) of a place: the lowest number given back by a quick sell
+ *  (`free`, developer 2026-12-05: a quick sold numbered card "goes back into the pool and someone else can pull it"),
+ *  else the next new one. Its number, or null if the run is full. */
 export async function claimLimited(db: Firestore, cardId: string, v: Variant): Promise<number | null> {
   const cap = LIMITED[v]
   if (!cap) throw new Error(`${v} is not limited`)
   const ref = db.doc(`limited/${cardId}~${v}`)
   return db.runTransaction(async (tx) => {
-    const minted = ((await tx.get(ref)).data()?.minted as number | undefined) ?? 0
+    const d = (await tx.get(ref)).data()
+    const minted = (d?.minted as number | undefined) ?? 0
+    const free = [...((d?.free as number[] | undefined) ?? [])].sort((a, b) => a - b)
+    if (free.length) { tx.set(ref, { minted, cap, free: free.slice(1) }); return free[0] }
     if (minted >= cap) return null
-    tx.set(ref, { minted: minted + 1, cap })
+    tx.set(ref, { minted: minted + 1, cap, free: [] })
     return minted + 1
   })
 }
@@ -229,7 +247,13 @@ export async function mint(db: Firestore, card: PoolCard, opts: { uid?: string; 
   const key = foil ? `${card.id}~foil` : card.id
   const counter = db.doc(`mintCounts/${key}`)
   const minted = async () => ((await counter.get()).data()?.minted as number | undefined) ?? 0
-  let n = (await minted()) + 1
+  // A number given back by a quick sell goes to the next player who pulls this place, lowest first (2026-12-05)
+  const first = (await counter.get()).data()
+  if ((first?.free as number[] | undefined)?.length) {
+    const back = await reclaim(db, counter, key, card.id, foil, opts.uid ?? '')
+    if (back != null) return back
+  }
+  let n = ((first?.minted as number | undefined) ?? 0) + 1
   for (let conflicts = 0; cap == null || n <= cap; ) {
     try {
       await db.doc(`serials/${key}_${n}`).create({ cardId: card.id, foil, serial: n, uid: opts.uid ?? '', at: FieldValue.serverTimestamp() })
@@ -247,17 +271,30 @@ export async function mint(db: Firestore, card: PoolCard, opts: { uid?: string; 
   return null
 }
 
+/** Take the lowest freed number of a run, in one transaction with its new serials/ document. Only runs that have freed
+ *  numbers come here (rare), so the transaction on the counter doesn't slow ordinary minting. Null if none is left. */
+async function reclaim(db: Firestore, counter: DocumentReference, key: string, cardId: string, foil: boolean, uid: string): Promise<number | null> {
+  return db.runTransaction(async (tx) => {
+    const free = [...(((await tx.get(counter)).data()?.free as number[] | undefined) ?? [])].sort((a, b) => a - b)
+    if (!free.length) return null
+    const n = free[0]
+    tx.set(db.doc(`serials/${key}_${n}`), { cardId, foil, serial: n, uid, at: FieldValue.serverTimestamp() })
+    tx.update(counter, { free: FieldValue.arrayRemove(n) })
+    return n
+  })
+}
+
 /** Cards a local pack can hold, by tier: the nearest ring that has any of that tier, else the province or state,
  *  else the country, else anywhere (so a pack from a tiny island still fills). */
 export function localPools(pool: Pool, town: PoolCard): Record<Tier, PoolCard[]> {
   const rings = LOCAL_RADII_KM.map(() => [] as PoolCard[])
   const region: PoolCard[] = [], country: PoolCard[] = []
-  const cc = town.region.split('-')[0]
+  const cc = countryOf(town)
   for (const c of pool.cards) {
     const d = distanceKm(town.lat, town.lon, c.lat, c.lon)
     LOCAL_RADII_KM.forEach((r, i) => { if (d <= r) rings[i].push(c) })
     if (c.region === town.region) region.push(c)
-    if (c.region.split('-')[0] === cc) country.push(c)
+    if (countryOf(c) === cc) country.push(c)
   }
   const out = {} as Record<Tier, PoolCard[]>
   for (const t of TIERS) out[t] = [...rings, region, country].map((cs) => cs.filter((c) => c.tier === t)).find((cs) => cs.length) ?? []
@@ -331,8 +368,8 @@ async function fill(db: Firestore, pool: Pool, uid: string, rand: () => number, 
 }
 
 export type PackKind = 'normal' | 'local' | 'bought' | 'premium' // premium: opened with a free premium voucher
-async function save(db: Firestore, uid: string, kind: PackKind, pulls: Pull[]): Promise<void> {
-  await payNew(db, uid, pulls, kind)
+async function save(db: Firestore, pool: Pool, uid: string, kind: PackKind, pulls: Pull[]): Promise<void> {
+  await payNew(db, pool, uid, pulls, kind)
   const batch = db.batch()
   const packId = db.collection('pulls').doc().id
   for (const p of pulls) { const ref = db.collection('pulls').doc(); batch.create(ref, { uid, packId, kind, ...p, at: FieldValue.serverTimestamp() }); p.pullId = ref.id }
@@ -342,20 +379,31 @@ async function save(db: Firestore, uid: string, kind: PackKind, pulls: Pull[]): 
 /** Mark the pulls that are new to this player (never had the place before) with `fresh` and pay their Stamps, in one
  *  transaction with the found/ records so two packs opened at once can't both pay for the same place. Players from
  *  before found/ existed: a place they still own counts as found. */
-async function payNew(db: Firestore, uid: string, pulls: Pull[], kind: PackKind): Promise<void> {
+async function payNew(db: Firestore, pool: Pool, uid: string, pulls: Pull[], kind: PackKind): Promise<void> {
   const ids = [...new Set(pulls.map((p) => p.cardId))]
   if (!ids.length) return
   const owned = new Set((await db.collection('pulls').where('uid', '==', uid).where('cardId', 'in', ids).get()).docs.map((d) => d.data().cardId as string))
   await db.runTransaction(async (tx) => {
     const refs = ids.map((id) => db.doc(`found/${uid}~${id}`))
-    const [state, ...found] = await Promise.all([tx.get(db.doc(`pack_state/${uid}`)), ...refs.map((r) => tx.get(r))])
+    const [state, user, ...found] = await Promise.all([tx.get(db.doc(`pack_state/${uid}`)), tx.get(db.doc(`users/${uid}`)), ...refs.map((r) => tx.get(r))])
     const fresh = new Set(ids.filter((id, i) => !found[i].exists && !owned.has(id)))
     let bonus = 0
     for (const p of pulls) { delete p.fresh; if (fresh.has(p.cardId)) { p.fresh = NEW_CARD_STAMPS[p.tier]; bonus += p.fresh; fresh.delete(p.cardId) } }
     refs.forEach((r, i) => { if (!found[i].exists) tx.set(r, { uid, cardId: ids[i], at: FieldValue.serverTimestamp() }) })
     // Daily quests count the pack too (quests.ts); the whole daily field is rewritten so yesterday's counts don't linger
     const s = state.data() as PackState | undefined
-    tx.set(state.ref, { stamps: stampsOf(s) + bonus, daily: bump(dailyOf(s, Date.now()), packProgress(kind, pulls)) }, { mergeFields: ['stamps', 'daily'] })
+    const next: Record<string, unknown> = { stamps: stampsOf(s) + bonus, daily: bump(dailyOf(s, Date.now()), packProgress(kind, pulls)) }
+    // Achievements (achievements.ts): the totals, and any step newly reached is paid now. A player's first pack starts
+    // their totals; an older player's totals are rebuilt by syncAchievements first.
+    const st = statsOf(s) ?? ((s?.opened ?? 0) <= 1 ? emptyStats() : null)
+    if (st) {
+      const homeId = user.data()?.hometownCard as string | undefined
+      const homeCard = homeId ? pool.byId.get(homeId) : undefined
+      for (const id of ids.filter((id, i) => !found[i].exists && !owned.has(id))) { const c = pool.byId.get(id); if (c) addPlace(st, c, homeCard) }
+      for (const p of pulls) addPull(st, p)
+      Object.assign(next, award(st, s, next.stamps as number).fields)
+    }
+    tx.set(state.ref, next, { mergeFields: Object.keys(next) })
   })
 }
 
@@ -373,7 +421,7 @@ export async function openPack(db: Firestore, pool: Pool, uid: string,
     hometown = home ? pool.byId.get(home) : undefined
   }
   const pulls = await fill(db, pool, uid, rand, { byTier, hometown })
-  await save(db, uid, opts.bought ? 'bought' : 'normal', pulls)
+  await save(db, pool, uid, opts.bought ? 'bought' : 'normal', pulls)
   return pulls
 }
 
@@ -396,7 +444,7 @@ export async function openPremiumPack(db: Firestore, pool: Pool, uid: string, op
   if (opts.bought) await takeBought(db, uid, PRICES.premium)
   else await takePremium(db, uid)
   const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: pool.byTier, odds: PREMIUM_ODDS })
-  await save(db, uid, opts.bought ? 'bought' : 'premium', pulls)
+  await save(db, pool, uid, opts.bought ? 'bought' : 'premium', pulls)
   return pulls
 }
 
@@ -435,7 +483,7 @@ export async function openLocalPack(db: Firestore, pool: Pool, uid: string, at: 
   if (opts.bought) await takeBought(db, uid, PRICES.local)
   else await takeLocal(db, uid, opts.now ?? Date.now(), opts.offsetMin ?? 0)
   const pulls = await fill(db, pool, uid, opts.rand ?? Math.random, { byTier: localPools(pool, town), localTown: town.id })
-  await save(db, uid, opts.bought ? 'bought' : 'local', pulls)
+  await save(db, pool, uid, opts.bought ? 'bought' : 'local', pulls)
   return { town: town.id, pulls }
 }
 

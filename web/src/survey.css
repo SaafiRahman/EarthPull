@@ -65,7 +65,10 @@
 .sv-nm { margin: 3cqw 3.6cqw 0; font-weight: 900; font-size: 7.4cqw; line-height: 1; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .sv-nm.is-long { font-size: 6.2cqw; }
 .sv-nm.is-xlong { font-size: 5.2cqw; }
-.sv-sub { margin: .8cqw 3.6cqw 0; font: italic 500 4.2cqw/1.15 "Source Serif 4", Georgia, serif; color: #4a4d52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-sub { margin: .8cqw 3.6cqw 0; font: italic 500 4.2cqw/1.15 "Source Serif 4", Georgia, serif; color: #4a4d52; white-space: pre; display: flex; min-width: 0; overflow: hidden; }
+/* Region, Country: a long region shortens with an ellipsis, the country always shows */
+.sv-sub > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sv-sub > span + span { flex-shrink: 0; }
 .sv-facts { margin: 2.2cqw 3.6cqw 0; padding-top: 1.6cqw; border-top: 1px solid rgba(28,29,32,.25); display: grid; grid-template-columns: 1fr 1fr; gap: 2cqw; }
 .sv-facts dt { font-size: 2.7cqw; font-weight: 600; color: #5a5e63; }
 .sv-facts dd { margin: 0; font-size: 3.6cqw; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

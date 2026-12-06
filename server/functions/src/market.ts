@@ -13,9 +13,11 @@
 // owner, the listing closes), so a listing can sell only once and nobody pays for a card they don't get.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { emptyState, stampsOf, type PackState } from './packs.js'
-import { LIMITED, quickPrice, type Tier, type Variant } from './pool.js'
+import { LIMITED, quickPrice, tierNow, type Variant } from './pool.js'
 import { notifyIn } from './notify.js'
 import { bump, dailyOf } from './quests.js'
+import { addPlace, award, statsOf } from './achievements.js'
+import type { Pool } from './pool.js'
 
 export const FEE_RATE = 0.05 // taken from the seller, out of the game (a Stamps sink)
 export const MIN_PACKS_TO_SELL = 10 // stops fresh throwaway accounts feeding a main account
@@ -54,7 +56,7 @@ export async function listCard(db: Firestore, uid: string, pullId: string, price
     }
     if ((s?.listings ?? 0) >= MAX_OPEN_LISTINGS) throw new MarketError('resource-exhausted', `You can have ${MAX_OPEN_LISTINGS} cards listed at once.`)
     tx.create(listing, {
-      status: 'open', pullId, cardId: p.cardId, tier: p.tier, serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}),
+      status: 'open', pullId, cardId: p.cardId, tier: tierNow(p.cardId, p.tier), serial: p.serial ?? null, foil: !!p.foil, ...(p.variant ? { variant: p.variant } : {}),
       hometown: !!p.hometown, localTown: p.localTown ?? null, price, sellerUid: uid, sellerName: (user.data()?.username as string | undefined) ?? null, listedAt: FieldValue.serverTimestamp(),
     })
     tx.update(pull.ref, { listing: listing.id })
@@ -77,24 +79,41 @@ export async function cancelListing(db: Firestore, uid: string, listingId: strin
 }
 
 /** Buy a listed card. Returns what the buyer paid. */
-export async function buyListing(db: Firestore, uid: string, listingId: string): Promise<{ price: number; pullId: string; cardId: string }> {
+export async function buyListing(db: Firestore, uid: string, listingId: string, pool?: Pool): Promise<{ price: number; pullId: string; cardId: string }> {
+  // For achievements: whether the buyer already has (or had) this place. Owned copies are checked outside the
+  // transaction, like a pack's new places (packs.ts payNew); found/ inside it.
+  const cardId = (await db.doc(`listings/${listingId}`).get()).data()?.cardId as string | undefined
+  const ownsIt = cardId ? !(await db.collection('pulls').where('uid', '==', uid).where('cardId', '==', cardId).limit(1).get()).empty : true
   return db.runTransaction(async (tx) => {
     const l = await tx.get(db.doc(`listings/${listingId}`))
     const d = l.data()
     if (!d) throw new MarketError('not-found', 'Listing not found.')
     if (d.status !== 'open') throw new MarketError('failed-precondition', 'Someone else bought that card first.')
     if (d.sellerUid === uid) throw new MarketError('failed-precondition', "That's your own listing.")
-    const [buyer, seller, pull, buyerUser] = await Promise.all([tx.get(stateRef(db, uid)), tx.get(stateRef(db, d.sellerUid)), tx.get(pullRef(db, d.pullId)), tx.get(db.doc(`users/${uid}`))])
+    const foundRef = db.doc(`found/${uid}~${d.cardId}`)
+    const [buyer, seller, pull, buyerUser, found] = await Promise.all([tx.get(stateRef(db, uid)), tx.get(stateRef(db, d.sellerUid)), tx.get(pullRef(db, d.pullId)), tx.get(db.doc(`users/${uid}`)), tx.get(foundRef)])
     const p = pull.data()
     if (!p || p.uid !== d.sellerUid || p.listing !== listingId) throw new MarketError('failed-precondition', 'That listing is no longer available.')
     const price = d.price as number
     const have = stampsOf(buyer.data() as PackState | undefined)
     if (have < price) throw new MarketError('failed-precondition', `You need ${(price - have).toLocaleString('en-US')} more Stamps.`)
     const cut = fee(price)
-    tx.set(buyer.ref, { ...(buyer.exists ? {} : emptyState()), stamps: have - price }, { merge: true })
-    tx.set(seller.ref, {
-      ...(seller.exists ? {} : emptyState()), stamps: stampsOf(seller.data() as PackState | undefined) + price - cut, listings: FieldValue.increment(-1),
-    }, { merge: true })
+    // Achievements (achievements.ts): the buyer bought one (and found a place if it's new to them), the seller sold one
+    const isNew = !found.exists && !ownsIt
+    if (isNew) tx.set(foundRef, { uid, cardId: d.cardId, at: FieldValue.serverTimestamp() })
+    const bs = buyer.data() as PackState | undefined, bst = statsOf(bs)
+    let buyerFields: Record<string, unknown> = { stamps: have - price }
+    if (bst) {
+      bst.bought++
+      const c = isNew ? pool?.byId.get(d.cardId) : undefined
+      if (c) { const homeId = buyerUser.data()?.hometownCard as string | undefined; addPlace(bst, c, homeId ? pool?.byId.get(homeId) : undefined) }
+      buyerFields = award(bst, bs, have - price).fields
+    }
+    tx.set(buyer.ref, { ...(buyer.exists ? {} : emptyState()), ...buyerFields }, { merge: true })
+    const ss = seller.data() as PackState | undefined, sst = statsOf(ss)
+    let sellerFields: Record<string, unknown> = { stamps: stampsOf(ss) + price - cut }
+    if (sst) { sst.sold++; sellerFields = award(sst, ss, stampsOf(ss) + price - cut).fields }
+    tx.set(seller.ref, { ...(seller.exists ? {} : emptyState()), ...sellerFields, listings: FieldValue.increment(-1) }, { merge: true })
     tx.update(pull.ref, { uid, listing: FieldValue.delete(), prevOwners: FieldValue.increment(1), boughtAt: FieldValue.serverTimestamp(), boughtFor: price })
     // The serial's owner moves too (serials/{key}_{n} is the source of truth for who owns which copy)
     // (limited runs number their own copies, outside serials/)
@@ -128,8 +147,8 @@ export async function reportListing(db: Firestore, uid: string, listingId: strin
 
 export const MAX_QUICK_SELL = 100 // copies per call
 
-/** Sell copies straight back to the game for their fixed quick price (pool.ts quickPrice). The copies are gone for good;
- *  limited runs and listed cards can't be quick sold. All or nothing. Returns the Stamps earned. */
+/** Sell copies straight back to the game for their fixed quick price (pool.ts quickPrice). A numbered copy's number goes
+ *  back to its run for someone else to pull; Obsidian 1 of 1s, listed and starred cards can't be quick sold. All or nothing. Returns the Stamps earned. */
 export async function quickSell(db: Firestore, uid: string, pullIds: unknown): Promise<{ stamps: number; sold: number }> {
   if (!Array.isArray(pullIds) || !pullIds.length || pullIds.some((x) => typeof x !== 'string' || !x)) throw new MarketError('invalid-argument', 'Pick a card to sell.')
   const ids = [...new Set(pullIds as string[])]
@@ -142,8 +161,8 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
       if (!p || p.uid !== uid) throw new MarketError('not-found', "That card isn't in your collection.")
       if (p.listing) throw new MarketError('failed-precondition', 'Take that card off the market first.')
       if (p.fav) throw new MarketError('failed-precondition', 'Unstar that card first.')
-      const price = quickPrice(p.tier as Tier, !!p.foil, (p.variant as Variant | undefined) ?? null)
-      if (price == null) throw new MarketError('failed-precondition', "Limited cards can't be quick sold.")
+      const price = quickPrice(tierNow(p.cardId, p.tier), !!p.foil, (p.variant as Variant | undefined) ?? null)
+      if (price == null) throw new MarketError('failed-precondition', "Obsidian 1 of 1s can't be quick sold.")
       total += price
     }
     const s = state.data() as PackState | undefined
@@ -152,8 +171,16 @@ export async function quickSell(db: Firestore, uid: string, pullIds: unknown): P
     for (const pull of pulls) {
       const p = pull.data()!
       tx.delete(pull.ref)
-      // The numbered copy no longer belongs to anyone (its number is never reused)
-      if (p.serial != null) tx.set(db.doc(`serials/${p.foil ? `${p.cardId}~foil` : p.cardId}_${p.serial}`), { uid: '', quickSold: true }, { merge: true })
+      // The number goes back to its run for the next player who pulls this place (developer, 2026-12-05). Limited runs
+      // keep their own list; plain and foil runs free their serials/ document and list the number on the run's counter.
+      if (p.serial == null) continue
+      if (p.variant && LIMITED[p.variant as Variant]) {
+        tx.set(db.doc(`limited/${p.cardId}~${p.variant}`), { free: FieldValue.arrayUnion(p.serial) }, { merge: true })
+      } else {
+        const key = p.foil ? `${p.cardId}~foil` : p.cardId
+        tx.delete(db.doc(`serials/${key}_${p.serial}`))
+        tx.set(db.doc(`mintCounts/${key}`), { free: FieldValue.arrayUnion(p.serial) }, { merge: true })
+      }
     }
     return { stamps: total, sold: pulls.length }
   })

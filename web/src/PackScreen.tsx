@@ -7,7 +7,7 @@ import { flushSync } from 'react-dom'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CardBack, CardFace, TIER_COLOR } from './Card'
 import { CardModal } from './CardModal'
-import { TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
+import { LIMITED, TIERS, VARIANT_LABEL, quickPrice, regionName, type Pool, type Tier } from './data'
 import { Cost, StarButton, TwoStep } from './Market'
 import { useMarket } from './marketData'
 import { PACK_ARTS, Pack, PackFace, preloadPackArt, type PackLook } from './Pack'
@@ -154,10 +154,14 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const tx = target.left + target.width / 2, ty = target.top + target.height / 2, mid = (els.length - 1) / 2
     gsap.set(els, { zIndex: (i) => 30 + i, transformOrigin: '50% 50%' })
     sfx.quickSell(els.length) // the riffle, the swishes and the clinks, timed to this timeline
+    // Only the cards fly: the star under each and its "New +Stamps" tag fade out first (developer, 2026-12-04: they
+    // "should not be there"). The cards are hidden once sold, so the overlays never need to come back.
+    const extras = els.flatMap((el) => [...el.querySelectorAll<HTMLElement>('.rv-star, .rv-new')])
     gsap.timeline({ onComplete: () => { done(); gsap.set(els, { clearProps: 'transform,zIndex,opacity,visibility' }) } })
+      .to(extras, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 0)
       // gather: into a loose stack between them
       .to(els, { x: (i) => cx - (rects[i].left + rects[i].width / 2) + (i - mid) * 6, y: (i) => cy - (rects[i].top + rects[i].height / 2) - i * 3,
-        rotation: (i) => (i - mid) * 5, scale: 0.85, duration: 0.26, ease: 'power3.inOut', stagger: 0.03 })
+        rotation: (i) => (i - mid) * 5, scale: 0.85, duration: 0.26, ease: 'power3.inOut', stagger: 0.03 }, 0)
       // drop into the counter
       .to(els, { x: (i) => tx - (rects[i].left + rects[i].width / 2), y: (i) => ty - (rects[i].top + rects[i].height / 2),
         rotation: 0, scale: 0.08, autoAlpha: 0, duration: 0.34, ease: 'power2.in', stagger: 0.035 }, '+=0.06')
@@ -169,8 +173,9 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   const favs = new Set([...mine.values()].filter((o) => o.fav).map((o) => o.pullId!))
   const sellable = (pulls ?? []).flatMap((p) => {
     const price = quickPrice(p.card.tier, p.foil, p.variant)
-    // Limited runs (1 of 1, 1 of 50, 1 of 100) have no quick price; everything else goes, numbered or not, unless starred
-    return p.pullId && price != null && !sold.includes(p.pullId) && !favs.has(p.pullId) && mine.has(p.pullId) && !mine.get(p.pullId)!.listing ? [{ pullId: p.pullId, price }] : []
+    // Everything goes, numbered or not, unless starred, but never a limited run (1 of 1, 1 of 50, 1 of 100) in one tap
+    // (developer, 2026-12-05: limited copies can be quick sold, so they're sold one at a time from the card view instead)
+    return p.pullId && price != null && !(p.variant && LIMITED[p.variant]) && !sold.includes(p.pullId) && !favs.has(p.pullId) && mine.has(p.pullId) && !mine.get(p.pullId)!.listing ? [{ pullId: p.pullId, price }] : []
   })
   const [phase, setPhase] = useState<'pack' | 'opening' | 'cards'>('pack')
   const [fakeFrom, setFakeFrom] = useState<Tier | null>(null)
@@ -406,7 +411,22 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     Flip.from(before, { duration: calm() ? 0 : 0.75, ease: 'power3.inOut', stagger: 0.03, scale: true })
     window.setTimeout(() => setGrowing(false), 950)
   }
+  // The route view: hovering a card flies the map to its place; leaving the row goes back to the whole route. A short
+  // wait before going back, so moving from one card to the next flies straight there (developer, 2026-12-05)
+  const backTimer = useRef(0)
+  const lookAt = (i: number) => {
+    if (!routeView || growing || !pulls) return
+    window.clearTimeout(backTimer.current)
+    tour.current?.look(pulls[i].card)
+  }
+  const lookAway = () => {
+    if (!routeView) return
+    window.clearTimeout(backTimer.current)
+    backTimer.current = window.setTimeout(() => tour.current?.overview(), 350)
+  }
+  useEffect(() => () => window.clearTimeout(backTimer.current), [])
   const toggleRoute = () => {
+    window.clearTimeout(backTimer.current)
     const on = !routeView
     setRouteView(on)
     resize(on)
@@ -480,8 +500,10 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
     const best = pulls[pulls.length - 1]
     const foil = `${best.variant ? `${VARIANT_LABEL[best.variant]} ` : ''}${best.foil ? 'Foil ' : ''}`
     const ready = phase === 'cards'
+    // overflow-clip on the outer box: the pack's light rays and the cards in flight reached past the screen, so the
+    // opening could be scrolled mid-animation (developer, 2026-12-05); only the real content sets the height now
     return (
-      <div ref={screen} className={`relative flex min-h-full flex-col ${routeView ? 'route-view' : ''}`}>
+      <div ref={screen} className={`relative flex min-h-full flex-col overflow-clip ${routeView ? 'route-view' : ''}`}>
       {fx === 'full' ? <TourMap key={openedAt} first={pulls[0].card} tour={tour} focusY={focusY} bright={compact} settled={allFlipped && !compact && !growing}
         region={(c) => regionName(pool, c.region)} /> : null}
       <div ref={stage} onPointerDownCapture={() => { if (phase === 'opening' && opening.current && opening.current.time() > 0.25) opening.current.progress(1) }} className={`relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-3 lg:max-w-none ${compact ? 'lg:justify-end lg:pb-4' : 'lg:justify-center'} max-sm:min-h-[100dvh] max-sm:justify-end max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-x-clip px-4 py-3 sm:gap-6 sm:py-6 ${ready ? '' : 'min-h-[calc(100dvh-110px)] sm:min-h-[660px]'}`}>
@@ -493,6 +515,8 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
               key={p.card.id}
               ref={(el) => { cardEls.current[i] = el }}
               className={`flip relative aspect-[5/7] text-left transition-opacity duration-300 ${charging >= 0 && charging !== i ? 'opacity-30' : ''} ${charging === i ? 'z-10 is-charging' : ''} ${spotlight === i ? 'spotlight' : ''} ${epicBurst === i ? 'epic-pop' : ''} ${phase === 'pack' ? 'invisible' : ''} ${ready && !growing ? '' : 'pointer-events-none'} ${flipped[i] ? 'flipped' : ''} ${p.pullId && sold.includes(p.pullId) ? 'is-sold' : ''} w-[min(86vw,(100dvh-430px)*5/7)] shrink-0 snap-center sm:w-full`}
+              onPointerEnter={(e) => { if (e.pointerType === 'mouse') lookAt(i) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') lookAway() }}
+              onFocus={() => lookAt(i)} onBlur={lookAway}
               onClick={() => {
                 if (phone && i !== current) { goTo(i); return } // a peeking card: bring it to the middle first
                 if (flipped[i]) { openStamps.current = market?.stamps ?? 0; setOpen(p) } else flip(i)
@@ -610,7 +634,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   return (
     <>
       <section className="h-packs ms" aria-label="Shop">
-        <div className="h-title"><h1>Pull the Planet</h1><p>North America, series 1</p></div>
+        <div className="h-title"><h1>Pull the Planet</h1><p>Collect the world</p></div>
         <div className="h-panel ms-panel">
           <header className="ms-head">
             <h2>Shop</h2>
@@ -650,7 +674,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
           {(() => {
             const slides = [
               {
-                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Standard pack', text: 'Five places from anywhere in North America.',
+                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Standard pack', text: 'Five places from anywhere on the map.',
                 acts: (
                   <>
                     {state.packs ? (
@@ -690,7 +714,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
                   </div>
                 ) : null}
                 <div key={cur.id} className="ms-main-in">
-                  <div ref={mainPack} className="ms-main-art"><PackFace kind={cur.look} art={cur.art} /></div>
+                  <div ref={mainPack} className="ms-main-art"><div className="ms-tilt"><PackFace kind={cur.look} art={cur.art} /><i className="ms-sheen" aria-hidden /></div></div>
                   <div className="ms-main-text">
                     <div className="ms-title-row">
                       <h3>{cur.title}</h3>
@@ -708,7 +732,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
             <span ref={localIcon} className="ms-local-art" aria-hidden><PackFace kind="local" art={0} place={here?.label} /></span>
             <div className="ms-local-text">
               <h3>Local pack</h3>
-              <p>{here ? `Five places within 50 km of ${here.label}` : 'Five places within 50 km of you'}, stamped with the town. Free every {LOCAL_EVERY_MS / 3_600_000} hours.</p>
+              <p>{here ? `Five places within 100 km of ${here.label}` : 'Five places within 100 km of you'}, stamped with the town. Free every {LOCAL_EVERY_MS / 3_600_000} hours.</p>
               {live && live.location === 'denied' ? <p className="ms-warn">Turn on location for this site in your browser to use it.</p>
                 : localOk ? (
                   <button onClick={() => (!here && !live ? onChangeHere() : void start('local'))} disabled={!!busy} className="h-local-go press">

@@ -11,9 +11,11 @@ import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signO
 import { collection, doc, getFirestore, onSnapshot, query, updateDoc, where, type Timestamp } from 'firebase/firestore'
 import type { Daily } from './quests'
 import { getFunctions, httpsCallable, type FunctionsError } from 'firebase/functions'
+import type { Stats } from './awards'
 import { useEffect, useMemo, useState } from 'react'
 import type { Pool, Tier, Variant } from './data'
 import type { PackSpec } from './shop'
+import type { Finish } from './marketData'
 import { MAX_PACKS, refill, type GameState, type Hometown, type Owned, type Pulled } from './game'
 
 export const LIVE = import.meta.env.VITE_BACKEND === 'firebase'
@@ -33,12 +35,15 @@ export function firebase(): FirebaseApp {
 
 interface ServerPull { cardId: string; tier: Tier; serial: number | null; cap: number | null; foil: boolean; variant?: Variant; hometown?: boolean; localTown?: string; fresh?: number; pullId?: string }
 interface PullDoc extends ServerPull { at?: Timestamp; id: string; listing?: string; fav?: boolean }
-interface PackDoc { packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number }
+interface PackDoc {
+  packs?: number; nextRefill?: number | null; opened?: number; localDay?: string; lastLocalAt?: number; stamps?: number; daily?: Daily; premium?: number; held?: number
+  stats?: Stats & { v?: number }; ach?: Record<string, number> // achievements (server achievements.ts)
+}
 
 // Stamps (Decisions 2026-12-03; the server's packs.ts has the same numbers and is the one that counts)
 export const STARTING_STAMPS = 100
 export const PACK_PRICE = 100
-export const STAMPS_PER_PACK = 20
+export const STAMPS_PER_PACK = 0 // was 20 until 2026-12-05; same as server/functions/src/packs.ts
 
 const townOf = (pool: Pool, id: string | undefined): Hometown | null => {
   const c = id ? pool.byId.get(id) : undefined
@@ -96,6 +101,7 @@ export interface Remote {
   signOut: () => Promise<void>
   open: (kind: 'normal' | 'local' | 'bought' | 'premium', spec?: PackSpec) => Promise<Pulled[]> // spec: which pack a bought one is
   stamps: number | null // null until the first read arrives
+  held: number // Stamps set aside for the player's open card requests (requests.ts, 2026-12-05)
   daily: Daily | null // today's quest progress (quests.ts); null until the first read arrives
   claimQuest: (id: string) => Promise<number> // resolves with the Stamps it paid
   opened: number // packs opened, ever (selling needs MIN_PACKS_TO_SELL)
@@ -104,6 +110,8 @@ export interface Remote {
   username: string | null | undefined // undefined while loading, null until the player picks one
   setUsername: (name: string) => Promise<void> // throws an Error with a sentence for the player (taken, too short)
   resetForTesting: (which: 'normal' | 'local') => Promise<void>
+  /** Achievements: the server's totals (null until kept: syncAchievements builds them) and the steps earned, with when */
+  achievements: { stats: Stats | null; earned: Record<string, number> } | null
 }
 
 /** The market's server calls (functions/src/market.ts). Each throws an Error with a sentence for the player. */
@@ -115,7 +123,26 @@ export interface MarketCalls {
   quickSell: (pullIds: string[]) => Promise<number> // resolves with the Stamps earned
   /** Star a card to keep it (quick sell skips starred cards). Written straight to the card; the rules allow only `fav`. */
   star: (pullIds: string[], on: boolean) => Promise<void>
+  // Trading and friends (functions/src/trades.ts, 2026-12-04)
+  propose: (to: string, offer: OfferIn) => Promise<void>
+  answerTrade: (id: string, how: 'accept' | 'decline' | 'cancel') => Promise<void>
+  counter: (id: string, offer: OfferIn) => Promise<void>
+  playerCards: (name: string) => Promise<{ uid: string; name: string; cards: TradeCard[] }>
+  addFriend: (name: string) => Promise<'sent' | 'friends'>
+  /** Accept a friend request, or (accept false) decline it, cancel yours, or unfriend */
+  answerFriend: (uid: string, accept: boolean) => Promise<void>
+  // Card requests (functions/src/requests.ts, 2026-12-05). A counter offer is `propose` with the request's id.
+  postRequest: (cardId: string, finish: Finish, price: number) => Promise<void>
+  cancelRequest: (id: string) => Promise<void>
+  fillRequest: (id: string, pullId: string) => Promise<number> // resolves with the Stamps earned, after the fee
+  sweepRequests: () => Promise<void> // close your own requests past their time
+  setShowcase: (pullIds: string[]) => Promise<void> // your profile's showcase, up to 6 of your cards in order (2026-12-05)
 }
+
+/** One card in a trade, as the server stores it in the request */
+export interface TradeCard { pullId: string; cardId: string; tier: Tier; serial: number | null; foil: boolean; variant?: Variant; listed?: boolean }
+/** An offer from the sender's side: their cards (give), the other player's (get), Stamps on one side */
+export interface OfferIn { give: string[]; get: string[]; giveStamps: number; getStamps: number; /** a counter offer to this card request */ requestId?: string }
 
 async function call<T = unknown>(name: string, data: object): Promise<T> {
   try {
@@ -128,6 +155,11 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
     throw new Error('Something went wrong. Try again in a moment.')
   }
 }
+/** A bug report or a message to the developer (server reports.ts). Needs a sign-in. */
+export const sendReport = (r: { kind: 'bug' | 'contact' | 'privacy'; text: string; reply?: string; page: string; ua: string; screen: string }) =>
+  call<{ id: string }>('sendReport', r)
+/** Whether a player is signed in right now (the report form asks before sending). */
+export const signedIn = () => LIVE && !!getAuth(firebase()).currentUser
 /**
  * Wake the game's server functions before the player needs them (2026-12-04: "everything is really slow"). Each Cloud
  * Function is its own server that shuts down when nobody uses it for a while; the first call after that waits 2-3 s
@@ -135,7 +167,7 @@ async function call<T = unknown>(name: string, data: object): Promise<T> {
  * changes nothing, but it starts the server, so the real call a moment later finds it running. Sent when the game
  * loads and every 5 minutes while the tab is open.
  */
-const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing']
+const WARM = ['openPack', 'buyPack', 'openPremium', 'openLocalPack', 'claimQuest', 'quickSell', 'listCard', 'buyListing', 'proposeTrade', 'answerTrade', 'playerCards', 'syncAchievements', 'request', 'setShowcase']
 function warmUp() {
   const project = import.meta.env.VITE_FIREBASE_PROJECT_ID
   if (!LIVE || !project) return
@@ -154,6 +186,17 @@ function keepWarm() {
 }
 
 const MARKET: MarketCalls = {
+  propose: async (to, offer) => { await call('proposeTrade', { to, ...offer }) },
+  answerTrade: async (id, how) => { await call('answerTrade', { id, how }) },
+  counter: async (id, offer) => { await call('answerTrade', { id, how: 'counter', ...offer }) },
+  playerCards: (name) => call('playerCards', { name }),
+  addFriend: async (name) => (await call<{ result: 'sent' | 'friends' }>('friend', { name })).result,
+  answerFriend: async (uid, accept) => { await call('friend', { uid, accept }) },
+  postRequest: async (cardId, finish, price) => { await call('request', { how: 'post', cardId, finish, price }) },
+  cancelRequest: async (id) => { await call('request', { how: 'cancel', id }) },
+  fillRequest: async (id, pullId) => (await call<{ got: number }>('request', { how: 'fill', id, pullId })).got,
+  sweepRequests: async () => { await call('request', { how: 'sweep' }) },
+  setShowcase: async (pullIds) => { await call('setShowcase', { pullIds }) },
   list: async (pullId, price) => { await call('listCard', { pullId, price }) },
   cancel: async (listingId) => { await call('cancelListing', { listingId }) },
   buy: async (listingId) => { await call('buyListing', { listingId }) },
@@ -177,6 +220,15 @@ export function useRemote(pool: Pool | null): Remote {
 
   useEffect(() => (LIVE ? onAuthStateChanged(getAuth(firebase()), setUser) : undefined), [])
   useEffect(() => { if (LIVE) keepWarm() }, [])
+  // Achievements: a player whose totals aren't kept yet (from before achievements) has them rebuilt from their history
+  // once; the server pays what they had already reached. Once per signed-in session at most.
+  const [synced, setSynced] = useState<string | null>(null)
+  useEffect(() => {
+    if (!LIVE || !user || !pack || synced === user.uid) return
+    if (pack.stats?.v === 1 || !pack.opened) return
+    setSynced(user.uid)
+    void call('syncAchievements', {}).catch(() => setSynced(null))
+  }, [user, pack, synced])
 
   // Live reads of this player's own documents
   useEffect(() => {
@@ -228,7 +280,9 @@ export function useRemote(pool: Pool | null): Remote {
     setUsername: async (name: string) => { await call('setUsername', { name }) },
     user, state, location, market: MARKET,
     stamps: pack ? pack.stamps ?? STARTING_STAMPS : null,
+    held: pack?.held ?? 0,
     daily: pack ? pack.daily ?? null : null,
+    achievements: pack ? { stats: pack.stats?.v === 1 ? pack.stats : null, earned: pack.ach ?? {} } : null,
     claimQuest: async (id: string) => (await call<{ stamps: number }>('claimQuest', { id })).stamps,
     opened: pack?.opened ?? 0,
     signIn: async () => { await signInWithPopup(getAuth(firebase()), new GoogleAuthProvider()) },

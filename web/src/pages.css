@@ -139,7 +139,7 @@
 .cv-credits { margin: 22px 0 0; font-size: 12px; line-height: 1.5; color: #7d8187; }
 .cv-credits a { color: #a3a6ab; }
 .cv-side { flex: none; width: 320px; }
-.cv-close { position: fixed; z-index: 41; top: 26px; left: 30px; /* left: the Stamps counter is top right */ width: 42px; height: 42px; display: grid; place-items: center; color: #ececea; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.3); }
+.cv-close { position: fixed; z-index: 41; top: 26px; right: 30px; /* top right (developer, 2026-12-05) */ width: 42px; height: 42px; display: grid; place-items: center; color: #ececea; background: rgba(40,42,46,.94); border: 1px solid rgba(236,236,234,.3); }
 .cv-close:hover { border-color: #ececea; }
 .cv-close svg { width: 18px; height: 18px; }
 /* The Market box inside the card view */
@@ -148,7 +148,7 @@
 @media (max-width: 1180px) { .cv-in { flex-wrap: wrap; padding: 64px 40px 40px; gap: 32px; } .cv-side { width: 100%; max-width: 420px; margin-left: calc(min(410px, (100dvh - 128px) * 5 / 7) + 32px); } }
 @media (max-width: 899px) {
   .cv { inset: 0 0 calc(76px + env(safe-area-inset-bottom)) 0; }
-  .cv-close { top: calc(12px + env(safe-area-inset-top)); left: 12px; }
+  .cv-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
   .cv-in { flex-direction: column; gap: 22px; padding: calc(64px + env(safe-area-inset-top)) 16px 32px; }
   .cv-card { width: min(100%, (100dvh - 140px) * 5 / 7); margin: 0 auto; }
   .cv-info, .cv-side { max-width: none; width: 100%; margin: 0; }
@@ -216,6 +216,8 @@
 .mk-yours, .mk-ghost { display: inline-flex; align-items: center; height: 34px; padding: 0 13px; font: 800 13.5px "Public Sans", system-ui, sans-serif; color: #ececea; border: 1px solid rgba(236,236,234,.3); }
 .mk-ghost:hover { border-color: #ececea; }
 .mk-small { margin: 0; font-size: 12px; color: #a3a6ab; }
+.mk-trade { align-self: flex-start; font: 700 12.5px "Public Sans", system-ui, sans-serif; color: #ececea; text-decoration: underline; text-underline-offset: 2px; }
+.mk-trade:hover { color: #ff7a3d; }
 .mk-report { align-self: flex-start; font-size: 12px; color: #7d8187; text-decoration: underline; text-underline-offset: 2px; }
 .mk-report-open { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: #a3a6ab; }
 .mk-report-open button { text-decoration: underline; color: #ececea; }
@@ -266,8 +268,9 @@
 .at-dupes { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .at-dupes-msg { font-size: 13px; color: #a3a6ab; white-space: nowrap; }
 /* Discovered but sold (2026-12-03): the place stays in the Atlas, faded */
-.at-cell.is-gone, .at-slot.is-gone { opacity: .42; filter: grayscale(.85); }
-.at-cell.is-gone:hover { opacity: .7; }
+.at-cell.is-gone > *, .at-slot.is-gone > * { opacity: .42; filter: grayscale(.85); }
+.at-cell.is-gone > .at-gone { opacity: 1; filter: none; }
+.at-cell.is-gone:hover > * { opacity: .7; }
 .at-gone { position: absolute; z-index: 3; left: 50%; top: 50%; translate: -50% -50%; padding: 3px 10px; background: rgba(28,29,32,.9); color: #fff;
   font: 900 12px "Public Sans", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
 /* Star a card to keep it (2026-12-03) */
@@ -421,3 +424,111 @@ td.od-prem { background: rgba(232,194,90,.05); }
 .atb-div { width: 1px; height: 18px; margin: 0 4px; background: rgba(236,236,234,.18); }
 .atb-pills .atb-div:last-child { display: none; }
 @media (max-width: 900px) { .atb-maplink { display: none; } .atb-div { display: none; } }
+
+/* ---- Achievements page (2026-12-04): medal cards in groups; the medal turns bronze, silver, gold (--m) */
+.ac-page { display: flex; flex-direction: column; gap: 22px; }
+.ac-sum { display: flex; align-items: center; gap: 28px; padding: 18px 22px; }
+.ac-sum > div { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.ac-sum b { font: 900 28px/1 var(--ch-font); color: #fff; }
+.ac-sum b small { font-size: 15px; font-weight: 700; color: var(--ch-muted); }
+.ac-sum span { font-size: 12.5px; color: var(--ch-muted); }
+.ac-paid { display: inline-flex; align-items: center; gap: 8px; }
+.ac-paid .h-stamp-ico { width: 20px; height: 23px; }
+.ac-bar { display: block; flex: 1; height: 6px; background: rgba(236,236,234,.1); overflow: hidden; }
+.ac-bar > i { display: block; height: 100%; background: var(--m, #ff7a3d); }
+.ac-bar-big { height: 10px; }
+.ac-bar-big > i { background: linear-gradient(90deg, #c8814a, #c9d1d9, #f3b63f); }
+.ac-group h2 { margin: 0 0 10px; font: 800 13px var(--ch-font); letter-spacing: .12em; text-transform: uppercase; color: var(--ch-muted); }
+.ac-group > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ac-card { display: flex; gap: 16px; padding: 16px 18px; background: var(--ch-panel); border: 1px solid var(--ch-line); }
+.ac-card.is-done { border-color: color-mix(in srgb, var(--m) 55%, transparent); }
+.ac-medal { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font: 900 16px var(--ch-font); font-style: normal;
+  color: var(--ch-dim); border: 2px dashed rgba(236,236,234,.18); }
+.ac-card.is-some .ac-medal { color: #1c1d20; border: 0; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--m) 55%, #fff), var(--m) 55%, color-mix(in srgb, var(--m) 70%, #000));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--m) 30%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--m) 70%, transparent); }
+.ac-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ac-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ac-top b { font: 800 16px var(--ch-font); color: #fff; }
+.ac-top span { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ch-muted); }
+.ac-card.is-done .ac-top span { color: var(--m); }
+.ac-body > p { margin: 0; font-size: 13.5px; color: var(--ch-ink); }
+.ac-body > p.ac-when { color: var(--ch-muted); font-size: 12.5px; }
+.ac-prog { display: flex; align-items: center; gap: 10px; }
+.ac-prog span { font-size: 12px; color: var(--ch-muted); }
+.ac-card .ac-bar > i { background: color-mix(in srgb, var(--ch-act) 85%, #fff); }
+.ac-steps { display: flex; gap: 14px; margin: 2px 0 0; padding: 0; list-style: none; }
+.ac-steps li { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ch-dim); }
+.ac-steps li > i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--s); opacity: .6; }
+.ac-steps li.is-got { color: var(--ch-ink); }
+.ac-steps li.is-got > i { background: var(--s); opacity: 1; }
+.ac-pay { display: inline-flex; align-items: center; gap: 3px; }
+.ac-pay .h-stamp-ico { width: 10px; height: 12px; }
+/* A single symbol (◎ ⚑ ★ ✦): bigger than letters */
+.ac-medal.is-glyph { font-size: 24px; }
+@media (max-width: 760px) {
+  .ac-steps { gap: 9px; }
+  .ac-sum { flex-wrap: wrap; gap: 14px; }
+  .ac-sum .ac-bar-big { flex-basis: 100%; order: 3; }
+}
+
+/* The pop-up when an achievement step is earned */
+.ac-toast { position: fixed; z-index: 60; left: 50%; top: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 12px;
+  background: #232428; border: 1px solid color-mix(in srgb, var(--m) 60%, transparent); box-shadow: 0 18px 40px -12px rgba(0,0,0,.7), 0 0 0 4px color-mix(in srgb, var(--m) 18%, transparent);
+  font-family: var(--ch-font); color: var(--ch-ink); animation: ac-in .5s cubic-bezier(.2,1.4,.4,1) both; cursor: pointer; }
+.ac-toast .ac-medal { width: 46px; height: 46px; font-size: 14px; color: #1c1d20; border: 0; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--m) 55%, #fff), var(--m) 55%, color-mix(in srgb, var(--m) 70%, #000)); }
+.ac-toast small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--m); }
+.ac-toast b { display: block; font-size: 16px; color: #fff; }
+.ac-toast span { font-size: 13px; color: var(--ch-muted); }
+.ac-toast .ac-pay { margin-left: 8px; font: 900 18px var(--ch-font); color: #fff; }
+.ac-toast .ac-pay .h-stamp-ico { width: 16px; height: 19px; }
+.ac-toast.is-out { animation: ac-out .35s ease-in both; }
+@keyframes ac-in { from { opacity: 0; transform: translate(-50%, -24px) scale(.92); } }
+@keyframes ac-out { to { opacity: 0; transform: translate(-50%, -16px); } }
+@media (prefers-reduced-motion: reduce) { .ac-toast, .ac-toast.is-out { animation: none; } }
+
+/* Leaderboards (2026-12-04): a tab of the Awards page */
+.ac-tabs { margin: 0; }
+.lb { display: flex; flex-direction: column; gap: 16px; }
+.lb-boards { flex-wrap: wrap; overflow: visible; }
+.lb-about { margin: 0; max-width: 62ch; font-size: 13.5px; line-height: 1.5; color: var(--ch-muted); }
+.lb-you { display: flex; gap: 36px; padding: 16px 22px; border-left: 3px solid #ff7a3d; }
+.lb-you > div { display: flex; flex-direction: column; gap: 3px; }
+.lb-you b { display: inline-flex; align-items: center; gap: 6px; font: 900 26px/1 var(--ch-font); color: #fff; }
+.lb-you span { font-size: 12.5px; color: var(--ch-muted); }
+.lb-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lb-row { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 18px; background: rgba(236,236,234,.045); }
+.lb-row.is-podium { background: rgba(236,236,234,.075); }
+.lb-row.is-me { background: rgba(255,122,61,.14); box-shadow: inset 3px 0 0 #ff7a3d; }
+.lb-rank { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; flex: none; font: 800 15px var(--ch-font); color: var(--ch-muted); }
+.lb-row.is-podium .lb-rank { color: #1c1d20; }
+.lb-rank i { position: absolute; inset: 50% auto auto 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--m); box-shadow: inset 0 -2px 0 rgba(0,0,0,.22); z-index: -1; }
+.lb-rank { isolation: isolate; }
+.lb-name { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow: hidden; font: 700 15px var(--ch-font); color: #ececea; text-overflow: ellipsis; white-space: nowrap; }
+.lb-name small { padding: 2px 7px; font: 800 11px var(--ch-font); letter-spacing: .04em; text-transform: uppercase; color: #1c1d20; background: #ff7a3d; }
+.lb-tiers { display: flex; gap: 6px; flex: none; }
+.lb-t { padding: 2px 7px; font: 700 12px var(--ch-font); border: 1px solid currentColor; opacity: .9; }
+.lb-t-mythic { color: #f0c3ff; }
+.lb-t-legendary { color: #f3b63f; }
+.lb-t-epic { color: #b48cff; }
+.lb-val { display: inline-flex; align-items: center; gap: 6px; flex: none; min-width: 70px; justify-content: flex-end; font: 900 18px var(--ch-font); color: #fff; }
+.lb-gap { padding: 2px 0 2px 26px; color: var(--ch-muted); letter-spacing: .2em; }
+.lb-ghost { background: rgba(236,236,234,.04); animation: lb-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes lb-pulse { to { background: rgba(236,236,234,.08); } }
+.lb-retry { text-decoration: underline; color: #ececea; }
+@media (prefers-reduced-motion: reduce) { .lb-ghost { animation: none; } }
+@media (max-width: 640px) {
+  .lb-row { gap: 10px; padding: 0 12px; }
+  .lb-tiers .lb-t-epic { display: none; }
+  .lb-val { min-width: 0; font-size: 16px; }
+}
+
+/* The card view's version picker (2026-12-05): every version you own of the place; tapping one shows it and is what
+   the Market box sells */
+.cv-vers { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid rgba(236,236,234,.13); }
+.cv-vers-h { font: 800 11.5px "Public Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #a3a6ab; }
+.cv-vers > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-ver { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; font: 800 13px "Public Sans", system-ui, sans-serif; color: #ececea; border: 1px solid rgba(236,236,234,.25); }
+.cv-ver small { font-weight: 700; font-size: 11.5px; color: #a3a6ab; }
+.cv-ver.on { color: #1c1d20; background: #ececea; border-color: #ececea; }
+.cv-ver.on small { color: #4a4c51; }
+.cv-ver .od-sw { width: 12px; height: 12px; flex: none; }

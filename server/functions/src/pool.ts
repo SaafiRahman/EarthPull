@@ -19,12 +19,14 @@ export type Tier = (typeof TIERS)[number]
 //   own run (limited/{cardId}~{variant}). When a run is full the card comes out plain. Every variant can land on every
 //   rarity (before: Gold Legendary and up, Etched and Full art Epic and up, Reverse foil Epic and down).
 // - Quick sell (developer, 2026-12-03): any copy sells back for a small fixed price, QUICK_PRICE by rarity, x2 for a
-//   variant, x1.5 for Foil and Reverse foil. Limited runs (Obsidian, Gold, Glitched, Starlight) can't be quick sold.
+//   variant, x1.5 for Foil and Reverse foil (QUICK_X). Since 2026-12-05 everything but Obsidian can be quick sold, and a
+//   numbered copy's number goes back for the next player who pulls that place (packs.ts, mint and claimLimited).
 export const CAPS: Record<Tier, number | null> = { Common: null, Rare: null, Epic: null, Legendary: null, Mythic: null }
 export const NUMBERED: Record<Tier, boolean> = { Common: false, Rare: true, Epic: true, Legendary: true, Mythic: true }
-export const ODDS: Record<Tier, number> = { Common: 0.7, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.001 }
+// Mythic odds doubled 2026-12-05 (developer: Mythics don't need to be that rare now that Obsidian is the 1 of 1), from Common
+export const ODDS: Record<Tier, number> = { Common: 0.699, Rare: 0.22, Epic: 0.065, Legendary: 0.014, Mythic: 0.002 }
 // The premium pack (developer, 2026-12-03): dearer, about three times the chance of anything rare. Same table in web/src/data.ts.
-export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.4, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.005 }
+export const PREMIUM_ODDS: Record<Tier, number> = { Common: 0.395, Rare: 0.4, Epic: 0.15, Legendary: 0.045, Mythic: 0.01 }
 export const canBeFoil = (_t: Tier) => true
 export type Variant = 'foil' | 'reverse' | 'etched' | 'starlight' | 'fullart' | 'glitch' | 'gold' | 'obsidian'
 const ALL: Tier[] = [...TIERS]
@@ -41,11 +43,17 @@ export const VARIANTS: { v: Variant; odds: number; tiers: Tier[] }[] = [
 ]
 /** Copies of each place a limited variant can ever have. Obsidian's one copy is claimed in oneOfOne/{cardId}. */
 export const LIMITED: Partial<Record<Variant, number>> = { obsidian: 1, gold: 50, glitch: 100, starlight: 100 }
-export const QUICK_PRICE: Record<Tier, number> = { Common: 4, Rare: 10, Epic: 30, Legendary: 80, Mythic: 200 }
-/** What a copy quick sells for, or null if it can't be (a limited run). */
+// Common and Rare raised 2026-12-05 (developer: a standard pack should pay for the next one about 60-70% of the time when
+// every card is quick sold, new-card Stamps included). Simulated over 1,000,000 packs, all places new: 65.5% pay back,
+// 132 Stamps on average, median 117 (was 36%, 101, 79). Same table in web/src/data.ts.
+export const QUICK_PRICE: Record<Tier, number> = { Common: 9, Rare: 20, Epic: 30, Legendary: 80, Mythic: 200 }
+/** Quick sell multiplier by variant. Limited runs can be quick sold since 2026-12-05 (developer: "quick sell everything
+ *  besides 1 of 1s"), priced by how rare they are; their number goes back to the place's run. Obsidian (1 of 1) can't. */
+export const QUICK_X: Partial<Record<Variant, number>> = { reverse: 1.5, foil: 1.5, fullart: 2, etched: 2, starlight: 3, glitch: 5, gold: 10 }
+/** What a copy quick sells for, or null if it can't be (an Obsidian 1 of 1). */
 export function quickPrice(tier: Tier, foil?: boolean, variant?: Variant | null): number | null {
-  if (variant && LIMITED[variant]) return null
-  const x = foil || variant === 'foil' || variant === 'reverse' ? 1.5 : variant ? 2 : 1
+  if (variant === 'obsidian') return null
+  const x = variant ? QUICK_X[variant] ?? 2 : foil ? 1.5 : 1
   return Math.round(QUICK_PRICE[tier] * x)
 }
 export const variantRank = (v?: Variant | null) => (v ? VARIANTS.length - VARIANTS.findIndex((x) => x.v === v) : 0)
@@ -61,6 +69,7 @@ export function rollVariant(tier: Tier, rand: () => number): Variant | null {
 
 export interface PoolCard {
   id: string; tier: Tier; lat: number; lon: number; region: string
+  country?: string // from the index's region table when it differs from the region's prefix (US-PR is Puerto Rico)
   reach?: number // towns: rough radius in km, from the town's area (or population), for "which town am I in"
 }
 export interface Pool { byId: Map<string, PoolCard>; byTier: Record<Tier, PoolCard[]>; cards: PoolCard[] }
@@ -84,9 +93,9 @@ export function townReach(facts: string): number {
   return 1.5
 }
 
-export function poolFromIndex(json: { cards: Row[] }): Pool {
+export function poolFromIndex(json: { cards: Row[]; regions?: Record<string, { country?: string }> }): Pool {
   return makePool(json.cards.map(([id, , t, type, region, lat, lon, , , facts]) => ({
-    id, tier: TIERS[t], lat, lon, region, ...(type === 't' ? { reach: townReach(String(facts ?? '')) } : {}),
+    id, tier: TIERS[t], lat, lon, region, ...(json.regions?.[region]?.country && json.regions[region].country !== region.split('-')[0] ? { country: json.regions[region].country } : {}), ...(type === 't' ? { reach: townReach(String(facts ?? '')) } : {}),
   })))
 }
 
@@ -98,4 +107,12 @@ export function loadPool(): Pool {
     cached = poolFromIndex(JSON.parse(readFileSync(file, 'utf8')))
   }
   return cached
+}
+
+/** A card's rarity now. Copies keep the tier they were pulled at, but a card can be promoted (2026-12-05: every big
+ *  province or state got a Mythic), so prices and listings go by the pool, and only fall back to the stored tier. */
+export function tierNow(cardId: unknown, stored: unknown): Tier {
+  let t: Tier | undefined
+  try { t = typeof cardId === 'string' ? loadPool().byId.get(cardId)?.tier : undefined } catch { /* no pool file: the stored tier */ }
+  return t ?? (stored as Tier)
 }

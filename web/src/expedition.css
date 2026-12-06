@@ -136,6 +136,11 @@
 .atlas-stage.is-open:has(.route-view) { pointer-events: none; overflow: hidden; }
 .route-view, .route-view * { pointer-events: none; }
 .route-view button:not(.pointer-events-none) { pointer-events: auto; }
+/* Route view: the hovered card grows a little while the map flies to its place (PackScreen lookAt). The separate
+   scale and translate properties add to the card's transforms (Flip's, and the flip turn inside) instead of replacing them */
+.route-view .pack-row > button { transition: scale .3s cubic-bezier(.22,1,.36,1), translate .3s cubic-bezier(.22,1,.36,1), opacity .3s; }
+.route-view .pack-row > button:hover, .route-view .pack-row > button:focus-visible { scale: 1.08; translate: 0 -8px; z-index: 5; }
+@media (prefers-reduced-motion: reduce) { .route-view .pack-row > button:hover { scale: 1; translate: none; } }
 .world-map.is-touring.is-exploring .maplibregl-ctrl-bottom-right { visibility: visible; }
 .world-map.is-touring.is-exploring .maplibregl-canvas { cursor: grab; }
 .route-view .xp-fx { opacity: 0; transition: opacity .4s; }

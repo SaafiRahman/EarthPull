@@ -2,6 +2,7 @@
 // (SellBox). Listings are anonymous (developer, 2026-12-03: no usernames for now). Real game only; the browser demo has
 // no other players. Two pages beside the side rail since the full redesign (2026-12-03, design canvas "Shop" and
 // "Market"): Packs (the shop) and Market (cards for sale, your listings); the globe is hidden under them.
+import { PlayerName } from './Showcase'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CardFace } from './Card'
 import { LIMITED, ODDS, PREMIUM_ODDS, TIERS, VARIANTS, VARIANT_LABEL, type Pool, type Tier, type Variant } from './data'
@@ -12,6 +13,11 @@ import { DAY_MS, PACK_ART, PRICES, ROTATION, SHOWN, featured, rotation, type Pac
 import { PackFace } from './Pack'
 import { LOCAL_EVERY_MS, MAX_PACKS, REFILL_MS, localReady, nextLocalAt, whereAmI, type GameState } from './game'
 import type { LocationAccess } from './remote'
+import { Trades, waiting, type Draft } from './Trades'
+import { useTrades, type Friendship, type Trade } from './tradeData'
+import './trades.css'
+import { Requests, type Want } from './Requests'
+import type { CardRequest } from './marketData'
 
 /** The player's free packs, for the Packs page (App.tsx): open one and it opens on the map */
 export interface FreePacks { state: GameState; location: LocationAccess; onOpen: (kind: 'normal' | 'local') => void }
@@ -55,7 +61,7 @@ export function StarButton({ on, onToggle, className = '', nested }: { on: boole
     : <button type="button" {...props}>{body}</button>
 }
 
-export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; copies: Copy[]; /** quick sell price per copy, null for limited runs */ quick: number | null; /** after a quick sell: the copies sold and the Stamps they paid */ onSold?: (pullIds: string[], got: number) => void }) {
+export function SellBox({ cardId, copies, quick, onSold, versions }: { cardId: string; copies: Copy[]; /** the card view's version picker, under the heading (2026-12-05) */ versions?: React.ReactNode; /** quick sell price per copy, null for limited runs */ quick: number | null; /** after a quick sell: the copies sold and the Stamps they paid */ onSold?: (pullIds: string[], got: number) => void }) {
   const m = useMarket()
   const prices = useCardPrices(cardId)
   const free = copies.filter((c) => !c.listing)
@@ -85,6 +91,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
         <h3 className="sell-h">Market</h3>
         <StarButton on={starred} onToggle={async () => { try { await m.calls.star(copies.map((c) => c.pullId), !starred) } catch (e) { setMsg((e as Error).message) } }} />
       </div>
+      {versions}
       {prices ? (
         <div className="text-sm text-muted">
           {prices.lowest ? <p>Cheapest for sale: <b className="text-ink"><Cost n={prices.lowest.price} /></b>{serialText(prices.lowest) ? ` (${serialText(prices.lowest)})` : ''}</p> : <p>Nobody is selling this card right now.</p>}
@@ -132,7 +139,7 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
             ) : null}
           </div>
         </div>
-      ) : quick == null ? <p className="text-xs text-muted">Limited cards can't be quick sold. Sell them on the market.</p>
+      ) : quick == null ? <p className="text-xs text-muted">Obsidian 1 of 1s can't be quick sold. Sell them on the market.</p>
         : starred && free.length ? <p className="text-xs text-muted">Starred, so quick sell leaves it alone. Unstar it to quick sell.</p> : null}
       {msg ? <p className="text-sm" role="status">{msg}</p> : null}
     </section>
@@ -140,9 +147,16 @@ export function SellBox({ cardId, copies, quick, onSold }: { cardId: string; cop
 }
 
 /** The Packs page (the shop) or the Market page (cards for sale, your listings). `onBuy` opens a bought pack (App.tsx). */
-export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'mine'; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[] }) {
+export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview, free, draft, tradePreview, requestPreview }: { pool: Pool; onClose: () => void; onBuy: (spec: PackSpec) => void; free?: FreePacks; start?: 'packs' | 'buy' | 'requests' | 'mine' | 'trades'; /** dev preview only: made-up card requests */ requestPreview?: CardRequest[]; onPacks?: () => void; /** dev preview only: listings to show instead of the real ones */ preview?: Listing[]; /** a trade to start on the Trades tab (2026-12-04) */ draft?: Draft | null; /** dev preview only: made-up trades and friends */ tradePreview?: { trades: Trade[]; friends: Friendship[] } }) {
   const m = useMarket()
-  const [tab, setTab] = useState<'packs' | 'buy' | 'mine'>(start)
+  const [tab, setTab] = useState<'packs' | 'buy' | 'requests' | 'mine' | 'trades'>(start)
+  // A request to start on the Requests tab ("Request one" on a card for sale)
+  const [want, setWant] = useState<{ w: Want | null; n: number }>({ w: null, n: 0 })
+  const ask = (w: Want) => { setWant((x) => ({ w, n: x.n + 1 })); setTab('requests') }
+  const [tradeStart, setTradeStart] = useState<{ d: Draft | null; n: number }>({ d: draft ?? null, n: 0 })
+  const realTrades = useTrades(tradePreview || start === 'packs' ? null : m?.uid ?? null)
+  const trades = tradePreview?.trades ?? realTrades
+  const offer = (seller: string, pullId: string) => { setTradeStart((t) => ({ d: { to: seller, get: [pullId] }, n: t.n + 1 })); setTab('trades') }
   const [tier, setTier] = useState<Tier | null>(null)
   const [q, setQ] = useState('')
   const [notice, setNotice] = useState('')
@@ -179,14 +193,21 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
   return (
     <div className="h-page" aria-label="Market">
       <div className="h-page-in">
-        {head('Market', 'Buy places from other players.')}
+        {head('Market', 'Buy places from other players, ask for the ones you want, or trade cards with them.')}
         <nav className="mk-tabs" aria-label="Market sections">
-          {([['buy', 'For sale'], ['mine', 'Your listings']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>{label}</button>
+          {([['buy', 'For sale'], ['requests', 'Requests'], ['mine', 'Your listings'], ['trades', 'Trades']] as const).map(([k, label]) => (
+            <button key={k} onClick={() => { if (k === 'trades' && tab !== 'trades') setTradeStart((t) => ({ d: null, n: t.n + 1 })); if (k === 'requests' && tab !== 'requests') setWant((x) => ({ w: null, n: x.n + 1 })); setTab(k) }} aria-pressed={tab === k} className={tab === k ? 'on' : ''}>
+              {label}{k === 'trades' && m && waiting(trades, m.uid) ? <span className="tr-badge">{waiting(trades, m.uid)}</span> : null}
+            </button>
           ))}
         </nav>
-        {note}
-        {tab === 'buy' ? (
+        {tab === 'trades' ? null : note}
+        {tab === 'trades' ? (
+          free ? <Trades key={tradeStart.n} pool={pool} state={free.state} draft={tradeStart.d} trades={trades} preview={tradePreview} /> : null
+        ) : tab === 'requests' ? (
+          <Requests key={want.n} pool={pool} m={m} owned={free?.state.owned ?? []} trades={trades} want={want.w} preview={requestPreview}
+            onNotice={setNotice} onTrades={() => { setTradeStart((t) => ({ d: null, n: t.n + 1 })); setTab('trades') }} />
+        ) : tab === 'buy' ? (
           <>
             <div className="mk-tools">
               <label className="at-field mk-find"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places" aria-label="Search the market" /></label>
@@ -206,6 +227,8 @@ export function Market({ pool, onClose, onBuy, start = 'packs', onPacks, preview
                       onGo={async () => { try { await m.calls.buy(l.id); setNotice(`Bought ${pool.byId.get(l.cardId)?.label ?? 'the card'}. It's in your Atlas and on your map.`) } catch (e) { setNotice((e as Error).message) } }} />
                   </Price>
                   {m.stamps < l.price ? <p className="mk-small">You need <Cost n={l.price - m.stamps} /> more</p> : null}
+                  {l.sellerName ? <button className="mk-trade press" onClick={() => offer(l.sellerName!, l.pullId)}>Offer a trade instead</button> : null}
+                  {!free?.state.owned.some((o) => o.id === l.cardId) ? <button className="mk-trade press" onClick={() => ask({ cardId: l.cardId })}>Request one at your price</button> : null}
                   <Report id={l.id} onDone={setNotice} />
                 </>
               )} />
@@ -253,7 +276,7 @@ function Grid({ pool, rows, empty, render }: { pool: Pool; rows: Listing[] | nul
         return (
           <li key={l.id} className="mk-item">
             <div className="aspect-[5/7]"><CardFace pool={pool} card={card} serial={l.serial} foil={l.foil} variant={l.variant} size="sm" /></div>
-            <p className="mk-small mk-meta"><span>{serialText(l) || ' '}</span>{l.sellerName ? <span className="mk-seller">{l.sellerName}</span> : null}</p>
+            <p className="mk-small mk-meta"><span>{serialText(l) || ' '}</span>{l.sellerName ? <span className="mk-seller"><PlayerName name={l.sellerName} /></span> : null}</p>
             {render(l)}
           </li>
         )
@@ -282,7 +305,7 @@ function Report({ id, onDone }: { id: string; onDone: (s: string) => void }) {
 
 /** The pack shop (developer, 2026-12-03; laid out as the "Shop" mock, 2026-12-03): three region packs a day, one
  *  leaving each night, with a countdown; the normal and local packs always; what's coming up next; the odds. Each pack
- *  pays its 20 Stamps back when opened, like every pack. */
+ *  opens straight away. */
 const hm = (ms: number) => { const m = Math.max(1, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` }
 
 /** Your free packs (developer, 2026-12-03): the refilling free packs, and the free local pack, explained, which used to sit
@@ -312,7 +335,7 @@ function Free({ free }: { free: FreePacks }) {
         <div className="flex-1">
           <span className="pk-flag pk-flag-free">Free · every {LOCAL_EVERY_MS / 3_600_000} hours</span>
           <h3>Local pack</h3>
-          <p>Five places within 50 km of where you are right now, stamped with the town. Somewhere new? Open it there.</p>
+          <p>Five places within 100 km of where you are right now, stamped with the town. Somewhere new? Open it there.</p>
           <p className="pk-free-state tabular-nums">{location === 'denied' ? 'Turn on location for this site in your browser to use it.'
             : localOk ? `Ready${here ? ` near ${here.label}` : ''}` : `Next in ${hm(nextLocalAt(state, now) - now)}`}</p>
         </div>
@@ -365,12 +388,12 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
           <div className="pk-always">
             <div className="pk-row">
               <div className="pk-thumb"><PackFace art={0} /></div>
-              <div className="flex-1"><h3>Standard pack</h3><p>Five places from anywhere in North America.</p></div>
+              <div className="flex-1"><h3>Standard pack</h3><p>Five places from anywhere on the map.</p></div>
               {buy({ type: 'normal' }, PRICES.normal, <Cost n={PRICES.normal} />)}
             </div>
             <div className="pk-row">
               <div className="pk-thumb"><PackFace kind="local" art={0} /></div>
-              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 50 km of you, on top of your free one. Needs your location.</p></div>
+              <div className="flex-1"><h3>Extra local pack</h3><p>Another five places within 100 km of you, on top of your free one. Needs your location.</p></div>
               {buy({ type: 'local' }, PRICES.local, <Cost n={PRICES.local} />)}
             </div>
             <div className="pk-row">
@@ -396,7 +419,7 @@ function Shop({ pool, m, onBuy }: { pool: Pool; m: MarketCtx; onBuy: (spec: Pack
 
 const pct = (x: number) => (x >= 0.1 ? `${+(x * 100).toFixed(0)}%` : x >= 0.01 ? `${+(x * 100).toFixed(1)}%` : `${+(x * 100).toFixed(2)}%`)
 const oneIn = (x: number) => `1 in ${Math.round(1 / x).toLocaleString('en-US')}`
-// Bars on a square-root scale, so a 0.1% Mythic still shows
+// Bars on a square-root scale, so a 0.2% Mythic still shows
 const bar = (x: number) => `${Math.max(2, Math.sqrt(x) * 100)}%`
 
 /** Every odd in the game, in two tables (developer, 2026-12-03: "make it its own section ... in a fun table"). */
@@ -427,7 +450,7 @@ function Odds() {
               ))}
             </tbody>
           </table>
-          <p className="od-foot">The chance for each card. Local packs use the standard odds among places near you; if there's no place that rare nearby, the card comes one rarity lower.</p>
+          <p className="od-foot">The chance for each card. Local packs use the standard odds among places near you; if there's no place that rare nearby, it comes from your province or state (every big one has its own Mythic), then your country.</p>
         </div>
         <div className="od-card">
           <h3>Variants</h3>
