@@ -5,9 +5,13 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { onDocumentWritten } from 'firebase-functions/v2/firestore'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
+import { setGlobalOptions } from 'firebase-functions/v2'
 import { MarketError, buyListing as buy, cancelListing as cancel, listCard as list, quickSell as qsell, reportListing as report } from './market.js'
 import { BadPack, LocalUsed, NoPacks, NoPremium, NoTownNearby, NotEnoughStamps, nearestTown, openLocalPack as openLocal, openPack as open, openPremiumPack, resetForTesting } from './packs.js'
 import { loadPool } from './pool.js'
+
+// The card pool with Europe (2026-12-05: 360,000+ cards) peaks at about 300 MB while it is read, over the default 256 MB.
+setGlobalOptions({ memory: '512MiB' })
 import { NameError, clearName, offensiveNames, setUsername as claimName } from './users.js'
 import { QuestError, claimQuest as claim } from './quests.js'
 import { acceptTrade as acceptT, addFriend as addF, answerFriend as answerF, closeTrade, counterTrade as counterT, proposeTrade as proposeT, tradableCards } from './trades.js'

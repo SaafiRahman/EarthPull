@@ -634,7 +634,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
   return (
     <>
       <section className="h-packs ms" aria-label="Shop">
-        <div className="h-title"><h1>Pull the Planet</h1><p>North America, series 1</p></div>
+        <div className="h-title"><h1>Pull the Planet</h1><p>Collect the world</p></div>
         <div className="h-panel ms-panel">
           <header className="ms-head">
             <h2>Shop</h2>
@@ -674,7 +674,7 @@ export function PackScreen({ pool, state, onOpen, onAddPack, onChangeHere, onRes
           {(() => {
             const slides = [
               {
-                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Standard pack', text: 'Five places from anywhere in North America.',
+                id: 'normal', look: 'normal' as PackLook, art: 0, title: 'Standard pack', text: 'Five places from anywhere on the map.',
                 acts: (
                   <>
                     {state.packs ? (

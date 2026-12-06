@@ -55,7 +55,7 @@ export function BackArt() {
       <rect x="11" y="11" width="178" height="258" fill="none" stroke="#eef1ea" strokeOpacity=".12" />
       <SurveyMark x={64} y={76} size={72} />
       <text x="100" y="186" textAnchor="middle" fontFamily="Public Sans, sans-serif" fontWeight="900" fontSize="17" letterSpacing="-.2" fill="#ececea">Pull the Planet</text>
-      <text x="100" y="203" textAnchor="middle" fontFamily="Source Serif 4, Georgia, serif" fontStyle="italic" fontSize="9.5" fill="#a3a6ab">North America, series 1</text>
+      <text x="100" y="203" textAnchor="middle" fontFamily="Source Serif 4, Georgia, serif" fontStyle="italic" fontSize="9.5" fill="#a3a6ab">Collect the world</text>
       <path d="M14 254h10M19 249v10M176 254h10M181 249v10M14 26h10M19 21v10M176 26h10M181 21v10" stroke="#d0574e" strokeOpacity=".7" strokeWidth="1.2" />
     </svg>
   )

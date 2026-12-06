@@ -45,17 +45,24 @@ export const NEW_CARD_STAMPS: Record<Tier, number> = { Common: 5, Rare: 15, Epic
 // same packs (web/src/shop.ts).
 export type PackSpec = { type: 'normal' } | { type: 'area'; id: string } | { type: 'country'; id: string } | { type: 'local' } | { type: 'premium' }
 export const PRICES = { normal: 100, area: 100, country: 100, local: 150, premium: 300 } as const
-/** Areas by country code or region code. US, Canada and Mexico have country packs, so areas are the groupings across them. */
+/** Areas by country code or region code. Big countries have country packs, so areas are the groupings across them.
+ *  Caribbean: the French and Dutch islands by their own codes (GP, MQ, BQ, SX), not FR and NL, which since Europe
+ *  (2026-12-05) also mean France and the Netherlands. */
 export const AREAS: Record<string, { name: string; codes: string[] }> = {
   'central-america': { name: 'Central America', codes: ['BZ', 'GT', 'SV', 'HN', 'NI', 'CR', 'PA'] },
-  caribbean: { name: 'The Caribbean', codes: ['CU', 'DO', 'HT', 'JM', 'BS', 'US-PR', 'VI', 'VG', 'TT', 'BB', 'LC', 'VC', 'GD', 'DM', 'AG', 'KN', 'AI', 'MS', 'KY', 'TC', 'AW', 'CW', 'NL', 'FR', 'BL', 'MF'] },
+  caribbean: { name: 'The Caribbean', codes: ['CU', 'DO', 'HT', 'JM', 'BS', 'US-PR', 'VI', 'VG', 'TT', 'BB', 'LC', 'VC', 'GD', 'DM', 'AG', 'KN', 'AI', 'MS', 'KY', 'TC', 'AW', 'CW', 'BQ', 'SX', 'GP', 'MQ', 'BL', 'MF'] },
   arctic: { name: 'The Arctic', codes: ['GL', 'US-AK', 'CA-YT', 'CA-NT', 'CA-NU'] },
+  europe: { name: 'Europe', codes: ['AD', 'AL', 'AT', 'AX', 'BA', 'BE', 'BG', 'BY', 'CH', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FO', 'FR', 'GB', 'GG', 'GI', 'GR', 'HR', 'HU', 'IE', 'IM', 'IS', 'IT', 'JE', 'LI', 'LT', 'LU', 'LV', 'MC', 'MD', 'ME', 'MK', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'RS', 'RU', 'SE', 'SI', 'SJ', 'SK', 'SM', 'UA', 'VA', 'XK'] },
+  'british-isles': { name: 'The British Isles', codes: ['GB', 'IE', 'IM', 'JE', 'GG'] },
+  nordics: { name: 'The Nordics', codes: ['NO', 'SE', 'FI', 'DK', 'IS', 'FO', 'AX', 'SJ'] },
 }
 // The shop's featured packs rotate (developer, 2026-12-03: "not all of them available at once"): SHOWN of these each
 // day, the window moving one step at midnight UTC, so each is for sale 3 days in 6. The web's shop.ts has the same list.
 export const ROTATION: { type: 'area' | 'country'; id: string }[] = [
-  { type: 'country', id: 'US' }, { type: 'area', id: 'caribbean' }, { type: 'country', id: 'CA' },
-  { type: 'area', id: 'central-america' }, { type: 'country', id: 'MX' }, { type: 'area', id: 'arctic' },
+  { type: 'country', id: 'US' }, { type: 'area', id: 'europe' }, { type: 'area', id: 'caribbean' },
+  { type: 'country', id: 'FR' }, { type: 'country', id: 'CA' }, { type: 'area', id: 'british-isles' },
+  { type: 'area', id: 'central-america' }, { type: 'country', id: 'DE' }, { type: 'country', id: 'MX' },
+  { type: 'country', id: 'IT' }, { type: 'area', id: 'arctic' }, { type: 'area', id: 'nordics' },
 ]
 export const SHOWN = 3
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -66,7 +73,9 @@ export function rotation(now: number): { type: 'area' | 'country'; id: string }[
 /** For sale now, or ten minutes ago (a tap just before midnight still goes through). */
 export const inRotation = (spec: { type: string; id: string }, now: number) =>
   [now, now - 10 * 60 * 1000].some((t) => rotation(t).some((r) => r.type === spec.type && r.id === spec.id))
-const inCodes = (codes: string[]) => (c: PoolCard) => codes.includes(c.region) || codes.includes(c.region.split('-')[0])
+// By the card's own country (Guadeloupe's cards are GP although their region is FR-GP), or its region code
+const countryOf = (c: PoolCard) => c.country ?? c.region.split('-')[0]
+const inCodes = (codes: string[]) => (c: PoolCard) => codes.includes(c.region) || codes.includes(countryOf(c))
 
 export class BadPack extends Error {
   constructor() { super('That pack is not for sale') }
@@ -280,12 +289,12 @@ async function reclaim(db: Firestore, counter: DocumentReference, key: string, c
 export function localPools(pool: Pool, town: PoolCard): Record<Tier, PoolCard[]> {
   const rings = LOCAL_RADII_KM.map(() => [] as PoolCard[])
   const region: PoolCard[] = [], country: PoolCard[] = []
-  const cc = town.region.split('-')[0]
+  const cc = countryOf(town)
   for (const c of pool.cards) {
     const d = distanceKm(town.lat, town.lon, c.lat, c.lon)
     LOCAL_RADII_KM.forEach((r, i) => { if (d <= r) rings[i].push(c) })
     if (c.region === town.region) region.push(c)
-    if (c.region.split('-')[0] === cc) country.push(c)
+    if (countryOf(c) === cc) country.push(c)
   }
   const out = {} as Record<Tier, PoolCard[]>
   for (const t of TIERS) out[t] = [...rings, region, country].map((cs) => cs.filter((c) => c.tier === t)).find((cs) => cs.length) ?? []

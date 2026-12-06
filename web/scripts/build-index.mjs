@@ -10,6 +10,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const EXPORT = join(here, "..", "..", "pipeline", "data", "export");
 const OUT = join(here, "..", "public", "data", "index.json");
 const COUNTRIES_PY = join(here, "..", "..", "pipeline", "countries.py");
+// Only the countries in the game (2026-12-05): the export folder also holds groups still being gathered.
+const IN_GAME = JSON.parse(readFileSync(join(here, "in-game.json"), "utf8"));
+const WANTED = new Set(Object.entries(IN_GAME).filter(([k]) => !k.startsWith("_")).flatMap(([, v]) => v));
 
 const TIERS = ["Common", "Rare", "Epic", "Legendary", "Mythic"];
 const TYPES = { town: "t", nature: "n", built: "b" };
@@ -22,6 +25,11 @@ if (!existsSync(EXPORT)) {
 // Country names from pipeline/countries.py: ("CA", "Canada", "Q16", "fr")
 const countryNames = {};
 for (const m of readFileSync(COUNTRIES_PY, "utf8").matchAll(/\("([A-Z]{2})",\s*"([^"]+)",\s*"Q\d+"/g)) countryNames[m[1]] = m[2];
+// The rest of the world from pipeline/world_countries.csv (code,name,qid,...); only the countries in the game.
+for (const line of readFileSync(join(here, "..", "..", "pipeline", "world_countries.csv"), "utf8").split(/\r?\n/).slice(1)) {
+  const m = line.match(/^([A-Z]{2}),("([^"]*)"|[^,]*),/);
+  if (m && WANTED.has(m[1])) countryNames[m[1]] = m[3] ?? m[2];
+}
 
 // Up to three facts for the card face's stats box, most telling first, packed as "p1776;e120;t7.8".
 const FACT_CODES = { population: "p", height_m: "h", elevation_m: "e", prominence_m: "r", length_km: "l", area_km2: "a", temp_c: "t" };
@@ -46,7 +54,12 @@ function packFacts(c) {
 
 const regions = {}; // code -> { name, country, file, count }
 const rows = [];
-for (const cc of readdirSync(EXPORT).filter((d) => /^[A-Z]{2}$/.test(d)).sort()) {
+const missing = [...WANTED].filter((cc) => !existsSync(join(EXPORT, cc, "index.json")));
+if (missing.length) {
+  console.error(`In the game (in-game.json) but not exported yet: ${missing.join(" ")}. Finish them first.`);
+  process.exit(1);
+}
+for (const cc of readdirSync(EXPORT).filter((d) => WANTED.has(d)).sort()) {
   const idx = JSON.parse(readFileSync(join(EXPORT, cc, "index.json"), "utf8"));
   for (const r of idx.regions) {
     const data = JSON.parse(readFileSync(join(EXPORT, cc, r.file), "utf8"));

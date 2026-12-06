@@ -73,7 +73,7 @@ export function StampsChip({ stamps, onClick }: { stamps: number; onClick: () =>
   )
 }
 
-/** How much of North America is found, as one bar split by rarity. */
+/** How much of the pool is found, as one bar split by rarity. */
 export function Progress({ found, counts, total = 86371 }: { found: number; counts: Record<Tier, number>; total?: number }) {
   const sum = Math.max(1, TIERS.reduce((a, t) => a + counts[t], 0))
   let at = 0
