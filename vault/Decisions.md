@@ -217,3 +217,6 @@ Offensive usernames are refused by the server (names.ts), and saved ones are cle
 
 ## 2026-12-05: Prod waits for Europe; one launch
 Nothing more goes to prod (pulltheplanet.com, still the 2026-12-03 build) until the Europe cards are in. Then: raise Europe's Mythics, and deploy everything together (light-mode merged to main; web build, functions, rules, indexes; card files re-uploaded to R2), with the username filter. Why: the developer wants one launch rather than a hotfix; another agent is adding Europe now. Note: the region-Mythic rule (rarity.py `region_mythics`, 100+ cards a region) is on `light-mode` only; `main`'s rarity.py (used by the world run) has the separate lake trim, so the two need merging before Europe's Mythic pass.
+
+## 2026-12-05: Europe keeps its 693 Mythics
+Europe has 693 Mythics (2.7 per 1,000 cards) against North America's 131 (1.5), because its regions are smaller (Italy 110 provinces, France 96 departments vs 52 US states), so 674 European regions pass the 100-card bar against 97. Pull rates are unchanged (rarity is rolled first); a Mythic from a whole-game pack is European 84% of the time (Europe is 75% of cards); typical European Mythic has about half the page views. Offered a 300-card bar for Europe (about 250-300 Mythics); developer: leave it as is.
