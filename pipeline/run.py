@@ -43,6 +43,7 @@ STEPS = [
     ("flavour", "flavour.py", []),
     ("images", "images.py", []),
     ("photos", "images.py", ["--download"]),
+    ("trim", "rarity.py", []),  # stub trim with photos known (rarity.py, 2026-12-05)
     ("minimap", "minimap.py", []),
     ("export", "export.py", []),
 ]
