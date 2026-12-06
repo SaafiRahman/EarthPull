@@ -10,6 +10,16 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 **Gate to Phase 2: met 2026-11-28.** The pipeline runs for any country with one command, has been run for all of North America (86,371 cards), and the 100-card sample looks right. The "clean machine" part was dropped for a card pool backup (developer: solo dev, only live matters; see [[Decisions]]). Phase 1 is done; next is **Phase 2, the MVP build**, which the web demo and the `server/` logic have already started.
 
 ## What to do next
+**On staging 2026-12-05 (`light-mode` pushed and deployed): profiles, showcases, an All cards glossary, card requests, and the card view's version picker** (`7b23803`). The Profile page is rebuilt as a display case of your six best cards; tapping any player's name opens their profile; the Atlas can show every card, greyed where you haven't found it, with a panel to request or buy it. See [[Dev Log/2026-12-05#Glossary, showcase and a new Profile page: mocks]].
+
+**Built 2026-12-05 on `light-mode` (not deployed): card requests in the Market** (post a wanted card with Stamps set aside; anyone with it sells at once or counters through Trades; `4327ef4`). Next: deploy functions, rules and indexes to staging and try it with two accounts. See [[Dev Log/2026-12-05#Card requests (same day)]].
+
+**Built 2026-12-05 on branch `light-mode` (not deployed): globe on/off and a globe-free home page** that cross-fades with the globe. First visit asks Full globe or Light (Light suggested when the browser draws 3D in software); Hide globe button on the map; Profile switch. The home page went through mocks and the developer picked "Shop and your finds": with the globe off, the Shop widens with one big pack, and Latest finds sits beside it (`bce6da5`). Next: the developer checks it signed in on staging. See [[Dev Log/2026-12-05]].
+
+**On staging 2026-12-04, branch `leaderboards`: leaderboards** (Most discovered, Rarest cards, Most Stamps) as a tab of the Awards page. Stacked on `staging-combo` (trading + achievements). Next: the developer checks it on staging. See [[Dev Log/2026-12-04]].
+
+**Built 2026-12-04 on branch `trading` (not deployed): trading and trade requests, with friends.** Trade by username, with friends or from a market listing; cards and Stamps; accept, decline or counter; 3-day expiry; same limits as selling. Next: deploy functions, rules and indexes to staging and try a trade between two accounts. See [[Dev Log/2026-12-04#Trading and trade requests (same day)]].
+
 **Live on prod 2026-12-04 (later): faster server calls, Buy another, red sell confirmations, the quick sell sound, the drone fixed.** The game wakes its server functions when it loads and every 5 minutes (cold starts were 2-3 s on every action); after a pack, Buy another buys the same kind once the free packs are gone; every "Tap again to sell" turns red; the quick sell has a sound; the tear hum can no longer drone on forever. The new sounds tried today were reverted (developer: "not good"); the developer will pick sounds to redo, all listed on `/#sounds`. Local real game: `npx vite --mode staging` (plain `vite` is the offline demo). See [[Dev Log/2026-12-04]].
 
 **Live on prod 2026-12-04: the new Obsidian 1 of 1 and a smoother pack opening.** The Obsidian is volcanic glass (racing frame light, rainbow fracture ripples, molten cracks and embers unique to each place); the opening's reveal, grow and tear no longer stutter at full screen. While the world run goes on, build prod with `npx tsc -b && npx vite build --mode prod` (not `npm run build:prod`, which rebuilds the card index from the world export). See [[Dev Log/2026-12-04]]. See [[Dev Log/2026-12-04]].
@@ -59,6 +69,7 @@ Index of the project brain. Read this, [[Tasks]] and the latest [[Dev Log/2026-1
 
 ## Dev Log
 One note per work session in `Dev Log/`, named YYYY-MM-DD.
+- [[Dev Log/2026-12-05]]: globe on/off for slower computers (first-visit choice, Hide globe button)
 - [[Dev Log/2026-12-04]]: World Data Run: Iceland pilot, new landmark kinds, page-view dumps checked, Europe started
 - [[Dev Log/2026-12-03]]: **live on pulltheplanet.com** (card files on R2, Firebase Hosting, Google sign-in); hometown from location; map worker fix
 - [[Dev Log/2026-12-02]]: v2/v3 economy ideas written up; Mythics unlimited; map and Atlas lag fixed

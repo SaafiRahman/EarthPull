@@ -68,7 +68,8 @@ Golden Hour, Anniversary, First Edition, Misprint and Fitting numbers. They're c
 
 ## Rough split
 - **v2:** currency, market, listing fees and price history; region packs once the pool goes worldwide; the first set of variants.
-- **v3:** Weather, the alt-art styles, auctions, maybe direct player-to-player trades.
+- **v3:** Weather, the alt-art styles, auctions.
+- **Direct player-to-player trades: built 2026-12-04** (branch `trading`), ahead of plan, with friends. Rules in [[Decisions]] 2026-12-04.
 
 ## Open questions
 See [[Decisions#Open]] (2026-12-02).
