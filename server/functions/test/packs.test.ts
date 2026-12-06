@@ -149,7 +149,9 @@ describe('local packs', () => {
     const { town } = await openLocalPack(db, pool, 'n', here)
     assert.equal(town, halifax)
     await assert.rejects(openLocalPack(db, pool, 'n2', { lat: 40, lon: -40 }), NoTownNearby) // mid-Atlantic
-    await assert.rejects(openLocalPack(db, pool, 'n3', { lat: 48.85, lon: 2.35 }), NoTownNearby) // Paris: not in the pool yet
+    await assert.rejects(openLocalPack(db, pool, 'n3', { lat: 35.68, lon: 139.69 }), NoTownNearby) // Tokyo: not in the game yet
+    const paris = await openLocalPack(db, pool, 'n4', { lat: 48.85, lon: 2.35 }) // Europe is in since 2026-12-05
+    assert.equal(pool.byId.get(paris.town)?.region, 'FR-75')
   })
 
   it('a big city wins over a small town that happens to be nearer (east Kelowna is Kelowna, not Ellison)', async () => {
