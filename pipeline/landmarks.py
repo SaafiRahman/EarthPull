@@ -163,11 +163,24 @@ METRE, FOOT = "http://www.wikidata.org/entity/Q11573", "http://www.wikidata.org/
 EARTH = "http://www.wikidata.org/entity/Q2"
 
 
+_CACHES: dict = {}
+
+
+def _cache(path) -> dict:
+    """A JSON cache file, read once per process (2026-12-04: re-reading Europe's 48 MB query cache on every query and
+    the 113 MB entity cache twice pushed this 16 GB PC into Claude Code's low-memory stop)."""
+    if path not in _CACHES:
+        _CACHES[path] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return _CACHES[path]
+
+
 def query(q: str, endpoint: str) -> list[dict]:
     """One SPARQL query, answers cached by query text. QLever answers a burst of heavy queries with 429 and then
     refuses everything for a while (2026-11-24), so waits after an error are long and grow."""
-    cache = json.loads(CACHE_FILE.read_text(encoding="utf-8")) if CACHE_FILE.exists() else {}
+    cache = _cache(CACHE_FILE)
     key = hashlib.sha1(q.encode()).hexdigest()
+    if cache.get(key) == "TIMEOUT":  # this query was cut off before: go straight to the smaller queries on a rerun
+        raise QueryTimeout(f"{endpoint} timed out (cached)")
     if key not in cache:
         for attempt in range(5):
             try:
@@ -177,6 +190,8 @@ def query(q: str, endpoint: str) -> list[dict]:
                 # chunked answer: the same query will break again (2026-12-04, Austria). Split it instead.
                 if endpoint == WDQS and isinstance(e, (requests.exceptions.ChunkedEncodingError,
                                                        requests.exceptions.ReadTimeout)) and attempt >= 1:
+                    cache[key] = "TIMEOUT"
+                    CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                     raise QueryTimeout(f"{endpoint} cut the answer off") from None
                 print(f"  {endpoint.split('/')[2]}: {type(e).__name__}, retrying in 60 s", flush=True)
                 time.sleep(60)
@@ -230,7 +245,7 @@ def _vals(claims: dict, prop: str) -> list:
 def entities(qids: list[str]) -> dict[str, dict]:
     """Compact facts per item, cached in data/raw/wd_entities.json: labels and article titles in LANGS,
     sitelink count, P17 and P31 item ids, first Earth coordinate, highest elevation in metres."""
-    cache = json.loads(ENT_CACHE.read_text(encoding="utf-8")) if ENT_CACHE.exists() else {}
+    cache = _cache(ENT_CACHE)
     todo = [q for q in dict.fromkeys(qids) if q not in cache]
     if todo:
         print(f"  Wikidata API: {len(todo):,} items to fetch ({len(qids) - len(todo):,} cached)", flush=True)
@@ -270,7 +285,7 @@ def entities(qids: list[str]) -> dict[str, dict]:
 
 def class_labels(qids: set[str]) -> dict[str, str]:
     """English labels of class items (for the built-landmark exclusion words), cached with the entities."""
-    cache = json.loads(ENT_CACHE.read_text(encoding="utf-8")) if ENT_CACHE.exists() else {}
+    cache = _cache(ENT_CACHE)
     todo = sorted(q for q in qids if f"label|{q}" not in cache)
     for i in range(0, len(todo), 50):
         ents = _api({"action": "wbgetentities", "ids": "|".join(todo[i:i + 50]), "props": "labels",
@@ -433,8 +448,11 @@ def fix_regions(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     qids = sorted(df["qid"].unique())
     isos: dict[str, set] = {}
-    for i in range(0, len(qids), 400):
-        for r in query(REGION_QUERY % " ".join(f"wd:{q}" for q in qids[i:i + 400]), ENDPOINT):
+    # QLever answers 2,000 items in ~2 s but rate-limits by number of queries (2026-12-04: Europe's 850 queries of 400
+    # crawled at ~1 a minute on 429s), so world runs ask 4,000 at a time. North America keeps 400 (same cache keys).
+    n = 4000 if WORLD_RUN[0] else 400
+    for i in range(0, len(qids), n):
+        for r in query(REGION_QUERY % " ".join(f"wd:{q}" for q in qids[i:i + n]), ENDPOINT):
             iso = r["iso"]
             if len(iso.split("-")) == 2:
                 isos.setdefault(_qid(r["item"]), set()).add(ISO_ALIASES.get(iso, iso))

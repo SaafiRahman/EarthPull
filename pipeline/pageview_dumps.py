@@ -79,7 +79,8 @@ def counts(pairs: set[tuple[str, str]]) -> dict[tuple[str, str], list[int]]:
     for lang, t in pairs:
         want.setdefault(lang, set()).add(t.replace(" ", "_").encode("utf-8"))
     by_month = {}
-    with ProcessPoolExecutor(len(MONTHS)) as ex:
+    # 6 at once, not 12: each process holds the wanted titles, and this PC has 16 GB (2026-12-04, a memory stop)
+    with ProcessPoolExecutor(6) as ex:
         for month, got in ex.map(read_month, [(m, want) for m in MONTHS]):
             by_month[month] = got
     return {(l, t): [by_month[m].get((l, t.replace(" ", "_").encode("utf-8")), 0) for m in MONTHS] for l, t in pairs}

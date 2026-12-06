@@ -7,6 +7,11 @@ Then floors from the roadmap and the developer:
   - provincial and territorial capitals are at least Epic
   - national parks are at least Epic (roadmap's Epic row)
   - built landmarks are at least Rare and get wider top tiers (developer: structures are high rarity)
+Lake trim (developer, 2026-12-05): Sweden and Finland have tens of thousands of lakes whose only article is a
+bot-written stub on their own Wikipedia (Sweden 57,655 lakes, 99.7% Swedish-only; Finland 12,919), almost all with
+no photo and next to no readers. There a lake stays only if it has 100+ views a year, an English article, or 5+ km2
+of area (Wikidata P2046, from facts.py's cache); that leaves about 2,000 each, in line with Germany (2,867), Poland
+(2,554) and Norway (2,152). The dropped lakes are listed in data/interim/<CC>/lakes_dropped.csv.
 Mythics are hand-picked (mythics.csv), about 50 for the whole world. A country with no hand-picked Mythic gets
 one anyway (developer, 2026-11-26): its most famous card that no other country shares (so Hispaniola or Navassa
 Island can't be one country's Mythic).
@@ -17,16 +22,33 @@ Input:  data/interim/<CC>/pool_clean.parquet (step 4b), towns.parquet, pipeline/
 Output: data/interim/<CC>/rarity.parquet
 """
 import argparse
+import json
 from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
 
-from countries import get, interim
+from countries import get, interim, raw_cache
 
 ROOT = Path(__file__).parent
 INTERIM = ROOT / "data" / "interim"
 TIERS = ["Common", "Rare", "Epic", "Legendary", "Mythic"]
+LAKE_TRIM = {"SE", "FI"}
+LAKE_KEEP = {"fame": 100, "area_km2": 5}
+
+
+def trim_lakes(df: pd.DataFrame, d: Path) -> pd.DataFrame:
+    """Drop the bot-stub lakes of LAKE_TRIM countries (see the note above)."""
+    path = raw_cache("facts_cache.json")
+    cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    area = df["qid"].map(lambda q: (cache.get(f"f|{q}") or {}).get("area_km2") if isinstance(q, str) else None)
+    lake = df["kind"].fillna("") == "lake"
+    keep = (df["fame"] >= LAKE_KEEP["fame"]) | df["enwiki"].notna() | (area.fillna(0) >= LAKE_KEEP["area_km2"])
+    drop = lake & ~keep
+    df[drop][["id", "name", "fame", "lwiki"]].to_csv(d / "lakes_dropped.csv", index=False, encoding="utf-8")
+    print(f"Lake trim: kept {int((lake & keep).sum()):,} of {int(lake.sum()):,} lakes "
+          f"({int(area[lake].notna().sum()):,} with an area on Wikidata)")
+    return df[~drop].reset_index(drop=True)
 
 # Share of each type (by fame rank) at or above a tier. Starting values, tuned in the beta.
 TOP = {
@@ -48,6 +70,8 @@ def main():
     ap.add_argument("--country", required=True)
     d = interim(get(ap.parse_args().country).code)
     df = pd.read_parquet(d / "pool_clean.parquet")
+    if d.name in LAKE_TRIM:
+        df = trim_lakes(df, d)
     fc = gpd.read_parquet(d / "towns.parquet").set_index("geonameid")["feature_code"]
     df["feature_code"] = df["id"].str.removeprefix("gn:").map(fc).where(df["type"] == "town")
 

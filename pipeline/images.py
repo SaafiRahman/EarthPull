@@ -156,6 +156,21 @@ def why_not(f: str, info) -> str:
     return ""
 
 
+UNSCALED = re.compile(r"https://upload\.wikimedia\.org/wikipedia/(\w+)/(\w)/(\w\w)/([^?]+\.(?:jpe?g|png|webp))(\?|$)", re.I)
+
+
+def fast_url(url: str, width) -> str:
+    """Commons hands out an original that is narrower than 960 px as itself, from upload.wikimedia.org, which
+    refuses far sooner than thumb.wikimedia.org (2026-12-05: ~11% of photos; at 20 a minute it held the whole
+    run to half speed). When the original is at least 500 px wide, ask the thumbnail host for its standard 500 px
+    version instead (one of the Robot policy's standard sizes); narrower originals still come from upload."""
+    m = UNSCALED.match(url or "")
+    if not m or not width or width < 500:
+        return url
+    wiki, a, ab, name = m[1], m[2], m[3], m[4]
+    return f"https://thumb.wikimedia.org/wikipedia/{wiki}/thumb/{a}/{ab}/{name}/500px-{name}"
+
+
 def download(d, workers: int = 4):
     """Save each card's photo as a 640 px WebP in data/export/images/photo/ (our own copy, served from our CDN;
     the roadmap rules out linking to Wikimedia live). Skips files already saved, so a stopped run resumes."""
@@ -167,7 +182,7 @@ def download(d, workers: int = 4):
     out = ROOT / "data" / "export" / "images" / "photo"
     out.mkdir(parents=True, exist_ok=True)
     img = pd.read_parquet(d / "images.parquet")
-    todo = [(r.id, r.thumb) for r in img[img["image"].notna()].itertuples()
+    todo = [(r.id, fast_url(r.thumb, r.width)) for r in img[img["image"].notna()].itertuples()
             if not (out / f"{r.id.replace(':', '_')}.webp").exists()]
     print(f"Downloading {len(todo):,} photos", flush=True)
 
